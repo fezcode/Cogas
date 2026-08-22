@@ -5,7 +5,7 @@
         Width="540" SizeToContent="Height"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
-        Background="#141418">
+        Background="#0E1116">
   <StackPanel Margin="20" Spacing="8">
     <TextBlock Text="Add a non-store game" FontSize="16" FontWeight="Bold"/>
     <TextBlock Text="Emulators, itch builds, DRM-free exes — anything with an executable." FontSize="11" Classes="muted"/>
@@ -32,7 +32,7 @@
 
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,12,0,0">
       <Button Classes="Modern" Content="Cancel" Click="OnCancel"/>
-      <Button Classes="Modern" Content="Add" Click="OnAdd"/>
+      <Button Classes="Accent" Content="Add game" Click="OnAdd"/>
     </StackPanel>
   </StackPanel>
 </Window>

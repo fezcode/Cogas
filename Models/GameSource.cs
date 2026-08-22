@@ -25,16 +25,29 @@ public static class GameSourceInfo
         _ => s.ToString(),
     };
 
-    /// <summary>Accent color used for placeholder tiles when a game has no cover art.</summary>
-    public static string Accent(this GameSource s) => s switch
+    /// <summary>Bright identity color — platform dots, badges, the sidebar spectrum.</summary>
+    public static string DotColor(this GameSource s) => s switch
+    {
+        GameSource.Steam => "#66C0F4",
+        GameSource.Epic => "#B9B9C7",
+        GameSource.Gog => "#A66FE8",
+        GameSource.Ubisoft => "#3E8EF7",
+        GameSource.BattleNet => "#29A5E3",
+        GameSource.Ea => "#FF6A5A",
+        GameSource.Custom => "#7FBF6A",
+        _ => "#888888",
+    };
+
+    /// <summary>Deep muted color for placeholder cover tiles when a game has no art.</summary>
+    public static string TileColor(this GameSource s) => s switch
     {
         GameSource.Steam => "#1B2838",
         GameSource.Epic => "#2F2F38",
-        GameSource.Gog => "#5C2D91",
-        GameSource.Ubisoft => "#0B5394",
-        GameSource.BattleNet => "#14477A",
-        GameSource.Ea => "#8C1D1D",
-        GameSource.Custom => "#3D6B35",
+        GameSource.Gog => "#3D2260",
+        GameSource.Ubisoft => "#0B3D6E",
+        GameSource.BattleNet => "#123B5E",
+        GameSource.Ea => "#5E1D1D",
+        GameSource.Custom => "#2C4A26",
         _ => "#333333",
     };
 }

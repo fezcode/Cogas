@@ -1,4 +1,5 @@
 using System.Reactive;
+using Cogas.Models;
 using Cogas.Services;
 using ReactiveUI;
 
@@ -18,8 +19,14 @@ public sealed class SettingsViewModel : ViewModelBase
     string _steamId = "";
     public string SteamId { get => _steamId; set => this.RaiseAndSetIfChanged(ref _steamId, value); }
 
-    string _country = "";
-    public string Country { get => _country; set => this.RaiseAndSetIfChanged(ref _country, value); }
+    public IReadOnlyList<CountryOption> CountryOptions { get; } = Countries.All;
+
+    CountryOption _selectedCountry;
+    public CountryOption SelectedCountry
+    {
+        get => _selectedCountry;
+        set => this.RaiseAndSetIfChanged(ref _selectedCountry, value);
+    }
 
     string _gogCode = "";
     public string GogCode { get => _gogCode; set => this.RaiseAndSetIfChanged(ref _gogCode, value); }
@@ -42,6 +49,7 @@ public sealed class SettingsViewModel : ViewModelBase
     public string VersionText { get; }
 
     public ReactiveCommand<Unit, Unit> SaveCommand { get; }
+    public ReactiveCommand<Unit, Unit> TestItadKeyCommand { get; }
     public ReactiveCommand<Unit, Unit> OpenItadAppsCommand { get; }
     public ReactiveCommand<Unit, Unit> OpenSteamKeyPageCommand { get; }
     public ReactiveCommand<Unit, Unit> OpenGogLoginCommand { get; }
@@ -60,14 +68,15 @@ public sealed class SettingsViewModel : ViewModelBase
         _itadKey = services.Settings.ItadKey ?? "";
         _steamApiKey = services.Settings.SteamApiKey ?? "";
         _steamId = services.Settings.SteamId ?? "";
-        _country = services.Settings.Country;
-        _gogStatus = services.Settings.GogRefreshToken != null ? "Connected." : "Not connected.";
-        _epicStatus = services.Settings.EpicRefreshToken != null ? "Connected." : "Not connected.";
+        _selectedCountry = Countries.Find(services.Settings.Country);
+        _gogStatus = services.Settings.GogRefreshToken != null ? "Connected" : "Not connected";
+        _epicStatus = services.Settings.EpicRefreshToken != null ? "Connected" : "Not connected";
 
         var version = typeof(SettingsViewModel).Assembly.GetName().Version;
         VersionText = $"Cogas v{version?.ToString(3) ?? "dev"}";
 
         SaveCommand = ReactiveCommand.Create(Save);
+        TestItadKeyCommand = ReactiveCommand.CreateFromTask(TestItadKeyAsync);
         OpenItadAppsCommand = ReactiveCommand.Create(() => Launcher.OpenUrl("https://isthereanydeal.com/apps/"));
         OpenSteamKeyPageCommand = ReactiveCommand.Create(() => Launcher.OpenUrl("https://steamcommunity.com/dev/apikey"));
         OpenGogLoginCommand = ReactiveCommand.Create(() => Launcher.OpenUrl(GogApi.LoginUrl));
@@ -84,9 +93,25 @@ public sealed class SettingsViewModel : ViewModelBase
         _services.Settings.ItadKey = ItadKey.Trim();
         _services.Settings.SteamApiKey = SteamApiKey.Trim();
         _services.Settings.SteamId = SteamId.Trim();
-        var country = Country.Trim().ToUpperInvariant();
-        if (country.Length == 2) _services.Settings.Country = country;
+        _services.Settings.Country = SelectedCountry.Code;
         Status = "Saved.";
+    }
+
+    async Task TestItadKeyAsync()
+    {
+        try
+        {
+            Busy = true;
+            Save();
+            Status = "Testing the IsThereAnyDeal key...";
+            var (deals, _, _) = await _services.Itad.DealsAsync(0, 1);
+            Status = deals.Count > 0
+                ? "Key works — Store and Deals are live."
+                : "Key accepted, but no deals came back. Try a different region.";
+        }
+        catch (ItadException ex) { Status = ex.Message; }
+        catch (Exception ex) { Status = "Key test failed: " + ex.Message; }
+        finally { Busy = false; }
     }
 
     async Task ConnectGogAsync()
@@ -102,7 +127,7 @@ public sealed class SettingsViewModel : ViewModelBase
             Busy = true;
             var (_, refresh) = await _services.Gog.ExchangeCodeAsync(code);
             _services.Settings.GogRefreshToken = refresh;
-            GogStatus = "Connected.";
+            GogStatus = "Connected";
             GogCode = "";
             Status = "GOG account connected — now hit 'Sync owned games'.";
         }
@@ -123,7 +148,7 @@ public sealed class SettingsViewModel : ViewModelBase
             Busy = true;
             var (_, refresh) = await _services.Epic.ExchangeAuthCodeAsync(code);
             _services.Settings.EpicRefreshToken = refresh;
-            EpicStatus = "Connected.";
+            EpicStatus = "Connected";
             EpicCode = "";
             Status = "Epic account connected — now hit 'Sync owned games'.";
         }

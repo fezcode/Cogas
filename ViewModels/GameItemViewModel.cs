@@ -1,3 +1,4 @@
+using System.Reactive;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -7,6 +8,26 @@ using ReactiveUI;
 
 namespace Cogas.ViewModels;
 
+/// <summary>One platform line in the detail pane, with its store-page link.</summary>
+public sealed class GameEntryLineViewModel
+{
+    public string Text { get; }
+    public bool HasStorePage { get; }
+    public ReactiveCommand<Unit, Unit> OpenStoreCommand { get; }
+
+    public GameEntryLineViewModel(GameEntry entry)
+    {
+        Text = $"{entry.Source.DisplayName()} — {(entry.Installed ? "installed" : "owned")}" +
+               (entry.InstallDir != null ? $"\n{entry.InstallDir}" : "");
+        var url = StoreLinks.For(entry);
+        HasStorePage = url != null;
+        OpenStoreCommand = ReactiveCommand.Create(() =>
+        {
+            if (url != null) Launcher.OpenUrl(url);
+        });
+    }
+}
+
 public sealed class GameItemViewModel : ViewModelBase
 {
     public LibraryItem Item { get; }
@@ -15,7 +36,11 @@ public sealed class GameItemViewModel : ViewModelBase
     {
         Item = item;
         Initials = MakeInitials(item.Title);
-        AccentBrush = new SolidColorBrush(Color.Parse(item.Entries[0].Source.Accent()));
+        TileBrush = new SolidColorBrush(Color.Parse(item.Entries[0].Source.TileColor()));
+        DotBrushes = item.Sources
+            .Select(s => new SolidColorBrush(Color.Parse(s.DotColor())))
+            .ToList();
+        EntryLines = item.Entries.Select(e => new GameEntryLineViewModel(e)).ToList();
     }
 
     public string Title => Item.Title;
@@ -23,11 +48,11 @@ public sealed class GameItemViewModel : ViewModelBase
     public string StateText => Installed ? "Installed" : "Owned · not installed";
     public string Badges => string.Join("  ·  ", Item.Sources.Select(s => s.DisplayName()));
     public string Initials { get; }
-    public IBrush AccentBrush { get; }
+    public IBrush TileBrush { get; }
+    public List<SolidColorBrush> DotBrushes { get; }
+    public List<GameEntryLineViewModel> EntryLines { get; }
     public bool CanLaunch => Item.Launchable != null;
     public bool IsCustom => Item.Entries.Count == 1 && Item.Entries[0].Source == GameSource.Custom;
-
-    public string? InstallDir => Item.Entries.FirstOrDefault(e => e.InstallDir != null)?.InstallDir;
 
     public string SizeText
     {
@@ -37,10 +62,6 @@ public sealed class GameItemViewModel : ViewModelBase
             return bytes == null ? "" : $"{bytes.Value / 1073741824.0:0.0} GB on disk";
         }
     }
-
-    public IEnumerable<string> EntryLines => Item.Entries.Select(e =>
-        $"{e.Source.DisplayName()} — {(e.Installed ? "installed" : "owned")}" +
-        (e.InstallDir != null ? $" — {e.InstallDir}" : ""));
 
     Bitmap? _cover;
     public Bitmap? Cover

@@ -7,55 +7,212 @@
         <local:ViewLocator/>
     </Application.DataTemplates>
 
+    <Application.Resources>
+        <!-- Cogas token system: slate-blue dark ground, arcade-gold accent -->
+        <SolidColorBrush x:Key="Bg0" Color="#0E1116"/>
+        <SolidColorBrush x:Key="BgSidebar" Color="#0B0E13"/>
+        <SolidColorBrush x:Key="Surface" Color="#161C28"/>
+        <SolidColorBrush x:Key="SurfaceHover" Color="#1D2432"/>
+        <SolidColorBrush x:Key="Line" Color="#222B3C"/>
+        <SolidColorBrush x:Key="Text" Color="#E9ECF3"/>
+        <SolidColorBrush x:Key="Muted" Color="#80899C"/>
+        <SolidColorBrush x:Key="Gold" Color="#F2B441"/>
+        <SolidColorBrush x:Key="GoldHover" Color="#FFC55C"/>
+        <SolidColorBrush x:Key="OnGold" Color="#1A1508"/>
+        <SolidColorBrush x:Key="Green" Color="#55C97C"/>
+        <SolidColorBrush x:Key="Red" Color="#E06565"/>
+
+        <!-- Selection tints shared by every list -->
+        <SolidColorBrush x:Key="SystemControlHighlightListLowBrush" Color="#12FFFFFF"/>
+        <SolidColorBrush x:Key="SystemControlHighlightListMediumBrush" Color="#1AFFFFFF"/>
+        <SolidColorBrush x:Key="SystemControlHighlightListAccentLowBrush" Color="#26F2B441"/>
+        <SolidColorBrush x:Key="SystemControlHighlightListAccentMediumBrush" Color="#33F2B441"/>
+        <SolidColorBrush x:Key="SystemControlHighlightListAccentHighBrush" Color="#40F2B441"/>
+    </Application.Resources>
+
     <Application.Styles>
         <FluentTheme />
 
         <Style Selector="Window">
-            <Setter Property="FontFamily" Value="Segoe UI, Arial, sans-serif"/>
+            <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI, Arial, sans-serif"/>
+            <Setter Property="Foreground" Value="{StaticResource Text}"/>
         </Style>
 
-        <!-- Modern Button Style -->
+        <!-- ============ buttons ============ -->
         <Style Selector="Button.Modern">
-            <Setter Property="Background" Value="#1F1F26"/>
-            <Setter Property="BorderBrush" Value="#33333D"/>
+            <Setter Property="Background" Value="{StaticResource Surface}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="12,6"/>
-            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Foreground" Value="{StaticResource Text}"/>
+            <Setter Property="Padding" Value="14,7"/>
+            <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="Transitions">
                 <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.2"/>
-                    <BrushTransition Property="BorderBrush" Duration="0:0:0.2"/>
+                    <BrushTransition Property="Background" Duration="0:0:0.15"/>
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.15"/>
                     <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.1"/>
                 </Transitions>
             </Setter>
         </Style>
         <Style Selector="Button.Modern:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#2A2A33"/>
-            <Setter Property="BorderBrush" Value="#44444F"/>
+            <Setter Property="Background" Value="{StaticResource SurfaceHover}"/>
+            <Setter Property="BorderBrush" Value="#33405A"/>
         </Style>
         <Style Selector="Button.Modern:pressed">
-            <Setter Property="RenderTransform" Value="scale(0.96)"/>
+            <Setter Property="RenderTransform" Value="scale(0.97)"/>
         </Style>
 
-        <!-- Text helpers -->
+        <Style Selector="Button.Accent">
+            <Setter Property="Background" Value="{StaticResource Gold}"/>
+            <Setter Property="Foreground" Value="{StaticResource OnGold}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="16,8"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.15"/>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.1"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.Accent:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource GoldHover}"/>
+            <Setter Property="TextElement.Foreground" Value="{StaticResource OnGold}"/>
+        </Style>
+        <Style Selector="Button.Accent:pressed">
+            <Setter Property="RenderTransform" Value="scale(0.97)"/>
+        </Style>
+        <Style Selector="Button.Accent:disabled /template/ ContentPresenter">
+            <Setter Property="Background" Value="#5F5334"/>
+        </Style>
+
+        <Style Selector="Button.Ghost">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <Style Selector="Button.Ghost:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Surface}"/>
+            <Setter Property="TextElement.Foreground" Value="{StaticResource Text}"/>
+        </Style>
+
+        <!-- ============ inputs ============ -->
+        <Style Selector="TextBox">
+            <Setter Property="Background" Value="#10151F"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="Background" Value="#10151F"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+
+        <!-- ============ typography ============ -->
         <Style Selector="TextBlock.h1">
-            <Setter Property="FontSize" Value="22"/>
+            <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI, Arial, sans-serif"/>
+            <Setter Property="FontSize" Value="26"/>
             <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="LetterSpacing" Value="-0.4"/>
+        </Style>
+        <Style Selector="TextBlock.h2">
+            <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI, Arial, sans-serif"/>
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <Style Selector="TextBlock.muted">
-            <Setter Property="Foreground" Value="#8A8A94"/>
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
         </Style>
-        <Style Selector="TextBlock.section">
-            <Setter Property="FontSize" Value="15"/>
+        <Style Selector="TextBlock.eyebrow">
+            <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Margin" Value="0,18,0,6"/>
+            <Setter Property="LetterSpacing" Value="2"/>
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+        </Style>
+        <Style Selector="TextBlock.mono">
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, monospace"/>
+        </Style>
+        <Style Selector="TextBlock.gold">
+            <Setter Property="Foreground" Value="{StaticResource Gold}"/>
+        </Style>
+        <Style Selector="TextBlock.green">
+            <Setter Property="Foreground" Value="{StaticResource Green}"/>
         </Style>
 
-        <!-- Wishlist row that hit its target price -->
+        <!-- ============ cards ============ -->
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{StaticResource Surface}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="18"/>
+        </Style>
+        <Style Selector="Border.row">
+            <Setter Property="Background" Value="{StaticResource Surface}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="14,10"/>
+            <Setter Property="Margin" Value="0,3"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.15"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.row:pointerover">
+            <Setter Property="Background" Value="{StaticResource SurfaceHover}"/>
+        </Style>
         <Style Selector="Border.hit">
-            <Setter Property="Background" Value="#12351B"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Green}"/>
+            <Setter Property="Background" Value="#1A2E22"/>
+        </Style>
+
+        <!-- ============ sidebar nav ============ -->
+        <Style Selector="ListBox.nav ListBoxItem">
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Margin" Value="0,2"/>
+            <Setter Property="Padding" Value="8,8"/>
+        </Style>
+        <Style Selector="ListBox.nav ListBoxItem Rectangle.ind">
+            <Setter Property="Fill" Value="Transparent"/>
+        </Style>
+        <Style Selector="ListBox.nav ListBoxItem:selected Rectangle.ind">
+            <Setter Property="Fill" Value="{StaticResource Gold}"/>
+        </Style>
+        <Style Selector="ListBox.nav ListBoxItem:selected TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Text}"/>
+        </Style>
+
+        <!-- ============ library cover grid ============ -->
+        <Style Selector="ListBox.covers ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="6"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Border.tile">
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.15"/>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="ListBoxItem:pointerover Border.tile">
+            <Setter Property="RenderTransform" Value="scale(1.02)"/>
+            <Setter Property="BorderBrush" Value="#4DF2B441"/>
+        </Style>
+        <Style Selector="ListBoxItem:selected Border.tile">
+            <Setter Property="BorderBrush" Value="{StaticResource Gold}"/>
         </Style>
     </Application.Styles>
 </Application>

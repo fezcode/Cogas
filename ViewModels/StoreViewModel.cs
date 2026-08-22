@@ -11,18 +11,20 @@ public sealed class PriceRowViewModel
     public string PriceText { get; }
     public string RegularText { get; }
     public string CutText { get; }
+    public bool IsBest { get; }
 
     readonly string? _url;
-    public ReactiveCommand<Unit, Unit> OpenCommand { get; }
+    public ReactiveCommand<Unit, Unit> BuyCommand { get; }
 
-    public PriceRowViewModel(ItadClient.PriceDeal deal)
+    public PriceRowViewModel(ItadClient.PriceDeal deal, bool isBest)
     {
         Shop = deal.Shop;
+        IsBest = isBest;
         PriceText = $"{deal.Price:0.00} {deal.Currency}";
         RegularText = deal.Cut > 0 ? $"{deal.Regular:0.00}" : "";
         CutText = deal.Cut > 0 ? $"-{deal.Cut}%" : "";
         _url = deal.Url;
-        OpenCommand = ReactiveCommand.Create(() =>
+        BuyCommand = ReactiveCommand.Create(() =>
         {
             if (_url != null) Launcher.OpenUrl(_url);
         });
@@ -33,29 +35,42 @@ public sealed class StoreResultViewModel : ViewModelBase
 {
     public string Id { get; }
     public string Title { get; }
+    public string? Slug { get; }
     public ObservableCollection<PriceRowViewModel> Prices { get; } = new();
 
     string _historyLowText = "";
     public string HistoryLowText { get => _historyLowText; set => this.RaiseAndSetIfChanged(ref _historyLowText, value); }
 
     public bool Loaded { get; set; }
+    public bool HasItadPage => Slug != null;
 
-    public StoreResultViewModel(string id, string title)
+    public ReactiveCommand<Unit, Unit> OpenItadPageCommand { get; }
+
+    public StoreResultViewModel(string id, string title, string? slug)
     {
         Id = id;
         Title = title;
+        Slug = slug;
+        OpenItadPageCommand = ReactiveCommand.Create(() =>
+        {
+            if (Slug != null) Launcher.OpenUrl($"https://isthereanydeal.com/game/{Slug}/info/");
+        });
     }
 }
 
 public sealed class StoreViewModel : ViewModelBase
 {
     readonly AppServices _services;
+    readonly Action _goToSettings;
 
     string _query = "";
     public string Query { get => _query; set => this.RaiseAndSetIfChanged(ref _query, value); }
 
-    string _status = "Search every store at once. Prices come from IsThereAnyDeal.";
+    string _status = "";
     public string Status { get => _status; set => this.RaiseAndSetIfChanged(ref _status, value); }
+
+    bool _needsKey;
+    public bool NeedsKey { get => _needsKey; private set => this.RaiseAndSetIfChanged(ref _needsKey, value); }
 
     public ObservableCollection<StoreResultViewModel> Results { get; } = new();
 
@@ -64,17 +79,32 @@ public sealed class StoreViewModel : ViewModelBase
 
     public ReactiveCommand<Unit, Unit> SearchCommand { get; }
     public ReactiveCommand<Unit, Unit> AddToWishlistCommand { get; }
+    public ReactiveCommand<Unit, Unit> GetKeyCommand { get; }
+    public ReactiveCommand<Unit, Unit> GoToSettingsCommand { get; }
 
-    public StoreViewModel(AppServices services)
+    public StoreViewModel(AppServices services, Action goToSettings)
     {
         _services = services;
+        _goToSettings = goToSettings;
         SearchCommand = ReactiveCommand.CreateFromTask(SearchAsync);
         AddToWishlistCommand = ReactiveCommand.Create(AddToWishlist);
+        GetKeyCommand = ReactiveCommand.Create(() => Launcher.OpenUrl("https://isthereanydeal.com/apps/"));
+        GoToSettingsCommand = ReactiveCommand.Create(goToSettings);
+        RefreshKeyState();
 
         this.WhenAnyValue(x => x.Selected).Subscribe(s =>
         {
             if (s != null) _ = LoadPricesAsync(s);
         });
+    }
+
+    public void RefreshKeyState()
+    {
+        NeedsKey = !_services.Itad.HasKey;
+        if (NeedsKey)
+            Status = "Store search needs a free IsThereAnyDeal API key.";
+        else if (Results.Count == 0)
+            Status = "Search any game to compare its price in every store.";
     }
 
     async Task SearchAsync()
@@ -86,8 +116,8 @@ public sealed class StoreViewModel : ViewModelBase
             Status = $"Searching for '{q}'...";
             var results = await _services.Itad.SearchAsync(q);
             Results.Clear();
-            foreach (var r in results) Results.Add(new StoreResultViewModel(r.Id, r.Title));
-            Status = results.Count == 0 ? $"No results for '{q}'." : $"{results.Count} results.";
+            foreach (var r in results) Results.Add(new StoreResultViewModel(r.Id, r.Title, r.Slug));
+            Status = results.Count == 0 ? $"No results for '{q}'." : $"{results.Count} results — pick one for prices.";
         }
         catch (ItadException ex) { Status = ex.Message; }
         catch (Exception ex) { Status = "Search failed: " + ex.Message; }
@@ -103,11 +133,12 @@ public sealed class StoreViewModel : ViewModelBase
             result.Prices.Clear();
             if (game != null)
             {
-                foreach (var d in game.Deals) result.Prices.Add(new PriceRowViewModel(d));
+                for (var i = 0; i < game.Deals.Count; i++)
+                    result.Prices.Add(new PriceRowViewModel(game.Deals[i], isBest: i == 0));
                 result.HistoryLowText = game.HistoryLow != null
-                    ? $"Historical low: {game.HistoryLow:0.00}"
+                    ? $"Historical low  {game.HistoryLow:0.00}"
                     : "";
-                if (game.Deals.Count == 0) result.HistoryLowText = "No store currently lists this game.";
+                if (game.Deals.Count == 0) result.HistoryLowText = "No store currently lists this game in your region.";
             }
             result.Loaded = true;
         }

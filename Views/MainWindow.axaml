@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Cogas.ViewModels"
+        xmlns:am="using:Avalonia.Media"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
@@ -8,31 +9,58 @@
         x:DataType="vm:MainWindowViewModel"
         Title="Cogas"
         Width="1280" Height="800"
-        MinWidth="960" MinHeight="600"
+        MinWidth="980" MinHeight="620"
         WindowStartupLocation="CenterScreen"
-        Background="#101014">
-  <Grid ColumnDefinitions="220,*">
-    <Border Grid.Column="0" Background="#0B0B0E" BorderBrush="#1F1F26" BorderThickness="0,0,1,0">
+        Background="{StaticResource Bg0}">
+  <Grid ColumnDefinitions="232,*">
+
+    <!-- sidebar -->
+    <Border Grid.Column="0" Background="{StaticResource BgSidebar}"
+            BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
       <DockPanel>
-        <StackPanel DockPanel.Dock="Top" Margin="20,24,20,16">
-          <TextBlock Text="COGAS" FontSize="22" FontWeight="Bold"/>
+        <StackPanel DockPanel.Dock="Top" Margin="20,26,20,20">
+          <TextBlock Text="COGAS" FontSize="24" FontWeight="Bold" LetterSpacing="3"
+                     FontFamily="Segoe UI Variable Display, Segoe UI, Arial, sans-serif"/>
+          <!-- the seven-store spectrum: one stripe per platform Cogas speaks -->
+          <ItemsControl ItemsSource="{Binding SpectrumBrushes}" Margin="1,8,0,6">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="3"/>
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="am:SolidColorBrush">
+                <Rectangle Width="21" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="{Binding}"/>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
           <TextBlock Text="common gaming software" FontSize="10" Classes="muted"/>
         </StackPanel>
-        <ListBox ItemsSource="{Binding NavItems}"
+
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding VersionText}"
+                   FontSize="10" Classes="muted" Margin="22,0,20,16"/>
+
+        <ListBox Classes="nav"
+                 ItemsSource="{Binding NavItems}"
                  SelectedItem="{Binding SelectedNav}"
                  Background="Transparent"
-                 Margin="8,0">
+                 Margin="12,0">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:NavItem">
-              <StackPanel Orientation="Horizontal" Spacing="12" Margin="8,6">
-                <TextBlock Text="{Binding Icon}" FontSize="15" Width="22"/>
-                <TextBlock Text="{Binding Name}" FontSize="14" VerticalAlignment="Center"/>
-              </StackPanel>
+              <Grid ColumnDefinitions="Auto,Auto,*" VerticalAlignment="Center">
+                <Rectangle Classes="ind" Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Margin="0,0,11,0"/>
+                <TextBlock Grid.Column="1" Text="{Binding Icon}" FontSize="15" Width="24"
+                           FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                           VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="14" Margin="8,0,0,0"
+                           VerticalAlignment="Center"/>
+              </Grid>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
       </DockPanel>
     </Border>
+
     <ContentControl Grid.Column="1" Content="{Binding Current}"/>
   </Grid>
 </Window>

@@ -10,18 +10,20 @@ public sealed class DealViewModel
     public string Title { get; }
     public string Shop { get; }
     public string PriceText { get; }
+    public string RegularText { get; }
     public string CutText { get; }
 
-    public ReactiveCommand<Unit, Unit> OpenCommand { get; }
+    public ReactiveCommand<Unit, Unit> BuyCommand { get; }
     public ReactiveCommand<Unit, Unit> WishlistCommand { get; }
 
     public DealViewModel(ItadClient.Deal deal, Db db, Action<string> status)
     {
         Title = deal.Title;
         Shop = deal.Shop;
-        PriceText = $"{deal.Price:0.00} {deal.Currency}  ·  was {deal.Regular:0.00}";
+        PriceText = $"{deal.Price:0.00} {deal.Currency}";
+        RegularText = $"{deal.Regular:0.00}";
         CutText = deal.Cut > 0 ? $"-{deal.Cut}%" : "";
-        OpenCommand = ReactiveCommand.Create(() =>
+        BuyCommand = ReactiveCommand.Create(() =>
         {
             if (deal.Url != null) Launcher.OpenUrl(deal.Url);
         });
@@ -47,23 +49,39 @@ public sealed class DealsViewModel : ViewModelBase
     bool _hasMore;
     public bool HasMore { get => _hasMore; private set => this.RaiseAndSetIfChanged(ref _hasMore, value); }
 
+    bool _needsKey;
+    public bool NeedsKey { get => _needsKey; private set => this.RaiseAndSetIfChanged(ref _needsKey, value); }
+
     public ReactiveCommand<Unit, Unit> RefreshCommand { get; }
     public ReactiveCommand<Unit, Unit> LoadMoreCommand { get; }
+    public ReactiveCommand<Unit, Unit> GetKeyCommand { get; }
+    public ReactiveCommand<Unit, Unit> GoToSettingsCommand { get; }
 
-    public DealsViewModel(AppServices services)
+    public DealsViewModel(AppServices services, Action goToSettings)
     {
         _services = services;
         RefreshCommand = ReactiveCommand.CreateFromTask(RefreshAsync);
         LoadMoreCommand = ReactiveCommand.CreateFromTask(LoadPageAsync);
+        GetKeyCommand = ReactiveCommand.Create(() => Launcher.OpenUrl("https://isthereanydeal.com/apps/"));
+        GoToSettingsCommand = ReactiveCommand.Create(goToSettings);
+        RefreshKeyState();
+    }
+
+    public void RefreshKeyState()
+    {
+        NeedsKey = !_services.Itad.HasKey;
+        if (NeedsKey) Status = "The deals feed needs a free IsThereAnyDeal API key.";
     }
 
     public async Task EnsureLoadedAsync()
     {
-        if (!_loadedOnce) await RefreshAsync();
+        if (!_loadedOnce && !NeedsKey) await RefreshAsync();
     }
 
     async Task RefreshAsync()
     {
+        RefreshKeyState();
+        if (NeedsKey) return;
         Deals.Clear();
         _offset = 0;
         HasMore = false;
@@ -81,7 +99,7 @@ public sealed class DealsViewModel : ViewModelBase
                 Deals.Add(new DealViewModel(d, _services.Db, s => Status = s));
             HasMore = hasMore;
             _offset = nextOffset;
-            Status = $"{Deals.Count} deals · country {_services.Settings.Country}";
+            Status = $"{Deals.Count} deals · region {_services.Settings.Country}";
         }
         catch (ItadException ex) { Status = ex.Message; }
         catch (Exception ex) { Status = "Loading deals failed: " + ex.Message; }
