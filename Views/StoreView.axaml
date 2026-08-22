@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cogas.ViewModels"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="1060" d:DesignHeight="800"
+             x:Class="Cogas.Views.StoreView"
+             x:DataType="vm:StoreViewModel">
+  <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="340,*">
+
+    <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="10" Margin="16,14">
+      <TextBox Width="300" Watermark="Search every store..." Text="{Binding Query}"/>
+      <Button Classes="Modern" Content="Search" Command="{Binding SearchCommand}" IsDefault="True"/>
+    </StackPanel>
+
+    <ListBox Grid.Row="1" Grid.Column="0"
+             ItemsSource="{Binding Results}"
+             SelectedItem="{Binding Selected}"
+             Background="Transparent" Margin="12,0,0,0">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:StoreResultViewModel">
+          <TextBlock Text="{Binding Title}" Margin="4,6" TextTrimming="CharacterEllipsis"/>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+
+    <Border Grid.Row="1" Grid.Column="1" Background="#0D0D11" BorderBrush="#1F1F26" BorderThickness="1,0,0,0"
+            IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <ScrollViewer>
+        <StackPanel Margin="18" Spacing="10">
+          <TextBlock Text="{Binding Selected.Title, FallbackValue=''}" FontSize="18" FontWeight="Bold" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding Selected.HistoryLowText, FallbackValue=''}" FontSize="12" Classes="muted"/>
+          <Button Classes="Modern" Content="⭐  Add to wishlist" Command="{Binding AddToWishlistCommand}"/>
+          <ItemsControl ItemsSource="{Binding Selected.Prices, FallbackValue={x:Null}}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PriceRowViewModel">
+                <Grid ColumnDefinitions="170,110,90,60,Auto" Margin="0,4">
+                  <TextBlock Grid.Column="0" Text="{Binding Shop}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Text="{Binding PriceText}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="2" Text="{Binding RegularText}" Classes="muted"
+                             TextDecorations="Strikethrough" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="3" Text="{Binding CutText}" Foreground="#7CDC8C" VerticalAlignment="Center"/>
+                  <Button Grid.Column="4" Classes="Modern" Content="Open" Command="{Binding OpenCommand}"/>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+
+    <Border Grid.Row="2" Grid.ColumnSpan="2" Background="#0B0B0E" BorderBrush="#1F1F26" BorderThickness="0,1,0,0">
+      <TextBlock Text="{Binding Status}" FontSize="11" Classes="muted" Margin="16,6"/>
+    </Border>
+  </Grid>
+</UserControl>

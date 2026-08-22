@@ -1,0 +1,93 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cogas.ViewModels"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="1060" d:DesignHeight="800"
+             x:Class="Cogas.Views.LibraryView"
+             x:DataType="vm:LibraryViewModel">
+  <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="*,340">
+
+    <!-- toolbar -->
+    <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="10" Margin="16,14">
+      <TextBox Width="240" Watermark="Search library..." Text="{Binding SearchText}"/>
+      <ComboBox Width="130" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}"/>
+      <CheckBox Content="Installed only" IsChecked="{Binding InstalledOnly}"/>
+      <Button Classes="Modern" Content="Rescan" Command="{Binding RescanCommand}"/>
+      <Button Classes="Modern" Content="＋ Add game" Command="{Binding AddGameCommand}"/>
+    </StackPanel>
+
+    <!-- cover grid -->
+    <ListBox Grid.Row="1" Grid.Column="0"
+             ItemsSource="{Binding Items}"
+             SelectedItem="{Binding Selected}"
+             Background="Transparent"
+             Margin="12,0,0,0"
+             DoubleTapped="OnItemsDoubleTapped">
+      <ListBox.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel/>
+        </ItemsPanelTemplate>
+      </ListBox.ItemsPanel>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:GameItemViewModel">
+          <StackPanel Width="150" Margin="4">
+            <Border CornerRadius="8" ClipToBounds="True" Height="225" Background="{Binding AccentBrush}">
+              <Panel>
+                <TextBlock Text="{Binding Initials}" FontSize="42" FontWeight="Bold" Foreground="#55FFFFFF"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           IsVisible="{Binding !HasCover}"/>
+                <Image Source="{Binding Cover}" Stretch="UniformToFill" IsVisible="{Binding HasCover}"/>
+              </Panel>
+            </Border>
+            <TextBlock Text="{Binding Title}" FontSize="12" Margin="2,6,2,0" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Text="{Binding Badges}" FontSize="10" Classes="muted" Margin="2,2,2,0"
+                       TextTrimming="CharacterEllipsis"/>
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+
+    <!-- detail pane -->
+    <Border Grid.Row="1" Grid.Column="1" Background="#0D0D11" BorderBrush="#1F1F26" BorderThickness="1,0,0,0"
+            IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <ScrollViewer>
+        <StackPanel Margin="18" Spacing="10">
+          <Border CornerRadius="10" ClipToBounds="True" Height="270" Width="180" HorizontalAlignment="Left"
+                  Background="{Binding Selected.AccentBrush, FallbackValue={x:Null}}">
+            <Panel>
+              <TextBlock Text="{Binding Selected.Initials, FallbackValue=''}" FontSize="48" FontWeight="Bold"
+                         Foreground="#55FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"
+                         IsVisible="{Binding !Selected.HasCover, FallbackValue=False}"/>
+              <Image Source="{Binding Selected.Cover, FallbackValue={x:Null}}" Stretch="UniformToFill"
+                     IsVisible="{Binding Selected.HasCover, FallbackValue=False}"/>
+            </Panel>
+          </Border>
+          <TextBlock Text="{Binding Selected.Title, FallbackValue=''}" FontSize="18" FontWeight="Bold" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding Selected.Badges, FallbackValue=''}" FontSize="12" Classes="muted"/>
+          <TextBlock Text="{Binding Selected.StateText, FallbackValue=''}" FontSize="12"/>
+          <TextBlock Text="{Binding Selected.SizeText, FallbackValue=''}" FontSize="12" Classes="muted"
+                     IsVisible="{Binding Selected.SizeText, FallbackValue='', Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          <Button Classes="Modern" Content="▶  Launch" HorizontalAlignment="Stretch"
+                  Command="{Binding LaunchCommand}"
+                  IsEnabled="{Binding Selected.CanLaunch, FallbackValue=False}"/>
+          <ItemsControl ItemsSource="{Binding Selected.EntryLines, FallbackValue={x:Null}}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Text="{Binding}" FontSize="11" Classes="muted" TextWrapping="Wrap" Margin="0,2"/>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Classes="Modern" Content="Remove from library"
+                  Command="{Binding RemoveCustomCommand}"
+                  IsVisible="{Binding Selected.IsCustom, FallbackValue=False}"/>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+
+    <!-- status bar -->
+    <Border Grid.Row="2" Grid.ColumnSpan="2" Background="#0B0B0E" BorderBrush="#1F1F26" BorderThickness="0,1,0,0">
+      <TextBlock Text="{Binding Status}" FontSize="11" Classes="muted" Margin="16,6"/>
+    </Border>
+  </Grid>
+</UserControl>

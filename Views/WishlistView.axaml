@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cogas.ViewModels"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="1060" d:DesignHeight="800"
+             x:Class="Cogas.Views.WishlistView"
+             x:DataType="vm:WishlistViewModel">
+  <Grid RowDefinitions="Auto,*,Auto">
+
+    <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="14" Margin="16,14">
+      <TextBlock Text="Wishlist" Classes="h1" VerticalAlignment="Center"/>
+      <Button Classes="Modern" Content="Refresh prices" Command="{Binding RefreshCommand}"/>
+    </StackPanel>
+
+    <ScrollViewer Grid.Row="1">
+      <ItemsControl ItemsSource="{Binding Items}" Margin="16,0">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:WishlistItemViewModel">
+            <Border BorderBrush="#1F1F26" BorderThickness="0,0,0,1" Padding="8"
+                    CornerRadius="6" Classes.hit="{Binding AtTarget}">
+              <Grid ColumnDefinitions="*,220,150,Auto">
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="{Binding LowText}" FontSize="11" Classes="muted"/>
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding CurrentText}" VerticalAlignment="Center" FontSize="12"/>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <TextBlock Text="target" FontSize="11" Classes="muted" VerticalAlignment="Center"/>
+                  <TextBox Width="80" Text="{Binding TargetText}" Watermark="—" FontSize="12"/>
+                </StackPanel>
+                <Button Grid.Column="3" Classes="Modern" Content="Remove"
+                        Command="{Binding $parent[ItemsControl].((vm:WishlistViewModel)DataContext).RemoveCommand}"
+                        CommandParameter="{Binding}"/>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <Border Grid.Row="2" Background="#0B0B0E" BorderBrush="#1F1F26" BorderThickness="0,1,0,0">
+      <TextBlock Text="{Binding Status}" FontSize="11" Classes="muted" Margin="16,6"/>
+    </Border>
+  </Grid>
+</UserControl>

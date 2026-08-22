@@ -1,0 +1,160 @@
+using Cogas.Models;
+using Microsoft.Data.Sqlite;
+
+namespace Cogas.Services;
+
+public sealed record WishlistRow(
+    string ItadId,
+    string Title,
+    decimal? Target,
+    decimal? LastPrice,
+    string? LastShop,
+    int? LastCut,
+    decimal? HistoryLow,
+    bool AtTarget);
+
+/// <summary>All local persistence: settings, custom games, owned-library cache, wishlist.</summary>
+public sealed class Db
+{
+    readonly string _connString;
+
+    public Db(string path)
+    {
+        _connString = new SqliteConnectionStringBuilder { DataSource = path }.ToString();
+        using var c = Open();
+        Exec(c, """
+            CREATE TABLE IF NOT EXISTS settings(
+                key TEXT PRIMARY KEY,
+                value TEXT);
+            CREATE TABLE IF NOT EXISTS custom_games(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                exe_path TEXT NOT NULL,
+                args TEXT,
+                cover_path TEXT);
+            CREATE TABLE IF NOT EXISTS owned_cache(
+                source TEXT NOT NULL,
+                source_id TEXT NOT NULL,
+                title TEXT NOT NULL,
+                cover_url TEXT,
+                PRIMARY KEY(source, source_id));
+            CREATE TABLE IF NOT EXISTS wishlist(
+                itad_id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                target_price REAL,
+                last_price REAL,
+                last_shop TEXT,
+                last_cut INTEGER,
+                history_low REAL,
+                at_target INTEGER NOT NULL DEFAULT 0,
+                added_utc TEXT NOT NULL);
+            """);
+    }
+
+    SqliteConnection Open()
+    {
+        var c = new SqliteConnection(_connString);
+        c.Open();
+        return c;
+    }
+
+    static void Exec(SqliteConnection c, string sql, params (string Name, object? Value)[] args)
+    {
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = sql;
+        foreach (var (name, value) in args) cmd.Parameters.AddWithValue(name, value ?? DBNull.Value);
+        cmd.ExecuteNonQuery();
+    }
+
+    void Exec(string sql, params (string Name, object? Value)[] args)
+    {
+        using var c = Open();
+        Exec(c, sql, args);
+    }
+
+    List<T> Query<T>(string sql, Func<SqliteDataReader, T> map, params (string Name, object? Value)[] args)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = sql;
+        foreach (var (name, value) in args) cmd.Parameters.AddWithValue(name, value ?? DBNull.Value);
+        using var r = cmd.ExecuteReader();
+        var list = new List<T>();
+        while (r.Read()) list.Add(map(r));
+        return list;
+    }
+
+    static string? Str(SqliteDataReader r, int i) => r.IsDBNull(i) ? null : r.GetString(i);
+    static decimal? Dec(SqliteDataReader r, int i) => r.IsDBNull(i) ? null : (decimal)r.GetDouble(i);
+    static int? Int(SqliteDataReader r, int i) => r.IsDBNull(i) ? null : r.GetInt32(i);
+
+    // ---- settings ----
+
+    public string? SettingGet(string key) =>
+        Query("SELECT value FROM settings WHERE key=@k", r => Str(r, 0), ("@k", key)).FirstOrDefault();
+
+    public void SettingSet(string key, string? value) =>
+        Exec("INSERT INTO settings(key,value) VALUES(@k,@v) ON CONFLICT(key) DO UPDATE SET value=@v",
+            ("@k", key), ("@v", value));
+
+    // ---- custom (non-store) games ----
+
+    public List<CustomGame> CustomAll() => Query(
+        "SELECT id,title,exe_path,args,cover_path FROM custom_games ORDER BY title",
+        r => new CustomGame
+        {
+            Id = r.GetInt64(0),
+            Title = r.GetString(1),
+            ExePath = r.GetString(2),
+            Args = Str(r, 3),
+            CoverPath = Str(r, 4),
+        });
+
+    public void CustomAdd(CustomGame g) => Exec(
+        "INSERT INTO custom_games(title,exe_path,args,cover_path) VALUES(@t,@e,@a,@c)",
+        ("@t", g.Title), ("@e", g.ExePath), ("@a", g.Args), ("@c", g.CoverPath));
+
+    public void CustomRemove(long id) => Exec("DELETE FROM custom_games WHERE id=@i", ("@i", id));
+
+    // ---- owned-library cache ----
+
+    public List<(GameSource Source, string Id, string Title, string? Cover)> OwnedAll() => Query(
+        "SELECT source,source_id,title,cover_url FROM owned_cache",
+        r => (Enum.Parse<GameSource>(r.GetString(0)), r.GetString(1), r.GetString(2), Str(r, 3)));
+
+    public void OwnedReplace(GameSource source, IEnumerable<(string Id, string Title, string? Cover)> items)
+    {
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        Exec(c, "DELETE FROM owned_cache WHERE source=@s", ("@s", source.ToString()));
+        foreach (var (id, title, cover) in items)
+            Exec(c, "INSERT OR REPLACE INTO owned_cache(source,source_id,title,cover_url) VALUES(@s,@i,@t,@c)",
+                ("@s", source.ToString()), ("@i", id), ("@t", title), ("@c", cover));
+        tx.Commit();
+    }
+
+    // ---- wishlist ----
+
+    public List<WishlistRow> WishlistAll() => Query(
+        "SELECT itad_id,title,target_price,last_price,last_shop,last_cut,history_low,at_target FROM wishlist ORDER BY title",
+        r => new WishlistRow(r.GetString(0), r.GetString(1), Dec(r, 2), Dec(r, 3), Str(r, 4), Int(r, 5), Dec(r, 6), r.GetInt32(7) != 0));
+
+    public void WishlistAdd(string itadId, string title) => Exec(
+        "INSERT OR IGNORE INTO wishlist(itad_id,title,added_utc) VALUES(@i,@t,@d)",
+        ("@i", itadId), ("@t", title), ("@d", DateTime.UtcNow.ToString("o")));
+
+    public void WishlistRemove(string itadId) => Exec("DELETE FROM wishlist WHERE itad_id=@i", ("@i", itadId));
+
+    public void WishlistSetTarget(string itadId, decimal? target) => Exec(
+        "UPDATE wishlist SET target_price=@p WHERE itad_id=@i",
+        ("@i", itadId), ("@p", target == null ? null : (object)(double)target.Value));
+
+    public void WishlistUpdatePrice(string itadId, decimal? price, string? shop, int? cut, decimal? historyLow, bool atTarget) => Exec(
+        "UPDATE wishlist SET last_price=@p,last_shop=@s,last_cut=@c,history_low=@h,at_target=@a WHERE itad_id=@i",
+        ("@i", itadId),
+        ("@p", price == null ? null : (object)(double)price.Value),
+        ("@s", shop),
+        ("@c", cut),
+        ("@h", historyLow == null ? null : (object)(double)historyLow.Value),
+        ("@a", atTarget ? 1 : 0));
+}

@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cogas.ViewModels"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="1060" d:DesignHeight="800"
+             x:Class="Cogas.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer Grid.Row="0">
+      <StackPanel Margin="24" MaxWidth="720" HorizontalAlignment="Left" Spacing="4">
+        <TextBlock Text="Settings" Classes="h1"/>
+        <TextBlock Text="{Binding VersionText}" FontSize="11" Classes="muted"/>
+
+        <TextBlock Text="General" Classes="section"/>
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBlock Text="Country" VerticalAlignment="Center"/>
+          <TextBox Width="70" Text="{Binding Country}" MaxLength="2"/>
+          <TextBlock Text="Two-letter code; store prices use this region." FontSize="11" Classes="muted" VerticalAlignment="Center"/>
+        </StackPanel>
+
+        <TextBlock Text="IsThereAnyDeal (store search, deals, wishlist prices)" Classes="section"/>
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBox Width="420" Watermark="API key" Text="{Binding ItadKey}"/>
+          <Button Classes="Modern" Content="Get a free key" Command="{Binding OpenItadAppsCommand}"/>
+        </StackPanel>
+
+        <TextBlock Text="Steam" Classes="section"/>
+        <StackPanel Spacing="8">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBox Width="420" Watermark="Web API key" Text="{Binding SteamApiKey}"/>
+            <Button Classes="Modern" Content="Get API key" Command="{Binding OpenSteamKeyPageCommand}"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBox Width="420" Watermark="SteamID64 or vanity name" Text="{Binding SteamId}"/>
+            <Button Classes="Modern" Content="Sync owned games" Command="{Binding SyncSteamCommand}" IsEnabled="{Binding !Busy}"/>
+          </StackPanel>
+        </StackPanel>
+
+        <TextBlock Text="GOG" Classes="section"/>
+        <StackPanel Spacing="8">
+          <TextBlock Text="{Binding GogStatus}" FontSize="12" Classes="muted"/>
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Button Classes="Modern" Content="1 · Open GOG login" Command="{Binding OpenGogLoginCommand}"/>
+            <TextBox Width="330" Watermark="2 · Paste the URL you land on" Text="{Binding GogCode}"/>
+            <Button Classes="Modern" Content="3 · Connect" Command="{Binding ConnectGogCommand}" IsEnabled="{Binding !Busy}"/>
+            <Button Classes="Modern" Content="Sync owned games" Command="{Binding SyncGogCommand}" IsEnabled="{Binding !Busy}"/>
+          </StackPanel>
+        </StackPanel>
+
+        <TextBlock Text="Epic" Classes="section"/>
+        <StackPanel Spacing="8">
+          <TextBlock Text="{Binding EpicStatus}" FontSize="12" Classes="muted"/>
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Button Classes="Modern" Content="1 · Open Epic login" Command="{Binding OpenEpicLoginCommand}"/>
+            <TextBox Width="330" Watermark="2 · Paste the JSON the page shows" Text="{Binding EpicCode}"/>
+            <Button Classes="Modern" Content="3 · Connect" Command="{Binding ConnectEpicCommand}" IsEnabled="{Binding !Busy}"/>
+            <Button Classes="Modern" Content="Sync owned games" Command="{Binding SyncEpicCommand}" IsEnabled="{Binding !Busy}"/>
+          </StackPanel>
+        </StackPanel>
+
+        <TextBlock Text="Ubisoft, Battle.net and EA have no public library APIs — their games appear when installed locally." FontSize="11" Classes="muted" Margin="0,18,0,0" TextWrapping="Wrap"/>
+
+        <Button Classes="Modern" Content="Save" Command="{Binding SaveCommand}" Margin="0,18,0,0" HorizontalAlignment="Left"/>
+      </StackPanel>
+    </ScrollViewer>
+
+    <Border Grid.Row="1" Background="#0B0B0E" BorderBrush="#1F1F26" BorderThickness="0,1,0,0">
+      <TextBlock Text="{Binding Status}" FontSize="11" Classes="muted" Margin="16,6"/>
+    </Border>
+  </Grid>
+</UserControl>
