@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Reactive;
 using System.Reactive.Linq;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Platform.Storage;
 using Cogas.Models;
 using Cogas.Services;
 using ReactiveUI;
@@ -81,6 +82,10 @@ public sealed class LibraryViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> RemoveCustomCommand { get; }
     public ReactiveCommand<Unit, Unit> CloseDetailsCommand { get; }
     public ReactiveCommand<string, Unit> SetViewModeCommand { get; }
+    // Take the game as a parameter: a right-click does not change the selection, so
+    // a context menu must act on the tile it was opened from.
+    public ReactiveCommand<GameItemViewModel, Unit> SetCoverCommand { get; }
+    public ReactiveCommand<GameItemViewModel, Unit> ClearCoverCommand { get; }
 
     public LibraryViewModel(AppServices services)
     {
@@ -91,6 +96,8 @@ public sealed class LibraryViewModel : ViewModelBase
         RemoveCustomCommand = ReactiveCommand.CreateFromTask(RemoveCustomAsync);
         CloseDetailsCommand = ReactiveCommand.Create(() => { Selected = null; });
         SetViewModeCommand = ReactiveCommand.Create<string>(mode => { ViewMode = mode; });
+        SetCoverCommand = ReactiveCommand.CreateFromTask<GameItemViewModel>(SetCoverAsync);
+        ClearCoverCommand = ReactiveCommand.CreateFromTask<GameItemViewModel>(ClearCoverAsync);
 
         this.WhenAnyValue(x => x.SearchText, x => x.SelectedFilter, x => x.InstalledOnly, x => x.SelectedSort)
             .Throttle(TimeSpan.FromMilliseconds(80), RxApp.MainThreadScheduler)
@@ -106,7 +113,15 @@ public sealed class LibraryViewModel : ViewModelBase
         try
         {
             var items = await _services.Library.ScanAsync(w => warnings.Add(w));
-            _all = items.Select(i => new GameItemViewModel(i)).ToList();
+            var overrides = _services.CoverArt.All();
+            _all = items.Select(i =>
+            {
+                var vm = new GameItemViewModel(i);
+                if (overrides.TryGetValue(Models.TitleNormalizer.Normalize(i.Title), out var custom) &&
+                    File.Exists(custom))
+                    vm.CustomCoverPath = custom;
+                return vm;
+            }).ToList();
             ApplyFilter();
             var installed = items.Count(i => i.Installed);
             Status = $"{items.Count} games · {installed} installed"
@@ -133,7 +148,10 @@ public sealed class LibraryViewModel : ViewModelBase
 
     async Task LoadMetadataAsync(List<GameItemViewModel> items)
     {
-        var coverTasks = items.Where(i => i.Item.CoverUrl != null).Select(async i =>
+        // Filter on the effective cover, not the store's: a game with no store art
+        // is exactly the one most likely to carry a user-chosen image, and testing
+        // Item.CoverUrl here skipped precisely those.
+        var coverTasks = items.Where(i => i.EffectiveCoverUrl != null).Select(async i =>
         {
             try { await i.LoadCoverAsync(_services.Covers); }
             catch { }
@@ -235,6 +253,63 @@ public sealed class LibraryViewModel : ViewModelBase
         if (game == null) return;
         _services.Db.CustomAdd(game);
         await RescanAsync();
+    }
+
+    async Task SetCoverAsync(GameItemViewModel? sel)
+    {
+        if (sel == null) return;
+
+        var owner = (Avalonia.Application.Current?.ApplicationLifetime
+            as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+        if (owner == null) return;
+
+        var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = $"Choose cover art for {sel.Title}",
+            AllowMultiple = false,
+            FileTypeFilter = new[]
+            {
+                new FilePickerFileType("Images")
+                {
+                    Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp", "*.gif" },
+                },
+            },
+        });
+        if (files.Count == 0) return;
+
+        var source = files[0].TryGetLocalPath();
+        if (source == null)
+        {
+            Status = "That image is not on the local filesystem — copy it to disk first.";
+            return;
+        }
+
+        try
+        {
+            sel.CustomCoverPath = _services.CoverArt.Set(sel.Title, source);
+            await sel.ReloadCoverAsync(_services.Covers);
+            Status = $"Cover art updated for '{sel.Title}'.";
+        }
+        catch (Exception ex)
+        {
+            Status = "Could not set the cover: " + ex.Message;
+        }
+    }
+
+    async Task ClearCoverAsync(GameItemViewModel? sel)
+    {
+        if (sel is not { HasCustomCover: true }) return;
+        try
+        {
+            _services.CoverArt.Clear(sel.Title);
+            sel.CustomCoverPath = null;
+            await sel.ReloadCoverAsync(_services.Covers);
+            Status = $"Cover art for '{sel.Title}' reset to the store artwork.";
+        }
+        catch (Exception ex)
+        {
+            Status = "Could not reset the cover: " + ex.Message;
+        }
     }
 
     async Task RemoveCustomAsync()

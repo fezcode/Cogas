@@ -162,6 +162,22 @@
                         <PathIcon Data="{StaticResource IconFolder}" Width="12" Height="12" Foreground="{DynamicResource Muted}"/>
                       </MenuItem.Icon>
                     </MenuItem>
+                    <Separator/>
+                    <MenuItem Header="Set Cover Art..."
+                              Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).SetCoverCommand}"
+                              CommandParameter="{Binding}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconViewGrid}" Width="11" Height="11" Foreground="{DynamicResource Muted}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="Reset Cover Art"
+                              Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).ClearCoverCommand}"
+                              CommandParameter="{Binding}"
+                              IsVisible="{Binding HasCustomCover}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconRefresh}" Width="11" Height="11" Foreground="{DynamicResource Muted}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
                     <Separator IsVisible="{Binding IsCustom}"/>
                     <MenuItem Header="Remove Game..." Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).RemoveCustomCommand}"
                               IsVisible="{Binding IsCustom}">
@@ -313,6 +329,22 @@
                         <PathIcon Data="{StaticResource IconFolder}" Width="12" Height="12" Foreground="{DynamicResource Muted}"/>
                       </MenuItem.Icon>
                     </MenuItem>
+                    <Separator/>
+                    <MenuItem Header="Set Cover Art..."
+                              Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).SetCoverCommand}"
+                              CommandParameter="{Binding}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconViewGrid}" Width="11" Height="11" Foreground="{DynamicResource Muted}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="Reset Cover Art"
+                              Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).ClearCoverCommand}"
+                              CommandParameter="{Binding}"
+                              IsVisible="{Binding HasCustomCover}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconRefresh}" Width="11" Height="11" Foreground="{DynamicResource Muted}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
                     <Separator IsVisible="{Binding IsCustom}"/>
                     <MenuItem Header="Remove Game..." Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).RemoveCustomCommand}"
                               IsVisible="{Binding IsCustom}">
@@ -422,6 +454,22 @@
                             IsVisible="{Binding HasInstallDir}">
                     <MenuItem.Icon>
                       <PathIcon Data="{StaticResource IconFolder}" Width="12" Height="12" Foreground="{DynamicResource Muted}"/>
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <Separator/>
+                  <MenuItem Header="Set Cover Art..."
+                            Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).SetCoverCommand}"
+                            CommandParameter="{Binding}">
+                    <MenuItem.Icon>
+                      <PathIcon Data="{StaticResource IconViewGrid}" Width="11" Height="11" Foreground="{DynamicResource Muted}"/>
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem Header="Reset Cover Art"
+                            Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).ClearCoverCommand}"
+                            CommandParameter="{Binding}"
+                            IsVisible="{Binding HasCustomCover}">
+                    <MenuItem.Icon>
+                      <PathIcon Data="{StaticResource IconRefresh}" Width="11" Height="11" Foreground="{DynamicResource Muted}"/>
                     </MenuItem.Icon>
                   </MenuItem>
                   <Separator IsVisible="{Binding IsCustom}"/>
@@ -673,6 +721,23 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+          </StackPanel>
+
+          <!-- Cover art -->
+          <StackPanel Spacing="8" Margin="0,4,0,0">
+            <TextBlock Text="COVER ART" Classes="eyebrow"/>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="Modern" Command="{Binding SetCoverCommand}"
+                      CommandParameter="{Binding Selected}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Data="{StaticResource IconViewGrid}" Width="11" Height="11" VerticalAlignment="Center"/>
+                  <TextBlock Text="Set cover..." VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+              <Button Classes="Ghost" Content="Reset" Command="{Binding ClearCoverCommand}"
+                      CommandParameter="{Binding Selected}"
+                      IsVisible="{Binding Selected.HasCustomCover, FallbackValue=False}"/>
+            </StackPanel>
           </StackPanel>
 
           <!-- Custom Game Options -->

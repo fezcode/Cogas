@@ -188,12 +188,37 @@ public sealed class GameItemViewModel : ViewModelBase
 
     public bool HasCover => Cover != null;
 
+    string? _customCoverPath;
+    /// <summary>A user-chosen image, which takes precedence over the store's art.</summary>
+    public string? CustomCoverPath
+    {
+        get => _customCoverPath;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _customCoverPath, value);
+            this.RaisePropertyChanged(nameof(HasCustomCover));
+        }
+    }
+
+    public bool HasCustomCover => !string.IsNullOrEmpty(CustomCoverPath);
+
+    /// <summary>What to actually draw: the override if there is one, else the store's art.</summary>
+    public string? EffectiveCoverUrl => CustomCoverPath ?? Item.CoverUrl;
+
     public async Task LoadCoverAsync(CoverCache cache)
     {
-        if (_cover != null || Item.CoverUrl == null) return;
-        var bmp = await cache.GetAsync(Item.CoverUrl).ConfigureAwait(false);
+        if (_cover != null || EffectiveCoverUrl == null) return;
+        var bmp = await cache.GetAsync(EffectiveCoverUrl).ConfigureAwait(false);
         if (bmp != null)
             await Dispatcher.UIThread.InvokeAsync(() => Cover = bmp);
+    }
+
+    /// <summary>Reloads the tile after the cover changed, so the grid updates immediately.</summary>
+    public async Task ReloadCoverAsync(CoverCache cache)
+    {
+        var url = EffectiveCoverUrl;
+        var bmp = url == null ? null : await cache.GetAsync(url).ConfigureAwait(false);
+        await Dispatcher.UIThread.InvokeAsync(() => Cover = bmp);
     }
 
     GameReviewData? _reviewData;

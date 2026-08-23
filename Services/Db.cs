@@ -66,6 +66,10 @@ public sealed class Db
                 history_low REAL,
                 at_target INTEGER NOT NULL DEFAULT 0,
                 added_utc TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS cover_overrides(
+                title_norm TEXT PRIMARY KEY,
+                cover_path TEXT NOT NULL,
+                set_utc TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS msstore_catalog(
                 pfn TEXT PRIMARY KEY,
                 product_id TEXT,
@@ -239,6 +243,28 @@ public sealed class Db
 
     /// <summary>Drops every cached review score so the next scan re-fetches them.</summary>
     public void ReviewClear() => Exec("DELETE FROM review_scores");
+
+    // ---- custom cover art ----
+
+    /// <summary>Every override, keyed by normalized title.</summary>
+    public Dictionary<string, string> CoverOverridesAll() => Query(
+        "SELECT title_norm, cover_path FROM cover_overrides",
+        r => (Key: r.GetString(0), Path: r.GetString(1)))
+        .ToDictionary(x => x.Key, x => x.Path, StringComparer.Ordinal);
+
+    public string? CoverOverrideGet(string titleNorm) => Query(
+        "SELECT cover_path FROM cover_overrides WHERE title_norm=@t",
+        r => r.GetString(0), ("@t", titleNorm)).FirstOrDefault();
+
+    public void CoverOverrideSet(string titleNorm, string coverPath) => Exec(
+        """
+        INSERT INTO cover_overrides(title_norm, cover_path, set_utc) VALUES(@t, @p, @now)
+        ON CONFLICT(title_norm) DO UPDATE SET cover_path=@p, set_utc=@now
+        """,
+        ("@t", titleNorm), ("@p", coverPath), ("@now", DateTime.UtcNow.ToString("o")));
+
+    public void CoverOverrideRemove(string titleNorm) =>
+        Exec("DELETE FROM cover_overrides WHERE title_norm=@t", ("@t", titleNorm));
 
     // ---- Microsoft Store catalog cache ----
 
