@@ -34,7 +34,9 @@ public sealed class LibraryViewModel : ViewModelBase
         "Disk Size (Largest First)",
         "Disk Size (Smallest First)",
         "Review Score (Highest)",
-        "Installed First",
+        // No "Installed First": every entry a provider reports is installed, so the
+        // key is constant unless an account sync has added owned-but-missing games,
+        // and the "Installed only" checkbox covers that case better anyway.
         "Platform / Store",
     };
 
@@ -204,7 +206,6 @@ public sealed class LibraryViewModel : ViewModelBase
             "Disk Size (Largest First)" => q.OrderByDescending(i => i.TotalSizeBytes).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
             "Disk Size (Smallest First)" => q.OrderBy(i => i.TotalSizeBytes <= 0 ? long.MaxValue : i.TotalSizeBytes).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
             "Review Score (Highest)" => q.OrderByDescending(i => i.ReviewData?.CriticScore ?? i.ReviewData?.PositivePercent ?? -1).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
-            "Installed First" => q.OrderByDescending(i => i.Installed).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
             "Platform / Store" => q.OrderBy(i => i.PrimarySourceName).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
             _ => q.OrderBy(i => i.Title, StringComparer.OrdinalIgnoreCase)
         };
