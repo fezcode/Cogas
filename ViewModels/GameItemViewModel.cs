@@ -17,6 +17,8 @@ public sealed class GameEntryLineViewModel
     public string Tooltip { get; }
     public bool HasStorePage { get; }
     public bool HasClientStorePage { get; }
+    public bool HasSteamDb { get; }
+    public ReactiveCommand<Unit, Unit> OpenSteamDbCommand { get; }
     public SolidColorBrush DotBrush { get; }
     public bool Installed { get; }
     public string? InstallDir { get; }
@@ -39,8 +41,14 @@ public sealed class GameEntryLineViewModel
                   (StoreLinks.For(entry) != null ? "\nClick to open the store page" : "");
         var url = StoreLinks.For(entry);
         var clientUri = StoreLinks.ClientFor(entry);
+        var steamDb = StoreLinks.SteamDbFor(entry);
         HasStorePage = url != null;
         HasClientStorePage = clientUri != null;
+        HasSteamDb = steamDb != null;
+        OpenSteamDbCommand = ReactiveCommand.Create(() =>
+        {
+            if (steamDb != null) Launcher.OpenUrl(steamDb);
+        });
         OpenStoreCommand = ReactiveCommand.Create(() =>
         {
             if (url != null) Launcher.OpenUrl(url);
@@ -67,9 +75,14 @@ public sealed class GameItemViewModel : ViewModelBase
     public string? WebStoreUri => Item.Entries.Select(StoreLinks.For).FirstOrDefault(u => u != null);
     public bool HasStorePage => WebStoreUri != null || ClientStoreUri != null;
 
+    /// <summary>SteamDB for whichever of this game's entries is the Steam one.</summary>
+    public string? SteamDbUri => Item.Entries.Select(StoreLinks.SteamDbFor).FirstOrDefault(u => u != null);
+    public bool HasSteamDb => SteamDbUri != null;
+
     public ReactiveCommand<Unit, Unit> OpenStoreClientCommand { get; }
     public ReactiveCommand<Unit, Unit> OpenStoreBrowserCommand { get; }
     public ReactiveCommand<Unit, Unit> OpenFolderCommand { get; }
+    public ReactiveCommand<Unit, Unit> OpenSteamDbCommand { get; }
 
     public GameItemViewModel(LibraryItem item)
     {
@@ -110,6 +123,10 @@ public sealed class GameItemViewModel : ViewModelBase
         OpenCriticPageCommand = ReactiveCommand.Create(() =>
         {
             if (ReviewData?.CriticUrl is { } u) Launcher.OpenUrl(u);
+        });
+        OpenSteamDbCommand = ReactiveCommand.Create(() =>
+        {
+            if (SteamDbUri is { } u) Launcher.OpenUrl(u);
         });
     }
 

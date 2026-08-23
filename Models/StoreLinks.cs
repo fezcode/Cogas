@@ -23,6 +23,18 @@ public static class StoreLinks
     }
 
     /// <summary>
+    /// SteamDB's page for a Steam app — price history, depots, patch activity. Steam
+    /// only, and only when the id really is an appid, since a title-derived id would
+    /// produce a URL that resolves to the wrong game.
+    /// </summary>
+    public static string? SteamDbFor(GameEntry entry) =>
+        entry.Source == GameSource.Steam &&
+        entry.SourceId.Length > 0 &&
+        entry.SourceId.All(char.IsAsciiDigit)
+            ? $"https://steamdb.info/app/{entry.SourceId}/"
+            : null;
+
+    /// <summary>
     /// Opens the store page directly inside the store's native desktop application (Steam, Epic, GOG, etc.)
     /// </summary>
     public static string? ClientFor(GameEntry entry)

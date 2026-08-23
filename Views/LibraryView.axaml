@@ -185,6 +185,12 @@
                         <PathIcon Data="{StaticResource IconFolder}" Width="12" Height="12" Foreground="{DynamicResource Muted}"/>
                       </MenuItem.Icon>
                     </MenuItem>
+                    <MenuItem Header="Open on SteamDB" Command="{Binding OpenSteamDbCommand}"
+                              IsVisible="{Binding HasSteamDb}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconExternalLink}" Width="11" Height="11" Foreground="{DynamicResource Muted}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
                     <Separator/>
                     <MenuItem Header="Add to Collection"
                               ItemsSource="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).Collections}"
@@ -375,6 +381,12 @@
                         <PathIcon Data="{StaticResource IconFolder}" Width="12" Height="12" Foreground="{DynamicResource Muted}"/>
                       </MenuItem.Icon>
                     </MenuItem>
+                    <MenuItem Header="Open on SteamDB" Command="{Binding OpenSteamDbCommand}"
+                              IsVisible="{Binding HasSteamDb}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconExternalLink}" Width="11" Height="11" Foreground="{DynamicResource Muted}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
                     <Separator/>
                     <MenuItem Header="Add to Collection"
                               ItemsSource="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).Collections}"
@@ -523,6 +535,12 @@
                             IsVisible="{Binding HasInstallDir}">
                     <MenuItem.Icon>
                       <PathIcon Data="{StaticResource IconFolder}" Width="12" Height="12" Foreground="{DynamicResource Muted}"/>
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem Header="Open on SteamDB" Command="{Binding OpenSteamDbCommand}"
+                            IsVisible="{Binding HasSteamDb}">
+                    <MenuItem.Icon>
+                      <PathIcon Data="{StaticResource IconExternalLink}" Width="11" Height="11" Foreground="{DynamicResource Muted}"/>
                     </MenuItem.Icon>
                   </MenuItem>
                   <Separator/>
@@ -792,6 +810,13 @@
                             <PathIcon Data="{StaticResource IconStore}" Width="11" Height="11" VerticalAlignment="Center"/>
                             <TextBlock Text="App" FontSize="11" VerticalAlignment="Center"/>
                           </StackPanel>
+                        </Button>
+
+                        <!-- SteamDB: price history, depots, patch activity -->
+                        <Button Classes="Ghost" Command="{Binding OpenSteamDbCommand}"
+                                IsVisible="{Binding HasSteamDb}"
+                                ToolTip.Tip="Open on SteamDB — price history, depots, patches">
+                          <TextBlock Text="SteamDB" FontSize="11" VerticalAlignment="Center"/>
                         </Button>
 
                         <!-- Open in Web Browser Button -->
