@@ -20,8 +20,8 @@
           <TextBlock Text="Deals Feed" Classes="h1" VerticalAlignment="Center"/>
           <Border Background="{DynamicResource CyanMuted}" CornerRadius="4" Padding="6,2"
                   BorderBrush="{DynamicResource Cyan}" BorderThickness="1" VerticalAlignment="Center">
-            <TextBlock Text="LIVE DISCOUNTS" FontSize="9.5" FontWeight="Bold" Classes="cyan"
-                       LetterSpacing="0.8"/>
+            <TextBlock Text="LIVE DISCOUNTS" FontSize="10" FontWeight="Bold" Classes="cyan"
+                       LetterSpacing="1"/>
           </Border>
         </StackPanel>
 
@@ -77,11 +77,11 @@
 
                   <!-- Discounted Price -->
                   <TextBlock Grid.Column="1" Text="{Binding PriceText}" Classes="mono"
-                             FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource Text}" VerticalAlignment="Center"/>
+                             FontSize="14" FontWeight="Bold" Foreground="{DynamicResource Text}" VerticalAlignment="Center"/>
 
                   <!-- Regular Strikethrough Price -->
                   <TextBlock Grid.Column="2" Text="{Binding RegularText}" Classes="mono muted"
-                             FontSize="11.5" TextDecorations="Strikethrough" VerticalAlignment="Center"/>
+                             FontSize="12" TextDecorations="Strikethrough" VerticalAlignment="Center"/>
 
                   <!-- Cut Discount Tag -->
                   <Border Grid.Column="3" Background="{DynamicResource GreenMuted}" CornerRadius="4"

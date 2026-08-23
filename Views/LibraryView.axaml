@@ -51,7 +51,7 @@
                 BorderBrush="{DynamicResource Cyan}" BorderThickness="1"
                 IsVisible="{Binding HasActiveCollection}">
           <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
-            <TextBlock Text="COLLECTION" FontSize="9" FontWeight="Bold" LetterSpacing="1.2"
+            <TextBlock Text="COLLECTION" FontSize="9" FontWeight="Bold" LetterSpacing="1"
                        Classes="cyan" VerticalAlignment="Center"/>
             <TextBlock Grid.Column="1" Text="{Binding ActiveCollectionName}" FontSize="12"
                        FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
@@ -243,7 +243,7 @@
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                           </Border>
                           <TextBlock Text="{Binding PrimarySourceName}" FontSize="8" FontWeight="Bold"
-                                     LetterSpacing="1.8" Foreground="#99FFFFFF" HorizontalAlignment="Center"/>
+                                     LetterSpacing="2" Foreground="#99FFFFFF" HorizontalAlignment="Center"/>
                         </StackPanel>
 
                         <!-- Centered Luxury Serif Title in Playfair Display -->
@@ -255,7 +255,7 @@
 
                         <!-- Bottom Vault Emblem Tag -->
                         <Border Grid.Row="2" Background="#26FFFFFF" CornerRadius="3" Padding="6,2" HorizontalAlignment="Center">
-                          <TextBlock Text="COGAS VAULT" FontSize="7.5" FontWeight="Bold" LetterSpacing="1.5" Foreground="#B3FFFFFF"/>
+                          <TextBlock Text="COGAS VAULT" FontSize="8" FontWeight="Bold" LetterSpacing="2" Foreground="#B3FFFFFF"/>
                         </Border>
                       </Grid>
                     </Border>
@@ -275,8 +275,8 @@
                         <TextBlock Text="{Binding ReviewBadgeText}" FontSize="9" FontWeight="Bold"
                                    Foreground="#0E1A14"/>
                       </Border>
-                      <TextBlock Text="{Binding CriticSourceText}" FontSize="7.5" FontWeight="Bold"
-                                 LetterSpacing="0.4" Foreground="#B3FFFFFF" Margin="4,0,5,0"
+                      <TextBlock Text="{Binding CriticSourceText}" FontSize="8" FontWeight="Bold"
+                                 LetterSpacing="0" Foreground="#B3FFFFFF" Margin="4,0,5,0"
                                  VerticalAlignment="Center" IsVisible="{Binding HasCriticScore}"/>
                     </StackPanel>
                   </Border>
@@ -288,14 +288,14 @@
                           IsVisible="{Binding Installed}">
                     <StackPanel Orientation="Horizontal" Spacing="4">
                       <Ellipse Width="5" Height="5" Fill="#22C55E" VerticalAlignment="Center"/>
-                      <TextBlock Text="READY" FontSize="8.5" FontWeight="Bold" Foreground="#22C55E"/>
+                      <TextBlock Text="READY" FontSize="9" FontWeight="Bold" Foreground="#22C55E"/>
                     </StackPanel>
                   </Border>
                 </Panel>
               </Border>
 
               <!-- Card Title -->
-              <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold"
+              <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
                          Margin="0,8,0,2" TextTrimming="CharacterEllipsis"/>
 
               <!-- Card Metadata: Platform Dots + State -->
@@ -424,14 +424,14 @@
                         <!-- Top Monogram -->
                         <Border Width="26" Height="26" CornerRadius="13" Background="#26FFFFFF"
                                 BorderBrush="#4DFFFFFF" BorderThickness="1" HorizontalAlignment="Center">
-                          <TextBlock Text="{Binding Initials}" FontSize="10.5" FontWeight="Bold" Foreground="#FFFFFF"
+                          <TextBlock Text="{Binding Initials}" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF"
                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
 
                         <!-- Center Title in Playfair Display -->
                         <TextBlock Grid.Row="1" Text="{Binding Title}"
                                    FontFamily="{StaticResource BrandFontFamily}"
-                                   FontSize="11.5" FontWeight="Bold" Foreground="#FAF7EE"
+                                   FontSize="12" FontWeight="Bold" Foreground="#FAF7EE"
                                    TextWrapping="Wrap" MaxLines="3" TextAlignment="Center"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
 
@@ -450,7 +450,7 @@
                           Background="{Binding ReviewScoreBrush}" CornerRadius="3" Padding="4,1.5"
                           IsVisible="{Binding HasReview}"
                           ToolTip.Tip="{Binding ReviewTooltipText}">
-                    <TextBlock Text="{Binding ReviewBadgeText}" FontSize="7.5" FontWeight="Bold"
+                    <TextBlock Text="{Binding ReviewBadgeText}" FontSize="8" FontWeight="Bold"
                                Foreground="#0E1A14"/>
                   </Border>
 
@@ -469,7 +469,7 @@
                          Margin="0,5,0,1" TextTrimming="CharacterEllipsis"/>
 
               <!-- Card Metadata -->
-              <TextBlock Text="{Binding StateText}" FontSize="9.5" Classes="dim" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Text="{Binding StateText}" FontSize="10" Classes="dim" TextTrimming="CharacterEllipsis"/>
 
             </StackPanel>
           </DataTemplate>
@@ -577,8 +577,8 @@
 
                 <!-- Title & Subtitle -->
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0" Spacing="1">
-                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock Text="{Binding Subtitle}" FontSize="10.5" Classes="muted" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="{Binding Subtitle}" FontSize="11" Classes="muted" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
 
                 <!-- Storefront Badge -->
@@ -586,7 +586,7 @@
                         BorderBrush="{DynamicResource Line}" BorderThickness="1" HorizontalAlignment="Left" VerticalAlignment="Center">
                   <StackPanel Orientation="Horizontal" Spacing="5">
                     <Ellipse Width="6" Height="6" Fill="{Binding PrimarySourceBrush}" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding PrimarySourceName}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/>
+                    <TextBlock Text="{Binding PrimarySourceName}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/>
                   </StackPanel>
                 </Border>
 
@@ -660,7 +660,7 @@
 
                     <!-- Bottom Vault Footer -->
                     <Border Grid.Row="2" Background="#26FFFFFF" CornerRadius="3" Padding="8,3" HorizontalAlignment="Center">
-                      <TextBlock Text="COGAS VAULT" FontSize="8" FontWeight="Bold" LetterSpacing="1.8" Foreground="#B3FFFFFF"/>
+                      <TextBlock Text="COGAS VAULT" FontSize="8" FontWeight="Bold" LetterSpacing="2" Foreground="#B3FFFFFF"/>
                     </Border>
                   </Grid>
                 </Border>
@@ -677,20 +677,20 @@
             <WrapPanel Margin="0,2,0,0">
               <Border Background="{DynamicResource GoldMuted}" CornerRadius="4" Padding="6,3" Margin="0,0,6,6"
                       BorderBrush="{DynamicResource Gold}" BorderThickness="1">
-                <TextBlock Text="{Binding Selected.Badges, FallbackValue=''}" FontSize="10.5" FontWeight="Bold"
+                <TextBlock Text="{Binding Selected.Badges, FallbackValue=''}" FontSize="11" FontWeight="Bold"
                            Classes="gold"/>
               </Border>
               
               <Border Background="{DynamicResource GreenMuted}" CornerRadius="4" Padding="6,3" Margin="0,0,6,6"
                       BorderBrush="{DynamicResource Green}" BorderThickness="1"
                       IsVisible="{Binding Selected.Installed, FallbackValue=False}">
-                <TextBlock Text="Installed" FontSize="10.5" FontWeight="Bold" Classes="green"/>
+                <TextBlock Text="Installed" FontSize="11" FontWeight="Bold" Classes="green"/>
               </Border>
 
               <Border Background="{DynamicResource SurfaceHover}" CornerRadius="4" Padding="6,3" Margin="0,0,6,6"
                       BorderBrush="{DynamicResource Line}" BorderThickness="1"
                       IsVisible="{Binding Selected.SizeText, FallbackValue='', Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                <TextBlock Text="{Binding Selected.SizeText, FallbackValue=''}" FontSize="10.5" Classes="muted"/>
+                <TextBlock Text="{Binding Selected.SizeText, FallbackValue=''}" FontSize="11" Classes="muted"/>
               </Border>
 
             </WrapPanel>
@@ -716,7 +716,7 @@
                     <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                       <TextBlock Text="Critic score" FontSize="12" FontWeight="SemiBold"/>
                       <TextBlock Text="{Binding Selected.CriticSourceText, FallbackValue=''}"
-                                 FontSize="10.5" Classes="muted"/>
+                                 FontSize="11" Classes="muted"/>
                     </StackPanel>
                     <PathIcon Grid.Column="2" Data="{StaticResource IconExternalLink}" Width="11" Height="11"
                               VerticalAlignment="Center" Foreground="{DynamicResource Dim}"
@@ -733,7 +733,7 @@
                   <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="Player reviews" FontSize="12" FontWeight="SemiBold"/>
                     <TextBlock Text="{Binding Selected.PlayerScoreText, FallbackValue=''}"
-                               FontSize="10.5" Classes="muted"/>
+                               FontSize="11" Classes="muted"/>
                   </StackPanel>
                 </Grid>
               </Border>
@@ -762,8 +762,8 @@
                       <Ellipse Width="7" Height="7" Fill="{Binding DotBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
                       
                       <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                        <TextBlock Text="{Binding SourceName}" FontWeight="SemiBold" FontSize="12.5"/>
-                        <TextBlock Text="{Binding StatusBadgeText}" FontSize="10.5" Classes="muted"/>
+                        <TextBlock Text="{Binding SourceName}" FontWeight="SemiBold" FontSize="13"/>
+                        <TextBlock Text="{Binding StatusBadgeText}" FontSize="11" Classes="muted"/>
                         <TextBlock Text="{Binding InstallDir}" FontSize="10" Classes="dim" TextTrimming="CharacterEllipsis"
                                    IsVisible="{Binding InstallDir, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                       </StackPanel>
@@ -850,7 +850,7 @@
             <TextBlock Text="NEW COLLECTION" Classes="eyebrow"/>
             <TextBlock Text="Group games your own way" Classes="h3"/>
           </StackPanel>
-          <TextBlock TextWrapping="Wrap" FontSize="11.5" Classes="muted"
+          <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted"
                      Text="Backlog, Finished, Co-op night — whatever grouping is useful to you. A collection follows a game across every store it is found on."/>
           <TextBox Watermark="Collection name" Text="{Binding NewCollectionName}" FontSize="13"/>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">

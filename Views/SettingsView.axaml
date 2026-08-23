@@ -37,7 +37,7 @@
         <StackPanel Spacing="2" VerticalAlignment="Center">
           <TextBlock Text="Settings" Classes="h1" VerticalAlignment="Center"/>
           <TextBlock Text="Manage theme appearance, font typography, store integrations, and API keys."
-                     FontSize="11.5" Classes="muted"/>
+                     FontSize="12" Classes="muted"/>
         </StackPanel>
 
         <!-- Discard Changes Button (Visible when dirty) -->
@@ -70,16 +70,16 @@
           <Grid ColumnDefinitions="*,Auto,Auto" VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <Ellipse Width="8" Height="8" Fill="{DynamicResource Gold}" VerticalAlignment="Center"/>
-              <TextBlock Text="Unsaved Changes" FontWeight="Bold" FontSize="12.5" Classes="gold" VerticalAlignment="Center"/>
+              <TextBlock Text="Unsaved Changes" FontWeight="Bold" FontSize="13" Classes="gold" VerticalAlignment="Center"/>
               <TextBlock Text="— You have modified settings that are not saved yet." FontSize="12" Classes="muted" VerticalAlignment="Center"/>
             </StackPanel>
             
             <Button Grid.Column="1" Classes="Modern" Command="{Binding CancelCommand}" Margin="0,0,8,0" Padding="12,6">
-              <TextBlock Text="Discard" FontSize="11.5"/>
+              <TextBlock Text="Discard" FontSize="12"/>
             </Button>
             
             <Button Grid.Column="2" Classes="Accent" Command="{Binding SaveCommand}" Padding="14,6">
-              <TextBlock Text="Save Changes" FontSize="11.5"/>
+              <TextBlock Text="Save Changes" FontSize="12"/>
             </Button>
           </Grid>
         </Border>
@@ -113,7 +113,7 @@
                       <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
                         <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="6,2"
                                 BorderBrush="{DynamicResource Line}" BorderThickness="1" HorizontalAlignment="Left">
-                          <TextBlock Text="{Binding PaletteLabel}" FontSize="9.5" FontWeight="Bold" Classes="muted"/>
+                          <TextBlock Text="{Binding PaletteLabel}" FontSize="10" FontWeight="Bold" Classes="muted"/>
                         </Border>
 
                         <!-- Swatch Circles -->
@@ -128,7 +128,7 @@
                       </Grid>
 
                       <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource Text}"/>
-                      <TextBlock Text="{Binding Description}" FontSize="10.5" Classes="muted" TextWrapping="Wrap" MaxLines="2"/>
+                      <TextBlock Text="{Binding Description}" FontSize="11" Classes="muted" TextWrapping="Wrap" MaxLines="2"/>
                     </StackPanel>
                   </Border>
                 </DataTemplate>
@@ -152,7 +152,7 @@
               <ComboBox.ItemTemplate>
                 <DataTemplate x:DataType="models:FontDefinition">
                   <StackPanel Spacing="2" Margin="0,3">
-                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5"/>
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13"/>
                     <TextBlock Text="{Binding SampleText}" FontSize="10" Classes="dim"
                                FontFamily="{Binding Family}"/>
                   </StackPanel>
@@ -230,9 +230,9 @@
             <Border Background="{DynamicResource SurfaceHover}" CornerRadius="6" Padding="12,10"
                     BorderBrush="{DynamicResource Line}" BorderThickness="1">
               <StackPanel Spacing="8">
-                <SelectableTextBlock Text="{Binding DbFilePath}" Classes="mono" FontSize="11.5"
+                <SelectableTextBlock Text="{Binding DbFilePath}" Classes="mono" FontSize="12"
                                      TextWrapping="Wrap"/>
-                <TextBlock Text="{Binding StorageSummary}" FontSize="10.5" Classes="dim"/>
+                <TextBlock Text="{Binding StorageSummary}" FontSize="11" Classes="dim"/>
 
                 <Rectangle Height="1" Fill="{DynamicResource Line}" HorizontalAlignment="Stretch"/>
 
@@ -366,7 +366,7 @@
           <StackPanel Spacing="4">
             <TextBlock Text="AUTOMATIC LOCAL DETECTION" Classes="eyebrow"/>
             <TextBlock Text="Ubisoft Connect, Battle.net, EA App, and custom games are detected automatically from Windows registry manifests and local install paths."
-                       FontSize="11.5" Classes="muted" TextWrapping="Wrap"/>
+                       FontSize="12" Classes="muted" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
 

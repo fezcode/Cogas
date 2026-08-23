@@ -51,9 +51,9 @@
           
           <Border Background="{DynamicResource SurfaceHover}" CornerRadius="6" BorderBrush="{DynamicResource LineSubtle}" BorderThickness="1" Padding="14,10">
             <StackPanel Spacing="6">
-              <TextBlock Text="1. Create a free account at isthereanydeal.com" FontSize="11.5" Classes="muted"/>
-              <TextBlock Text="2. Register an application key under Apps" FontSize="11.5" Classes="muted"/>
-              <TextBlock Text="3. Paste the API key into Settings" FontSize="11.5" Classes="muted"/>
+              <TextBlock Text="1. Create a free account at isthereanydeal.com" FontSize="12" Classes="muted"/>
+              <TextBlock Text="2. Register an application key under Apps" FontSize="12" Classes="muted"/>
+              <TextBlock Text="3. Paste the API key into Settings" FontSize="12" Classes="muted"/>
             </StackPanel>
           </Border>
 
@@ -86,7 +86,7 @@
               <DataTemplate x:DataType="vm:StoreResultViewModel">
                 <Border Classes="row" Margin="0,0,0,4">
                   <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12.5"
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13"
                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                     <PathIcon Grid.Column="1" Data="{StaticResource IconChevronRight}" Width="11" Height="11"
                               Foreground="{DynamicResource Cyan}" Margin="8,0,0,0" VerticalAlignment="Center"/>
@@ -156,11 +156,11 @@
 
                         <!-- Discounted Price -->
                         <TextBlock Grid.Column="1" Text="{Binding PriceText}" Classes="mono"
-                                   FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource Text}" VerticalAlignment="Center"/>
+                                   FontSize="14" FontWeight="Bold" Foreground="{DynamicResource Text}" VerticalAlignment="Center"/>
 
                         <!-- Original Price -->
                         <TextBlock Grid.Column="2" Text="{Binding RegularText}" Classes="mono muted"
-                                   FontSize="11.5" TextDecorations="Strikethrough" VerticalAlignment="Center"/>
+                                   FontSize="12" TextDecorations="Strikethrough" VerticalAlignment="Center"/>
 
                         <!-- Discount Cut Tag -->
                         <Border Grid.Column="3" Background="{DynamicResource GreenMuted}" CornerRadius="4"

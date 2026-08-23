@@ -278,7 +278,10 @@ public static class ThemeCatalog
         new(
             Key: "neo-grotesque",
             Name: "Swiss Neo-Grotesque (Inter, SF Pro, Helvetica Neue)",
-            FontFamilyString: "Inter, SF Pro Display, 'Helvetica Neue', Arial, sans-serif",
+            // Leads with the font bundled in the app rather than a system "Inter":
+            // on a machine without it the old stack fell through to Arial, which
+            // renders noticeably rougher at UI sizes.
+            FontFamilyString: "avares://Avalonia.Fonts.Inter/Assets#Inter, Segoe UI Variable Text, Segoe UI, Arial, sans-serif",
             SampleText: "The quick brown fox jumps over the lazy dog"
         ),
         new(

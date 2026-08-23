@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui"
+﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Cogas.ViewModels"
         xmlns:am="using:Avalonia.Media"
@@ -7,7 +7,7 @@
         mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
         x:Class="Cogas.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Title="COGAS — Unified Library"
+        Title="COGAS â€” Unified Library"
         Icon="/Assets/icon.png"
         Width="1280" Height="800"
         MinWidth="980" MinHeight="620"
@@ -41,7 +41,7 @@
               <StackPanel Orientation="Horizontal" Spacing="11" VerticalAlignment="Center">
                 <PathIcon Data="{StaticResource IconCogC}" Width="23" Height="23"
                           Foreground="{DynamicResource Cyan}" VerticalAlignment="Center"/>
-                <TextBlock Text="COGAS" FontSize="21" FontWeight="Bold" LetterSpacing="3.5"
+                <TextBlock Text="COGAS" FontSize="21" FontWeight="Bold" LetterSpacing="4"
                            Foreground="#FFFFFF"
                            FontFamily="{StaticResource BrandFontFamily}"
                            VerticalAlignment="Center"/>
@@ -83,7 +83,7 @@
                     <PathIcon Classes="twisty" Classes.collapsed="{Binding !CollectionsExpanded}"
                               Data="{StaticResource IconChevronRight}"
                               Width="9" Height="9" Foreground="#7F9489" VerticalAlignment="Center"/>
-                    <TextBlock Text="COLLECTIONS" FontSize="9" FontWeight="Bold" LetterSpacing="1.4"
+                    <TextBlock Text="COLLECTIONS" FontSize="9" FontWeight="Bold" LetterSpacing="1"
                                Foreground="#7F9489" VerticalAlignment="Center"/>
                   </StackPanel>
                 </Button>
@@ -93,8 +93,8 @@
                 </Button>
               </Grid>
 
-              <TextBlock Text="Group games your own way — right-click any game to add it."
-                         FontSize="10.5" Foreground="#5F7268" TextWrapping="Wrap"
+              <TextBlock Text="Group games your own way â€” right-click any game to add it."
+                         FontSize="11" Foreground="#5F7268" TextWrapping="Wrap"
                          Margin="24,0,18,8"
                          IsVisible="{Binding !HasCollections}"/>
 
@@ -112,7 +112,7 @@
                           <Rectangle RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource Cyan}"
                                      IsVisible="{Binding IsActive}"/>
                         </Panel>
-                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="12.5"
+                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                         <Border Grid.Column="2" Background="#1AFFFFFF" CornerRadius="4" Padding="5,1">
                           <TextBlock Text="{Binding CountText}" FontSize="10" Classes="mono"
@@ -132,12 +132,12 @@
             <Button Classes="SidebarAbout" Command="{Binding OpenAboutCommand}" HorizontalAlignment="Stretch">
               <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
                 <PathIcon Data="{StaticResource IconInfo}" Width="13" Height="13" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="2,0,8,0"/>
-                <TextBlock Grid.Column="1" Text="About Cogas" FontSize="11.5" Foreground="#D0E3DA" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="About Cogas" FontSize="12" Foreground="#D0E3DA" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="2" Text="{Binding VersionText}" FontSize="10" Classes="mono dim" VerticalAlignment="Center"/>
               </Grid>
             </Button>
 
-            <!-- Spectrum Signature Bar — one stripe per platform, hover to identify -->
+            <!-- Spectrum Signature Bar â€” one stripe per platform, hover to identify -->
             <Border Background="{DynamicResource SidebarHover}" CornerRadius="6" Padding="8,5"
                     BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="1">
               <ItemsControl ItemsSource="{Binding Spectrum}">
@@ -162,8 +162,8 @@
                                       Foreground="{Binding ForegroundBrush}"/>
                           </Border>
                           <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="12.5"/>
-                            <TextBlock Text="{Binding CountText}" FontSize="10.5" Classes="muted"/>
+                            <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13"/>
+                            <TextBlock Text="{Binding CountText}" FontSize="11" Classes="muted"/>
                             <TextBlock Text="Click to filter the library" FontSize="10" Classes="dim"
                                        Margin="0,2,0,0"/>
                           </StackPanel>
@@ -177,7 +177,7 @@
               </ItemsControl>
             </Border>
 
-            <TextBlock Text="UNIFIED LAUNCHER" FontSize="9" FontWeight="Bold" LetterSpacing="1.2"
+            <TextBlock Text="UNIFIED LAUNCHER" FontSize="9" FontWeight="Bold" LetterSpacing="1"
                        Foreground="#80FFFFFF" HorizontalAlignment="Center"/>
           </StackPanel>
         </Grid>
@@ -303,12 +303,12 @@
                 <StackPanel Orientation="Horizontal" Spacing="13" VerticalAlignment="Center">
                   <PathIcon Data="{StaticResource IconCogC}" Width="30" Height="30"
                             Foreground="{DynamicResource Cyan}" VerticalAlignment="Center"/>
-                  <TextBlock Text="COGAS" FontSize="27" FontWeight="Bold" LetterSpacing="4.5"
+                  <TextBlock Text="COGAS" FontSize="27" FontWeight="Bold" LetterSpacing="5"
                              FontFamily="{StaticResource BrandFontFamily}" Foreground="#FFFFFF"
                              VerticalAlignment="Center"/>
                 </StackPanel>
                 <TextBlock Text="COMMON GAMING SOFTWARE" FontSize="9" FontWeight="Bold"
-                           LetterSpacing="2.4" Foreground="#8FA89B"/>
+                           LetterSpacing="2" Foreground="#8FA89B"/>
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Border Background="#1AFFFFFF" CornerRadius="5" Padding="8,3"
                           BorderBrush="#26FFFFFF" BorderThickness="1">
@@ -333,14 +333,14 @@
           <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="28,22,28,22" Spacing="20">
 
-              <TextBlock TextWrapping="Wrap" FontSize="12.5" Classes="muted"
+              <TextBlock TextWrapping="Wrap" FontSize="13" Classes="muted"
                          Text="One library for every store. Cogas finds the games already installed on this PC across Steam, Epic, GOG, Ubisoft Connect, Battle.net, EA and the Microsoft Store, adds anything you point it at yourself, and launches all of them through their own platform."/>
 
               <!-- Platforms, with their marks and what the last scan found -->
               <StackPanel Spacing="10">
                 <Grid ColumnDefinitions="Auto,*">
                   <TextBlock Text="PLATFORMS" Classes="eyebrow" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="1" Text="{Binding LibrarySummary}" FontSize="10.5"
+                  <TextBlock Grid.Column="1" Text="{Binding LibrarySummary}" FontSize="11"
                              Classes="dim" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                 </Grid>
 
@@ -365,7 +365,7 @@
                           </Border>
                           <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold"/>
-                            <TextBlock Text="{Binding CountText}" FontSize="9.5" Classes="dim"/>
+                            <TextBlock Text="{Binding CountText}" FontSize="10" Classes="dim"/>
                           </StackPanel>
                         </StackPanel>
                       </Border>
@@ -384,7 +384,7 @@
                               Command="{Binding OpenCommand}" IsEnabled="{Binding HasLink}">
                         <Border Classes="row" HorizontalAlignment="Stretch">
                           <Grid ColumnDefinitions="180,*,Auto">
-                            <TextBlock Text="{Binding Name}" FontSize="11.5" FontWeight="SemiBold"
+                            <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
                                        VerticalAlignment="Center"/>
                             <TextBlock Grid.Column="1" Text="{Binding Role}" FontSize="11"
                                        Classes="muted" VerticalAlignment="Center"
@@ -407,7 +407,7 @@
                   BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,1,0,0"
                   CornerRadius="0,0,15,15" Padding="28,14">
             <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="MIT licensed · Made by Fezcode" FontSize="10.5" Classes="dim"
+              <TextBlock Text="MIT licensed Â· Made by Fezcode" FontSize="11" Classes="dim"
                          VerticalAlignment="Center"/>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                 <Button Classes="Modern" Command="{Binding OpenProjectCommand}">
@@ -426,3 +426,4 @@
     </Border>
   </Panel>
 </Window>
+
