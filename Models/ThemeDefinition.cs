@@ -25,7 +25,14 @@ public sealed record ThemeDefinition(
     string Cyan,
     string Gold,
     string Green,
-    string Red)
+    string Red,
+    // Fluent's own control templates (combo popups, text boxes, scrollbars, menus)
+    // pick their colors from the app's theme variant, not from these tokens. A dark
+    // palette without this flag leaves those controls rendering light-on-light.
+    bool IsDark = false,
+    // Ink for text sitting on Accent. White suits the deep accents the light palettes
+    // use; a bright accent needs dark ink instead.
+    string OnAccent = "#FFFFFF")
 {
     public IBrush PrimaryBrush => new SolidColorBrush(Color.Parse(BgSidebar));
     public IBrush SecondaryBrush => new SolidColorBrush(Color.Parse(Cyan));
@@ -170,6 +177,75 @@ public static class ThemeCatalog
             Gold: "#D97706",
             Green: "#059669",
             Red: "#E11D48"
+        ),
+
+        // ---- dark palettes ----
+        //
+        // A library screen is 80-odd pieces of saturated cover art. The chrome's job
+        // is to be the least colourful thing on it, so both dark palettes stay
+        // low-chroma and let the artwork carry the colour. Neither uses a neutral
+        // grey ground: a slight temperature is what stops a dark theme reading as a
+        // default. Each pairs a cool ground with a warm highlight, or the reverse,
+        // so the accent never disappears into the background it sits on.
+        // Harbor Night keeps the structure the light palettes rely on: a sidebar that
+        // is its own saturated colour, and a canvas a clear step lighter so the
+        // content card still reads as a lifted plane. The single warm lamp carries
+        // every primary action against an otherwise cold room.
+        new(
+            Key: "harbor-night",
+            Name: "Harbor Night",
+            Description: "Wet slate and fog, lit by one warm harbour lamp",
+            PaletteLabel: "NOCTURNE HARBOR",
+            Bg0: "#121A1E",
+            BgSidebar: "#0A1A20",
+            BgTopBar: "#162025",
+            BgElevated: "#1C282E",
+            Surface: "#182328",
+            SurfaceHover: "#212E35",
+            SurfaceActive: "#2A3A42",
+            Line: "#27363D",
+            LineBright: "#3A4D57",
+            LineSubtle: "#1C282E",
+            Text: "#E8EFF2",
+            Muted: "#9AACB4",
+            Dim: "#6A7C85",
+            Accent: "#E8B04B",
+            AccentHover: "#F2C066",
+            Cyan: "#F0B95C",
+            Gold: "#C98A3A",
+            Green: "#5FB98A",
+            Red: "#D9636B",
+            IsDark: true,
+            OnAccent: "#12191D"
+        ),
+        // The warm counterpart: espresso and ink rather than slate, with the brass
+        // pitched deeper so it sits on wood instead of glowing over water.
+        new(
+            Key: "lantern-oak",
+            Name: "Lantern Oak",
+            Description: "Oiled walnut and ink under aged brass lamplight",
+            PaletteLabel: "NOCTURNE OAK",
+            Bg0: "#1A1610",
+            BgSidebar: "#140F08",
+            BgTopBar: "#1F1A13",
+            BgElevated: "#262019",
+            Surface: "#221C15",
+            SurfaceHover: "#2C251C",
+            SurfaceActive: "#372E23",
+            Line: "#332B20",
+            LineBright: "#473C2C",
+            LineSubtle: "#262019",
+            Text: "#F2ECE0",
+            Muted: "#AEA089",
+            Dim: "#7E7160",
+            Accent: "#C9903A",
+            AccentHover: "#DCA34C",
+            Cyan: "#D9A441",
+            Gold: "#B8802E",
+            Green: "#86A961",
+            Red: "#C86A55",
+            IsDark: true,
+            OnAccent: "#1A1409"
         )
     };
 

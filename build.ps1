@@ -33,10 +33,12 @@ Write-Host "Running tests..." -ForegroundColor Cyan
 dotnet test (Join-Path $PSScriptRoot "Tests\Cogas.Tests") -c $Config --nologo
 if ($LASTEXITCODE -ne 0) { Write-Host "Tests failed - not publishing." -ForegroundColor Red; exit $LASTEXITCODE }
 
+# Published as a normal folder of assemblies rather than one packed exe. A
+# single-file build has to unpack itself to a temp directory on every cold start
+# before anything runs, and the installer copies a directory either way.
 Write-Host "`nPublishing Cogas for $Rid ($Config)..." -ForegroundColor Cyan
 dotnet publish (Join-Path $PSScriptRoot "Cogas.csproj") -c $Config -r $Rid --self-contained `
-    -p:PublishSingleFile=true -p:DebugType=embedded `
-    -p:IncludeNativeLibrariesForSelfExtract=true `
+    -p:PublishSingleFile=false -p:DebugType=embedded `
     -o $pubDir --nologo
 if ($LASTEXITCODE -ne 0) {
     Write-Host "PUBLISH FAILED - the binary in $pubDir is STALE." -ForegroundColor Red
@@ -46,5 +48,8 @@ if ($LASTEXITCODE -ne 0) {
 $exe = Join-Path $pubDir "Cogas.exe"
 if (-not (Test-Path $exe)) { throw "Publish reported success but $exe is missing." }
 
+$files = Get-ChildItem $pubDir -Recurse -File
 Write-Host "`nDone. Output: $pubDir" -ForegroundColor Green
 Write-Host ("  Cogas.exe: {0} MB" -f [math]::Round((Get-Item $exe).Length / 1MB, 1))
+Write-Host ("  payload:   {0} files, {1} MB total" -f `
+    $files.Count, [math]::Round(($files | Measure-Object Length -Sum).Sum / 1MB, 1))

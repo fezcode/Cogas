@@ -186,7 +186,7 @@
         <!-- Primary Accent Button -->
         <Style Selector="Button.Accent">
             <Setter Property="Background" Value="{DynamicResource Accent}"/>
-            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="FontSize" Value="12.5"/>
             <Setter Property="BorderThickness" Value="1"/>
@@ -206,7 +206,7 @@
         <Style Selector="Button.Accent:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource AccentHover}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource AccentHover}"/>
-            <Setter Property="TextElement.Foreground" Value="#FFFFFF"/>
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource OnAccent}"/>
         </Style>
         <Style Selector="Button.Accent:pressed /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource AccentActive}"/>
@@ -220,7 +220,7 @@
         <!-- High-Impact Launch Button -->
         <Style Selector="Button.Play">
             <Setter Property="Background" Value="{DynamicResource Accent}"/>
-            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="BorderThickness" Value="1"/>
@@ -239,7 +239,7 @@
         <Style Selector="Button.Play:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource AccentHover}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource AccentHover}"/>
-            <Setter Property="TextElement.Foreground" Value="#FFFFFF"/>
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource OnAccent}"/>
         </Style>
         <Style Selector="Button.Play:pressed /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource AccentActive}"/>
@@ -379,6 +379,8 @@
         <Style Selector="Button.SidebarAbout:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SidebarHover}"/>
         </Style>
+        <!-- The sidebar is dark under every palette, so its ink stays white and does
+             not follow OnAccent (which a bright accent flips to dark). -->
         <Style Selector="Button.SidebarAbout:pointerover TextBlock">
             <Setter Property="Foreground" Value="#FFFFFF"/>
         </Style>

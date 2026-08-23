@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Cogas.Models;
 
 namespace Cogas.Services;
@@ -11,6 +12,12 @@ public static class ThemeManager
     {
         if (Application.Current == null) return;
         var res = Application.Current.Resources;
+
+        // Switch the variant before the tokens so Fluent's built-in templates —
+        // combo popups, text boxes, scrollbars, menus, tooltips — follow the palette
+        // instead of staying light and rendering unreadable on a dark canvas.
+        Application.Current.RequestedThemeVariant =
+            theme.IsDark ? ThemeVariant.Dark : ThemeVariant.Light;
 
         SetBrush(res, "Bg0", theme.Bg0);
         SetBrush(res, "BgSidebar", theme.BgSidebar);
@@ -31,6 +38,7 @@ public static class ThemeManager
         SetBrush(res, "Accent", theme.Accent);
         SetBrush(res, "AccentHover", theme.AccentHover);
         SetBrush(res, "AccentActive", theme.Accent);
+        SetBrush(res, "OnAccent", theme.OnAccent);
         SetAlphaBrush(res, "AccentMuted", theme.Accent, 0.15);
 
         // Highlight/Accent color (Cyan / Theme Accent)
@@ -47,11 +55,15 @@ public static class ThemeManager
         SetBrush(res, "Red", theme.Red);
         SetAlphaBrush(res, "RedMuted", theme.Red, 0.15);
 
-        // Sidebar dynamic states
-        SetAlphaBrush(res, "SidebarHover", "#FFFFFF", 0.08);
-        SetAlphaBrush(res, "SidebarSelected", "#FFFFFF", 0.15);
-        SetAlphaBrush(res, "SidebarBorder", "#000000", 0.25);
-        SetAlphaBrush(res, "SidebarDivider", "#FFFFFF", 0.10);
+        // Sidebar dynamic states. On a dark palette the sidebar is already near-black,
+        // so the same white overlays read as too faint — they get a little more lift.
+        SetAlphaBrush(res, "SidebarHover", "#FFFFFF", theme.IsDark ? 0.10 : 0.08);
+        SetAlphaBrush(res, "SidebarSelected", "#FFFFFF", theme.IsDark ? 0.18 : 0.15);
+        // A black inner edge disappears against a near-black sidebar, so dark palettes
+        // get a faint light edge instead.
+        if (theme.IsDark) SetAlphaBrush(res, "SidebarBorder", "#FFFFFF", 0.08);
+        else SetAlphaBrush(res, "SidebarBorder", "#000000", 0.25);
+        SetAlphaBrush(res, "SidebarDivider", "#FFFFFF", theme.IsDark ? 0.12 : 0.10);
 
         // Fluent Theme system accent overrides (for ComboBox, focus rings, etc.)
         try
