@@ -35,7 +35,11 @@ public static class StoreLinks
             GameSource.Ubisoft => $"uplay://store",
             GameSource.BattleNet => $"battlenet://",
             GameSource.Ea => $"origin://",
-            GameSource.WindowsStore => $"ms-windows-store://search/?query={Uri.EscapeDataString(entry.Title)}",
+            // The Store resolves a package family name to its exact product page, so
+            // installed games open on the real listing rather than a search.
+            GameSource.WindowsStore => entry.SourceId.Contains('_')
+                ? $"ms-windows-store://pdp/?PFN={entry.SourceId}"
+                : $"ms-windows-store://search/?query={Uri.EscapeDataString(entry.Title)}",
             _ => null,
         };
     }

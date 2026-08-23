@@ -10,6 +10,16 @@ public static class Launcher
         if (entry.LaunchUri == null)
             throw new InvalidOperationException($"{entry.Source.DisplayName()} offers no launch route for '{entry.Title}'.");
 
+        // Packaged apps are activated through the shell's AppsFolder rather than by
+        // path. It has no "://", so it needs its own branch: handing it to
+        // ProcessStartInfo directly would treat it as an executable and attach the
+        // install directory as a working directory, which activation rejects.
+        if (entry.LaunchUri.StartsWith("shell:", StringComparison.OrdinalIgnoreCase))
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", entry.LaunchUri) { UseShellExecute = true });
+            return;
+        }
+
         if (entry.LaunchUri.Contains("://"))
         {
             Process.Start(new ProcessStartInfo(entry.LaunchUri) { UseShellExecute = true });

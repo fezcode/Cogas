@@ -101,7 +101,8 @@
                       <ToolTip.Tip>
                         <StackPanel Orientation="Horizontal" Spacing="9" Margin="2">
                           <Border Width="26" Height="26" CornerRadius="6" Background="{Binding Brush}">
-                            <PathIcon Data="{Binding Icon}" Width="15" Height="15" Foreground="#FFFFFF"/>
+                            <PathIcon Data="{Binding Icon}" Width="15" Height="15"
+                                      Foreground="{Binding ForegroundBrush}"/>
                           </Border>
                           <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="12.5"/>

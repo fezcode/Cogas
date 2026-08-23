@@ -16,6 +16,12 @@ public sealed class PlatformSwatchViewModel : ViewModelBase
     public SolidColorBrush Brush { get; }
     public Geometry? Icon { get; }
 
+    /// <summary>
+    /// Ink for the logo sitting on <see cref="Brush"/>. Platform colors run from
+    /// near-black to pale gray, so the mark picks whichever keeps it legible.
+    /// </summary>
+    public SolidColorBrush ForegroundBrush { get; }
+
     int _count;
     public int Count
     {
@@ -38,9 +44,15 @@ public sealed class PlatformSwatchViewModel : ViewModelBase
     {
         Source = source;
         Name = source.DisplayName();
-        Brush = new SolidColorBrush(Color.Parse(source.DotColor()));
+        var color = Color.Parse(source.DotColor());
+        Brush = new SolidColorBrush(color);
+        ForegroundBrush = new SolidColorBrush(IsLight(color) ? Color.Parse("#14140F") : Colors.White);
         Icon = LookupIcon(source);
     }
+
+    /// <summary>Rec. 709 relative luminance; above ~0.6 the color needs dark ink.</summary>
+    static bool IsLight(Color c) =>
+        (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255.0 > 0.6;
 
     static Geometry? LookupIcon(GameSource source)
     {

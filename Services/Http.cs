@@ -7,7 +7,8 @@ public static class Http
     static HttpClient Create()
     {
         var c = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        c.DefaultRequestHeaders.UserAgent.ParseAdd("Cogas/0.1");
+        // Wikimedia's API policy requires a descriptive agent with a contact URL.
+        c.DefaultRequestHeaders.UserAgent.ParseAdd("Cogas/0.4 (+https://github.com/fezcode/Cogas)");
         return c;
     }
 }

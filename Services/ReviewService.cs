@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Cogas.Models;
 
@@ -23,14 +24,16 @@ public sealed class ReviewService
 {
     readonly Db _db;
     readonly SettingsService _settings;
+    readonly WikidataScores _wikidata;
     // Steam's store endpoints throttle aggressively; three at a time keeps a
     // first-run scan of a large library well inside their limit.
     readonly SemaphoreSlim _gate = new(3);
 
-    public ReviewService(Db db, SettingsService settings)
+    public ReviewService(Db db, SettingsService settings, WikidataScores wikidata)
     {
         _db = db;
         _settings = settings;
+        _wikidata = wikidata;
     }
 
     public async Task<GameReviewData?> GetReviewAsync(LibraryItem item, CancellationToken ct = default)
@@ -59,8 +62,20 @@ public sealed class ReviewService
                 (positivePercent, reviewDesc) = await SteamUserReviewsAsync(steamAppId, ct).ConfigureAwait(false);
             }
 
-            // RAWG covers what Steam does not: console and storefront exclusives,
-            // and the many Steam pages that carry no Metacritic block.
+            // Steam has no Metacritic block for roughly half a library, and nothing at
+            // all for games it does not sell. Wikidata records the same aggregates and
+            // needs no key, so it is tried before falling back to a keyed service.
+            if (critic == null)
+            {
+                var wd = await _wikidata.LookupAsync(item.Title, ct).ConfigureAwait(false);
+                if (wd != null)
+                {
+                    critic = wd.Value;
+                    criticSource = wd.Source;
+                    criticUrl = wd.Url;
+                }
+            }
+
             if (critic == null && !string.IsNullOrWhiteSpace(_settings.RawgKey))
             {
                 var rawg = await RawgCriticScoreAsync(item.Title, _settings.RawgKey!, ct).ConfigureAwait(false);
@@ -92,7 +107,26 @@ public sealed class ReviewService
         }
     }
 
-    GameReviewData? Read(string normTitle) => _db.ReviewGet(normTitle) is { } r ? ToData(r) : null;
+    /// <summary>
+    /// A cached row with a critic score is final. One without may simply mean a source
+    /// was throttled or offline that day, so it is retried after a week rather than
+    /// leaving the game permanently blank.
+    /// </summary>
+    static readonly TimeSpan RetryMissingAfter = TimeSpan.FromDays(7);
+
+    GameReviewData? Read(string normTitle)
+    {
+        var row = _db.ReviewGet(normTitle);
+        if (row == null) return null;
+
+        if (row.CriticScore == null &&
+            DateTime.TryParse(row.UpdatedUtc, CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind, out var stamped) &&
+            DateTime.UtcNow - stamped.ToUniversalTime() > RetryMissingAfter)
+            return null;
+
+        return ToData(row);
+    }
 
     static GameReviewData ToData(ReviewRow r) =>
         new(r.CriticScore, r.CriticSource, r.CriticUrl, r.PositivePercent, r.ScoreDesc, r.Url);

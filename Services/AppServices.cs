@@ -13,6 +13,7 @@ public sealed class AppServices
     public GogApi Gog { get; }
     public EpicApi Epic { get; }
     public ReviewService Reviews { get; }
+    public MsStoreCatalog MsStore { get; }
     public IReadOnlyList<IGameProvider> Providers { get; }
 
     /// <summary>Folder holding the SQLite database and the cover-art cache.</summary>
@@ -33,7 +34,8 @@ public sealed class AppServices
         Db = new Db(Path.Combine(DataDir, "cogas.db"));
         Settings = new SettingsService(Db);
         Covers = new CoverCache(CoverDir);
-        Reviews = new ReviewService(Db, Settings);
+        Reviews = new ReviewService(Db, Settings, new WikidataScores());
+        MsStore = new MsStoreCatalog(Db, Settings);
 
         var reg = new WindowsRegistryReader();
         var steam = new SteamWebApi();
@@ -48,7 +50,7 @@ public sealed class AppServices
             new UbisoftProvider(reg),
             new BattleNetProvider(reg),
             new EaProvider(reg),
-            new WindowsStoreProvider(reg),
+            new WindowsStoreProvider(reg, MsStore),
             new CustomProvider(Db),
         };
 

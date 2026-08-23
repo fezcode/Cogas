@@ -3,6 +3,14 @@ using Microsoft.Data.Sqlite;
 
 namespace Cogas.Services;
 
+/// <summary>What Microsoft's catalog says about one installed package.</summary>
+public sealed record MsStoreCatalogRow(
+    string Pfn,
+    string? ProductId,
+    string? Title,
+    bool IsGame,
+    string? CoverUrl);
+
 /// <summary>One cached review lookup: critic aggregate plus Steam's user-review summary.</summary>
 public sealed record ReviewRow(
     int? CriticScore,
@@ -58,6 +66,13 @@ public sealed class Db
                 history_low REAL,
                 at_target INTEGER NOT NULL DEFAULT 0,
                 added_utc TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS msstore_catalog(
+                pfn TEXT PRIMARY KEY,
+                product_id TEXT,
+                title TEXT,
+                is_game INTEGER NOT NULL,
+                cover_url TEXT,
+                checked_utc TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS review_scores(
                 title_norm TEXT PRIMARY KEY,
                 metascore INTEGER,
@@ -224,6 +239,25 @@ public sealed class Db
 
     /// <summary>Drops every cached review score so the next scan re-fetches them.</summary>
     public void ReviewClear() => Exec("DELETE FROM review_scores");
+
+    // ---- Microsoft Store catalog cache ----
+
+    public MsStoreCatalogRow? MsCatalogGet(string pfn) => Query(
+        "SELECT pfn, product_id, title, is_game, cover_url FROM msstore_catalog WHERE pfn=@p",
+        r => new MsStoreCatalogRow(r.GetString(0), Str(r, 1), Str(r, 2), r.GetInt32(3) != 0, Str(r, 4)),
+        ("@p", pfn)).FirstOrDefault();
+
+    public void MsCatalogSet(MsStoreCatalogRow row) => Exec(
+        """
+        INSERT INTO msstore_catalog(pfn, product_id, title, is_game, cover_url, checked_utc)
+        VALUES(@p, @i, @t, @g, @c, @now)
+        ON CONFLICT(pfn) DO UPDATE SET product_id=@i, title=@t, is_game=@g, cover_url=@c, checked_utc=@now
+        """,
+        ("@p", row.Pfn), ("@i", row.ProductId), ("@t", row.Title),
+        ("@g", row.IsGame ? 1 : 0), ("@c", row.CoverUrl),
+        ("@now", DateTime.UtcNow.ToString("o")));
+
+    public void MsCatalogClear() => Exec("DELETE FROM msstore_catalog");
 
     public string DbPath => new SqliteConnectionStringBuilder(_connString).DataSource;
 }
