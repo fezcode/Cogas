@@ -139,6 +139,10 @@
             <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}"/>
             <Setter Property="Foreground" Value="{DynamicResource Text}"/>
             <Setter Property="UseLayoutRounding" Value="True"/>
+            <!-- One step up from Normal. Grayscale antialiasing lays down less ink than
+                 ClearType does, so body text at 400 reads thin; 500 restores the weight
+                 without looking bold. Headings set their own weight and are unaffected. -->
+            <Setter Property="FontWeight" Value="Medium"/>
         </Style>
 
         <Style Selector="TextBlock">
