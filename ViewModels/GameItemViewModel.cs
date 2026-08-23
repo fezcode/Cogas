@@ -223,7 +223,8 @@ public sealed class GameItemViewModel : ViewModelBase
     public HashSet<long> CollectionIds { get; } = new();
 
     DateTime? _lastPlayedUtc;
-    /// <summary>When Cogas last launched this game; null if it never has.</summary>
+    /// <summary>When Cogas last launched this game; null if it never has. Drives the
+    /// Last Played sort and the order of the sidebar's recently-played list.</summary>
     public DateTime? LastPlayedUtc
     {
         get => _lastPlayedUtc;
@@ -231,37 +232,10 @@ public sealed class GameItemViewModel : ViewModelBase
         {
             this.RaiseAndSetIfChanged(ref _lastPlayedUtc, value);
             this.RaisePropertyChanged(nameof(HasBeenPlayed));
-            this.RaisePropertyChanged(nameof(LastPlayedText));
-        }
-    }
-
-    int _launchCount;
-    /// <summary>How many times Cogas has launched this game.</summary>
-    public int LaunchCount
-    {
-        get => _launchCount;
-        set
-        {
-            this.RaiseAndSetIfChanged(ref _launchCount, value);
-            this.RaisePropertyChanged(nameof(LastPlayedText));
         }
     }
 
     public bool HasBeenPlayed => LastPlayedUtc != null;
-
-    /// <summary>
-    /// Null rather than empty when the game has never been launched — an empty string
-    /// still renders an empty tooltip box.
-    /// </summary>
-    public string? LastPlayedText
-    {
-        get
-        {
-            if (LastPlayedUtc is not { } t) return null;
-            var when = $"Played {RelativeTime.Describe(t)}";
-            return LaunchCount > 1 ? $"{when} · {LaunchCount} launches" : when;
-        }
-    }
 
     /// <summary>
     /// Toggles this game in a collection. It lives on the game rather than the library

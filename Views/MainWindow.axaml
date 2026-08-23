@@ -95,8 +95,7 @@
                     <DataTemplate x:DataType="vm:GameItemViewModel">
                       <Button Classes="Collection" HorizontalAlignment="Stretch"
                               Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LaunchRecentCommand}"
-                              CommandParameter="{Binding}"
-                              ToolTip.Tip="{Binding LastPlayedText}">
+                              CommandParameter="{Binding}">
                         <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
                           <Border Width="20" Height="28" CornerRadius="3" Background="{Binding TileBrush}">
                             <Border CornerRadius="3" IsVisible="{Binding HasCover}">
