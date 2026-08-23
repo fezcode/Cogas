@@ -67,8 +67,40 @@ public sealed class SettingsService
     }
 
     public string? ItadKey { get => GetSecret("itad_key"); set => SetSecret("itad_key", value); }
+    public string? RawgKey { get => GetSecret("rawg_key"); set => SetSecret("rawg_key", value); }
+
+    /// <summary>When the installed-game scan last completed.</summary>
+    public DateTime? LastLibraryScanUtc
+    {
+        get => ParseUtc(Get("last_library_scan"));
+        set => Set("last_library_scan", value?.ToString("o"));
+    }
+
+    /// <summary>When critic and player scores last finished fetching.</summary>
+    public DateTime? LastScoreSyncUtc
+    {
+        get => ParseUtc(Get("last_score_sync"));
+        set => Set("last_score_sync", value?.ToString("o"));
+    }
+
+    static DateTime? ParseUtc(string? raw) =>
+        DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var v)
+            ? v.ToUniversalTime()
+            : null;
     public string? SteamApiKey { get => GetSecret("steam_api_key"); set => SetSecret("steam_api_key", value); }
     public string? SteamId { get => Get("steam_id"); set => Set("steam_id", value); }
     public string? GogRefreshToken { get => GetSecret("gog_refresh"); set => SetSecret("gog_refresh", value); }
     public string? EpicRefreshToken { get => GetSecret("epic_refresh"); set => SetSecret("epic_refresh", value); }
+
+    public string Theme
+    {
+        get => Get("theme") ?? "default";
+        set => Set("theme", value);
+    }
+
+    public string Font
+    {
+        get => Get("font") ?? "neo-grotesque";
+        set => Set("font", value);
+    }
 }

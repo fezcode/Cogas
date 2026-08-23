@@ -3,6 +3,16 @@ using Microsoft.Data.Sqlite;
 
 namespace Cogas.Services;
 
+/// <summary>One cached review lookup: critic aggregate plus Steam's user-review summary.</summary>
+public sealed record ReviewRow(
+    int? CriticScore,
+    string? CriticSource,
+    string? CriticUrl,
+    int? PositivePercent,
+    string? ScoreDesc,
+    string? Url,
+    string? UpdatedUtc);
+
 public sealed record WishlistRow(
     string ItadId,
     string Title,
@@ -48,7 +58,34 @@ public sealed class Db
                 history_low REAL,
                 at_target INTEGER NOT NULL DEFAULT 0,
                 added_utc TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS review_scores(
+                title_norm TEXT PRIMARY KEY,
+                metascore INTEGER,
+                positive_percent INTEGER,
+                score_desc TEXT,
+                source TEXT,
+                url TEXT,
+                updated_utc TEXT);
             """);
+
+        // Columns added after the first release. SQLite has no "ADD COLUMN IF NOT
+        // EXISTS", so each is added only when PRAGMA says it is missing.
+        EnsureColumn(c, "review_scores", "critic_score", "INTEGER");
+        EnsureColumn(c, "review_scores", "critic_source", "TEXT");
+        EnsureColumn(c, "review_scores", "critic_url", "TEXT");
+    }
+
+    static void EnsureColumn(SqliteConnection c, string table, string column, string type)
+    {
+        using var check = c.CreateCommand();
+        check.CommandText = $"PRAGMA table_info({table})";
+        using (var r = check.ExecuteReader())
+        {
+            while (r.Read())
+                if (string.Equals(r.GetString(1), column, StringComparison.OrdinalIgnoreCase))
+                    return;
+        }
+        Exec(c, $"ALTER TABLE {table} ADD COLUMN {column} {type}");
     }
 
     SqliteConnection Open()
@@ -157,4 +194,36 @@ public sealed class Db
         ("@c", cut),
         ("@h", historyLow == null ? null : (object)(double)historyLow.Value),
         ("@a", atTarget ? 1 : 0));
+
+    // ---- review scores ----
+
+    public ReviewRow? ReviewGet(string titleNorm) => Query(
+        """
+        SELECT critic_score, critic_source, critic_url, positive_percent, score_desc, url, updated_utc
+        FROM review_scores WHERE title_norm=@t
+        """,
+        r => new ReviewRow(Int(r, 0), Str(r, 1), Str(r, 2), Int(r, 3), Str(r, 4), Str(r, 5), Str(r, 6)),
+        ("@t", titleNorm)).FirstOrDefault();
+
+    public void ReviewSet(ReviewRow row, string titleNorm) => Exec(
+        """
+        INSERT INTO review_scores(title_norm, critic_score, critic_source, critic_url,
+                                  positive_percent, score_desc, url, updated_utc)
+        VALUES(@t, @cs, @csrc, @curl, @p, @d, @u, @now)
+        ON CONFLICT(title_norm) DO UPDATE SET critic_score=@cs, critic_source=@csrc, critic_url=@curl,
+                                              positive_percent=@p, score_desc=@d, url=@u, updated_utc=@now
+        """,
+        ("@t", titleNorm),
+        ("@cs", row.CriticScore),
+        ("@csrc", row.CriticSource),
+        ("@curl", row.CriticUrl),
+        ("@p", row.PositivePercent),
+        ("@d", row.ScoreDesc),
+        ("@u", row.Url),
+        ("@now", DateTime.UtcNow.ToString("o")));
+
+    /// <summary>Drops every cached review score so the next scan re-fetches them.</summary>
+    public void ReviewClear() => Exec("DELETE FROM review_scores");
+
+    public string DbPath => new SqliteConnectionStringBuilder(_connString).DataSource;
 }

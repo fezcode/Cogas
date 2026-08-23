@@ -10,14 +10,58 @@ public sealed class SettingsViewModel : ViewModelBase
     readonly AppServices _services;
     readonly Func<Task> _refreshLibrary;
 
+    // Saved snapshots for dirty checking & reversion
+    string _savedItadKey = "";
+    string _savedRawgKey = "";
+    string _savedSteamApiKey = "";
+    string _savedSteamId = "";
+    string _savedCountryCode = "";
+    string _savedThemeKey = "";
+    string _savedFontKey = "";
+
     string _itadKey = "";
-    public string ItadKey { get => _itadKey; set => this.RaiseAndSetIfChanged(ref _itadKey, value); }
+    public string ItadKey
+    {
+        get => _itadKey;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _itadKey, value);
+            UpdateDirtyState();
+        }
+    }
+
+    string _rawgKey = "";
+    public string RawgKey
+    {
+        get => _rawgKey;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _rawgKey, value);
+            UpdateDirtyState();
+        }
+    }
 
     string _steamApiKey = "";
-    public string SteamApiKey { get => _steamApiKey; set => this.RaiseAndSetIfChanged(ref _steamApiKey, value); }
+    public string SteamApiKey
+    {
+        get => _steamApiKey;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _steamApiKey, value);
+            UpdateDirtyState();
+        }
+    }
 
     string _steamId = "";
-    public string SteamId { get => _steamId; set => this.RaiseAndSetIfChanged(ref _steamId, value); }
+    public string SteamId
+    {
+        get => _steamId;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _steamId, value);
+            UpdateDirtyState();
+        }
+    }
 
     public IReadOnlyList<CountryOption> CountryOptions { get; } = Countries.All;
 
@@ -25,7 +69,45 @@ public sealed class SettingsViewModel : ViewModelBase
     public CountryOption SelectedCountry
     {
         get => _selectedCountry;
-        set => this.RaiseAndSetIfChanged(ref _selectedCountry, value);
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _selectedCountry, value);
+            UpdateDirtyState();
+        }
+    }
+
+    public IReadOnlyList<ThemeDefinition> Themes => ThemeCatalog.Themes;
+
+    ThemeDefinition _selectedTheme;
+    public ThemeDefinition SelectedTheme
+    {
+        get => _selectedTheme;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _selectedTheme, value);
+            if (value != null)
+            {
+                ThemeManager.ApplyTheme(value);
+            }
+            UpdateDirtyState();
+        }
+    }
+
+    public IReadOnlyList<FontDefinition> Fonts => ThemeCatalog.Fonts;
+
+    FontDefinition _selectedFont;
+    public FontDefinition SelectedFont
+    {
+        get => _selectedFont;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _selectedFont, value);
+            if (value != null)
+            {
+                ThemeManager.ApplyFont(value);
+            }
+            UpdateDirtyState();
+        }
     }
 
     string _gogCode = "";
@@ -46,9 +128,43 @@ public sealed class SettingsViewModel : ViewModelBase
     bool _busy;
     public bool Busy { get => _busy; private set => this.RaiseAndSetIfChanged(ref _busy, value); }
 
+    bool _isDirty;
+    public bool IsDirty
+    {
+        get => _isDirty;
+        private set => this.RaiseAndSetIfChanged(ref _isDirty, value);
+    }
+
     public string VersionText { get; }
 
+    // ---- local data location ----
+
+    public string DataDirectory => _services.DataDir;
+    public string DbFilePath => _services.Db.DbPath;
+
+    string _storageSummary = "";
+    public string StorageSummary
+    {
+        get => _storageSummary;
+        private set => this.RaiseAndSetIfChanged(ref _storageSummary, value);
+    }
+
+    string _lastLibraryScanText = "";
+    public string LastLibraryScanText
+    {
+        get => _lastLibraryScanText;
+        private set => this.RaiseAndSetIfChanged(ref _lastLibraryScanText, value);
+    }
+
+    string _lastScoreSyncText = "";
+    public string LastScoreSyncText
+    {
+        get => _lastScoreSyncText;
+        private set => this.RaiseAndSetIfChanged(ref _lastScoreSyncText, value);
+    }
+
     public ReactiveCommand<Unit, Unit> SaveCommand { get; }
+    public ReactiveCommand<Unit, Unit> CancelCommand { get; }
     public ReactiveCommand<Unit, Unit> TestItadKeyCommand { get; }
     public ReactiveCommand<Unit, Unit> OpenItadAppsCommand { get; }
     public ReactiveCommand<Unit, Unit> OpenSteamKeyPageCommand { get; }
@@ -59,23 +175,45 @@ public sealed class SettingsViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> SyncSteamCommand { get; }
     public ReactiveCommand<Unit, Unit> SyncGogCommand { get; }
     public ReactiveCommand<Unit, Unit> SyncEpicCommand { get; }
+    public ReactiveCommand<Unit, Unit> TestRawgKeyCommand { get; }
+    public ReactiveCommand<Unit, Unit> OpenRawgKeyPageCommand { get; }
+    public ReactiveCommand<Unit, Unit> OpenDataFolderCommand { get; }
+    public ReactiveCommand<Unit, Unit> CopyDataPathCommand { get; }
+    public ReactiveCommand<Unit, Unit> ClearScoreCacheCommand { get; }
 
     public SettingsViewModel(AppServices services, Func<Task> refreshLibrary)
     {
         _services = services;
         _refreshLibrary = refreshLibrary;
 
-        _itadKey = services.Settings.ItadKey ?? "";
-        _steamApiKey = services.Settings.SteamApiKey ?? "";
-        _steamId = services.Settings.SteamId ?? "";
-        _selectedCountry = Countries.Find(services.Settings.Country);
+        _savedItadKey = services.Settings.ItadKey ?? "";
+        _savedRawgKey = services.Settings.RawgKey ?? "";
+        _savedSteamApiKey = services.Settings.SteamApiKey ?? "";
+        _savedSteamId = services.Settings.SteamId ?? "";
+        _savedCountryCode = services.Settings.Country;
+        _savedThemeKey = services.Settings.Theme;
+        _savedFontKey = services.Settings.Font;
+
+        _itadKey = _savedItadKey;
+        _rawgKey = _savedRawgKey;
+        _steamApiKey = _savedSteamApiKey;
+        _steamId = _savedSteamId;
+        _selectedCountry = Countries.Find(_savedCountryCode);
+        _selectedTheme = ThemeCatalog.FindTheme(_savedThemeKey);
+        _selectedFont = ThemeCatalog.FindFont(_savedFontKey);
+
         _gogStatus = services.Settings.GogRefreshToken != null ? "Connected" : "Not connected";
         _epicStatus = services.Settings.EpicRefreshToken != null ? "Connected" : "Not connected";
 
         var version = typeof(SettingsViewModel).Assembly.GetName().Version;
         VersionText = $"Cogas v{version?.ToString(3) ?? "dev"}";
 
+        // Initial apply of saved theme & font
+        ThemeManager.ApplyTheme(_selectedTheme);
+        ThemeManager.ApplyFont(_selectedFont);
+
         SaveCommand = ReactiveCommand.Create(Save);
+        CancelCommand = ReactiveCommand.Create(Revert);
         TestItadKeyCommand = ReactiveCommand.CreateFromTask(TestItadKeyAsync);
         OpenItadAppsCommand = ReactiveCommand.Create(() => Launcher.OpenUrl("https://isthereanydeal.com/apps/"));
         OpenSteamKeyPageCommand = ReactiveCommand.Create(() => Launcher.OpenUrl("https://steamcommunity.com/dev/apikey"));
@@ -86,15 +224,156 @@ public sealed class SettingsViewModel : ViewModelBase
         SyncSteamCommand = ReactiveCommand.CreateFromTask(() => SyncAsync("Steam", _services.Library.SyncSteamOwnedAsync));
         SyncGogCommand = ReactiveCommand.CreateFromTask(() => SyncAsync("GOG", _services.Library.SyncGogOwnedAsync));
         SyncEpicCommand = ReactiveCommand.CreateFromTask(() => SyncAsync("Epic", _services.Library.SyncEpicOwnedAsync));
+        TestRawgKeyCommand = ReactiveCommand.CreateFromTask(TestRawgKeyAsync);
+        OpenRawgKeyPageCommand = ReactiveCommand.Create(() => Launcher.OpenUrl("https://rawg.io/apidocs"));
+        OpenDataFolderCommand = ReactiveCommand.Create(OpenDataFolder);
+        CopyDataPathCommand = ReactiveCommand.CreateFromTask(CopyDataPathAsync);
+        ClearScoreCacheCommand = ReactiveCommand.Create(ClearScoreCache);
+
+        RefreshStorageSummary();
     }
 
-    void Save()
+    // ---- local data ----
+
+    public void RefreshStorageSummary()
+    {
+        try
+        {
+            var db = new FileInfo(DbFilePath);
+            var dbSize = db.Exists ? db.Length : 0;
+            long coverSize = 0;
+            var covers = 0;
+            var coverDir = new DirectoryInfo(_services.CoverDir);
+            if (coverDir.Exists)
+            {
+                foreach (var f in coverDir.EnumerateFiles())
+                {
+                    coverSize += f.Length;
+                    covers++;
+                }
+            }
+            StorageSummary = $"Database {Size(dbSize)}  ·  {covers} cached covers ({Size(coverSize)})";
+        }
+        catch (Exception ex)
+        {
+            StorageSummary = "Could not measure the cache: " + ex.Message;
+        }
+
+        LastLibraryScanText = RelativeTime.DescribeWithExact(
+            _services.Settings.LastLibraryScanUtc, "not scanned yet");
+        LastScoreSyncText = RelativeTime.DescribeWithExact(
+            _services.Settings.LastScoreSyncUtc, "not fetched yet");
+    }
+
+    static string Size(long bytes) => bytes switch
+    {
+        >= 1073741824 => $"{bytes / 1073741824.0:0.0} GB",
+        >= 1048576 => $"{bytes / 1048576.0:0.0} MB",
+        >= 1024 => $"{bytes / 1024.0:0} KB",
+        _ => $"{bytes} bytes",
+    };
+
+    void OpenDataFolder()
+    {
+        try
+        {
+            Launcher.OpenFolder(File.Exists(DbFilePath) ? DbFilePath : DataDirectory);
+            Status = "Opened the Cogas data folder.";
+        }
+        catch (Exception ex) { Status = "Could not open the folder: " + ex.Message; }
+    }
+
+    async Task CopyDataPathAsync()
+    {
+        var clipboard = Avalonia.Application.Current?.ApplicationLifetime
+            is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop
+            ? desktop.MainWindow?.Clipboard
+            : null;
+        if (clipboard == null)
+        {
+            Status = "Clipboard is unavailable.";
+            return;
+        }
+        await clipboard.SetTextAsync(DataDirectory);
+        Status = "Data folder path copied to the clipboard.";
+    }
+
+    void ClearScoreCache()
+    {
+        _services.Db.ReviewClear();
+        RefreshStorageSummary();
+        Status = "Score cache cleared — scores refetch on the next rescan.";
+    }
+
+    async Task TestRawgKeyAsync()
+    {
+        try
+        {
+            Busy = true;
+            Save();
+            if (string.IsNullOrWhiteSpace(RawgKey))
+            {
+                Status = "Enter a RAWG key first, or leave it empty to use Steam scores only.";
+                return;
+            }
+            Status = "Testing the RAWG key...";
+            Status = await _services.Reviews.TestRawgKeyAsync(RawgKey.Trim());
+        }
+        catch (Exception ex) { Status = "RAWG key test failed: " + ex.Message; }
+        finally { Busy = false; }
+    }
+
+    void UpdateDirtyState()
+    {
+        IsDirty = (ItadKey ?? "") != _savedItadKey ||
+                  (RawgKey ?? "") != _savedRawgKey ||
+                  (SteamApiKey ?? "") != _savedSteamApiKey ||
+                  (SteamId ?? "") != _savedSteamId ||
+                  (SelectedCountry?.Code ?? "") != _savedCountryCode ||
+                  (SelectedTheme?.Key ?? "") != _savedThemeKey ||
+                  (SelectedFont?.Key ?? "") != _savedFontKey;
+    }
+
+    public void Save()
     {
         _services.Settings.ItadKey = ItadKey.Trim();
+        _services.Settings.RawgKey = RawgKey.Trim();
         _services.Settings.SteamApiKey = SteamApiKey.Trim();
         _services.Settings.SteamId = SteamId.Trim();
         _services.Settings.Country = SelectedCountry.Code;
-        Status = "Saved.";
+        _services.Settings.Theme = SelectedTheme?.Key ?? "default";
+        _services.Settings.Font = SelectedFont?.Key ?? "neo-grotesque";
+
+        _savedItadKey = _services.Settings.ItadKey ?? "";
+        _savedRawgKey = _services.Settings.RawgKey ?? "";
+        _savedSteamApiKey = _services.Settings.SteamApiKey ?? "";
+        _savedSteamId = _services.Settings.SteamId ?? "";
+        _savedCountryCode = _services.Settings.Country;
+        _savedThemeKey = _services.Settings.Theme;
+        _savedFontKey = _services.Settings.Font;
+
+        if (SelectedTheme != null) ThemeManager.ApplyTheme(SelectedTheme);
+        if (SelectedFont != null) ThemeManager.ApplyFont(SelectedFont);
+
+        IsDirty = false;
+        Status = "Settings saved successfully.";
+    }
+
+    public void Revert()
+    {
+        ItadKey = _savedItadKey;
+        RawgKey = _savedRawgKey;
+        SteamApiKey = _savedSteamApiKey;
+        SteamId = _savedSteamId;
+        SelectedCountry = Countries.Find(_savedCountryCode);
+        SelectedTheme = ThemeCatalog.FindTheme(_savedThemeKey);
+        SelectedFont = ThemeCatalog.FindFont(_savedFontKey);
+
+        ThemeManager.ApplyTheme(SelectedTheme);
+        ThemeManager.ApplyFont(SelectedFont);
+
+        IsDirty = false;
+        Status = "Unsaved changes discarded.";
     }
 
     async Task TestItadKeyAsync()

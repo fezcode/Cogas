@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Cogas.Models;
 
@@ -7,7 +8,44 @@ namespace Cogas.Views;
 
 public partial class AddGameWindow : Window
 {
-    public AddGameWindow() => InitializeComponent();
+    public AddGameWindow()
+    {
+        InitializeComponent();
+
+        TitleBox.TextChanged += (s, e) => UpdateTitlePreview(TitleBox.Text);
+        CoverBox.TextChanged += (s, e) => UpdateCoverPreview(CoverBox.Text);
+    }
+
+    void UpdateTitlePreview(string? title)
+    {
+        var display = string.IsNullOrWhiteSpace(title) ? "New Game" : title.Trim();
+        PreviewTitle.Text = display;
+        PreviewFallbackTitle.Text = display;
+
+        var words = display.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var chars = words.Take(2).Select(w => char.ToUpperInvariant(w[0])).ToArray();
+        PreviewInitials.Text = chars.Length > 0 ? new string(chars) : "EXE";
+    }
+
+    void UpdateCoverPreview(string? path)
+    {
+        if (!string.IsNullOrWhiteSpace(path) && File.Exists(path.Trim()))
+        {
+            try
+            {
+                PreviewCover.Source = new Bitmap(path.Trim());
+                PreviewCover.IsVisible = true;
+                PreviewFallback.IsVisible = false;
+                return;
+            }
+            catch
+            {
+                // Fall back to initials on corrupted or non-image format
+            }
+        }
+        PreviewCover.IsVisible = false;
+        PreviewFallback.IsVisible = true;
+    }
 
     async void OnBrowseExe(object? sender, RoutedEventArgs e)
     {
@@ -33,7 +71,10 @@ public partial class AddGameWindow : Window
             Title = "Choose a cover image",
             FileTypeFilter = new[] { FilePickerFileTypes.ImageAll },
         });
-        if (files.Count > 0) CoverBox.Text = files[0].TryGetLocalPath() ?? "";
+        if (files.Count > 0)
+        {
+            CoverBox.Text = files[0].TryGetLocalPath() ?? "";
+        }
     }
 
     void OnCancel(object? sender, RoutedEventArgs e) => Close(null);
@@ -57,6 +98,6 @@ public partial class AddGameWindow : Window
     void ShowError(string message)
     {
         ErrorText.Text = message;
-        ErrorText.IsVisible = true;
+        ErrorBorder.IsVisible = true;
     }
 }

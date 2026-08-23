@@ -9,116 +9,687 @@
              x:DataType="vm:LibraryViewModel">
   <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="*,Auto">
 
-    <!-- header + toolbar -->
-    <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Margin="24,20,24,10" Spacing="12">
-      <TextBlock Text="Library" Classes="h1"/>
-      <StackPanel Orientation="Horizontal" Spacing="10">
-        <TextBox Width="250" Watermark="Search your games" Text="{Binding SearchText}"/>
-        <ComboBox Width="140" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}"/>
-        <CheckBox Content="Installed only" IsChecked="{Binding InstalledOnly}"/>
-        <Button Classes="Modern" Content="Rescan" Command="{Binding RescanCommand}"/>
-        <Button Classes="Accent" Content="Add game" Command="{Binding AddGameCommand}"/>
-      </StackPanel>
-    </StackPanel>
-
-    <!-- cover grid -->
-    <ListBox Classes="covers" Grid.Row="1" Grid.Column="0"
-             ItemsSource="{Binding Items}"
-             SelectedItem="{Binding Selected}"
-             Background="Transparent"
-             Margin="18,0,0,0"
-             DoubleTapped="OnItemsDoubleTapped">
-      <ListBox.ItemsPanel>
-        <ItemsPanelTemplate>
-          <WrapPanel/>
-        </ItemsPanelTemplate>
-      </ListBox.ItemsPanel>
-      <ListBox.ItemTemplate>
-        <DataTemplate x:DataType="vm:GameItemViewModel">
-          <StackPanel Width="152">
-            <Border Classes="tile" CornerRadius="10" ClipToBounds="True" Height="228"
-                    Background="{Binding TileBrush}">
-              <Panel>
-                <TextBlock Text="{Binding Initials}" FontSize="44" FontWeight="Bold" Foreground="#73FFFFFF"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                           IsVisible="{Binding !HasCover}"/>
-                <Image Source="{Binding Cover}" Stretch="UniformToFill" IsVisible="{Binding HasCover}"/>
-              </Panel>
+    <!-- ========================================================= -->
+    <!-- UNIFIED HEADER & EXPANSIVE FILTER TOOLBAR                 -->
+    <!-- ========================================================= -->
+    <Border Grid.Row="0" Grid.ColumnSpan="2"
+            Background="{DynamicResource BgTopBar}"
+            BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,0,0,1"
+            Padding="24,14,24,14">
+      <StackPanel Spacing="10">
+        
+        <!-- Row 1: Page Title, Live Counter & Action Buttons -->
+        <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <TextBlock Text="Library" Classes="h1" VerticalAlignment="Center"/>
+            <Border Background="{DynamicResource SurfaceHover}" CornerRadius="6" Padding="8,2.5"
+                    BorderBrush="{DynamicResource Line}" BorderThickness="1" VerticalAlignment="Center">
+              <TextBlock Text="{Binding Status}" FontSize="11" FontWeight="SemiBold" Classes="muted" VerticalAlignment="Center"/>
             </Border>
-            <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold"
-                       Margin="2,8,2,0" TextTrimming="CharacterEllipsis"/>
-            <!-- platform dots: which stores know this game -->
-            <ItemsControl ItemsSource="{Binding DotBrushes}" Margin="2,5,0,0">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <StackPanel Orientation="Horizontal" Spacing="5"/>
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="am:SolidColorBrush">
-                  <Ellipse Width="7" Height="7" Fill="{Binding}"/>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
           </StackPanel>
-        </DataTemplate>
-      </ListBox.ItemTemplate>
-    </ListBox>
 
-    <!-- detail pane -->
-    <Border Grid.Row="1" Grid.Column="1" Width="350" Background="#10141D" BorderBrush="{StaticResource Line}"
+          <!-- Right: Actions -->
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Button Classes="Modern" Command="{Binding RescanCommand}" ToolTip.Tip="Rescan all store libraries">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource IconRefresh}" Width="12" Height="12" VerticalAlignment="Center"/>
+                <TextBlock Text="Rescan" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+            <Button Classes="Accent" Command="{Binding AddGameCommand}" ToolTip.Tip="Add executable or non-store game">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                <TextBlock Text="Add game" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Grid>
+
+        <!-- Row 2: Unified Pill Command Bar (Search + Platform Filter + Sort Order + Installed Toggle + View Switcher) -->
+        <Border Grid.Row="1" Background="{DynamicResource Surface}" CornerRadius="8"
+                BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="4,2">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto" VerticalAlignment="Center">
+            
+            <!-- Search Game Input -->
+            <TextBox Grid.Column="0" Background="Transparent" BorderThickness="0"
+                     Watermark="Search your library by title..." Text="{Binding SearchText}"
+                     FontSize="12" VerticalAlignment="Center">
+              <TextBox.InnerLeftContent>
+                <PathIcon Data="{StaticResource IconSearch}" Width="13" Height="13" Margin="10,0,6,0"
+                          Foreground="{DynamicResource Dim}" VerticalAlignment="Center"/>
+              </TextBox.InnerLeftContent>
+            </TextBox>
+
+            <!-- Hairline Vertical Divider -->
+            <Rectangle Grid.Column="1" Width="1" Height="20" Fill="{DynamicResource Line}" Margin="4,0"/>
+
+            <!-- Store Dropdown Filter -->
+            <ComboBox Grid.Column="2" Width="135" ItemsSource="{Binding Filters}"
+                      SelectedItem="{Binding SelectedFilter}"
+                      Background="Transparent" BorderThickness="0"
+                      FontSize="12" VerticalAlignment="Center"/>
+
+            <!-- Hairline Vertical Divider -->
+            <Rectangle Grid.Column="3" Width="1" Height="20" Fill="{DynamicResource Line}" Margin="4,0"/>
+
+            <!-- Sort Order Dropdown -->
+            <ComboBox Grid.Column="4" Width="180" ItemsSource="{Binding SortOptions}"
+                      SelectedItem="{Binding SelectedSort}"
+                      Background="Transparent" BorderThickness="0"
+                      FontSize="12" VerticalAlignment="Center"/>
+
+            <!-- Hairline Vertical Divider -->
+            <Rectangle Grid.Column="5" Width="1" Height="20" Fill="{DynamicResource Line}" Margin="4,0"/>
+
+            <!-- Installed Only Checkbox -->
+            <CheckBox Grid.Column="6" Content="Installed only" IsChecked="{Binding InstalledOnly}"
+                      Margin="8,0,8,0" VerticalAlignment="Center"/>
+
+            <!-- View Mode Switcher Segment -->
+            <Border Grid.Column="7" Background="{DynamicResource SurfaceHover}" CornerRadius="6" Padding="2"
+                    BorderBrush="{DynamicResource Line}" BorderThickness="1" Margin="4,0,4,0">
+              <StackPanel Orientation="Horizontal" Spacing="1">
+                <Button Classes="ViewToggle" Classes.active="{Binding IsGridView}"
+                        Command="{Binding SetViewModeCommand}" CommandParameter="Grid"
+                        ToolTip.Tip="Standard Posters">
+                  <PathIcon Data="{StaticResource IconViewGrid}" Width="12" Height="12"/>
+                </Button>
+                <Button Classes="ViewToggle" Classes.active="{Binding IsSmallView}"
+                        Command="{Binding SetViewModeCommand}" CommandParameter="Small"
+                        ToolTip.Tip="Small Icons">
+                  <PathIcon Data="{StaticResource IconViewSmall}" Width="12" Height="12"/>
+                </Button>
+                <Button Classes="ViewToggle" Classes.active="{Binding IsListView}"
+                        Command="{Binding SetViewModeCommand}" CommandParameter="List"
+                        ToolTip.Tip="List View">
+                  <PathIcon Data="{StaticResource IconViewList}" Width="12" Height="12"/>
+                </Button>
+              </StackPanel>
+            </Border>
+          </Grid>
+        </Border>
+
+      </StackPanel>
+    </Border>
+
+    <!-- ========================================================= -->
+    <!-- 1. STANDARD GRID (LARGE POSTERS)                          -->
+    <!-- ========================================================= -->
+    <ScrollViewer Grid.Row="1" Grid.Column="0" Margin="20,16,16,16"
+                  IsVisible="{Binding IsGridView}">
+      <ListBox Classes="covers"
+               ItemsSource="{Binding Items}"
+               SelectedItem="{Binding Selected}"
+               Background="Transparent"
+               DoubleTapped="OnItemsDoubleTapped">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel Orientation="Horizontal"/>
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:GameItemViewModel">
+            <StackPanel Width="170" Margin="6,6,6,16">
+              
+              <!-- 2:3 Aspect Ratio Card Poster (170x255) with ContextMenu -->
+              <Border Classes="tile" ClipToBounds="True" Height="255"
+                      Background="{Binding TileBrush}">
+                <Border.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="Play Game" Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).LaunchCommand}"
+                              IsVisible="{Binding Installed}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconPlay}" Width="11" Height="11" Foreground="{DynamicResource Green}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <Separator IsVisible="{Binding Installed}"/>
+                    <MenuItem Header="Open Store in Client App" Command="{Binding OpenStoreClientCommand}"
+                              IsVisible="{Binding HasStoreClient}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconStore}" Width="12" Height="12" Foreground="{DynamicResource Cyan}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="Open Store in Browser" Command="{Binding OpenStoreBrowserCommand}"
+                              IsVisible="{Binding HasStorePage}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconExternalLink}" Width="12" Height="12" Foreground="{DynamicResource Muted}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <Separator IsVisible="{Binding HasInstallDir}"/>
+                    <MenuItem Header="Open Install Folder" Command="{Binding OpenFolderCommand}"
+                              IsVisible="{Binding HasInstallDir}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconFolder}" Width="12" Height="12" Foreground="{DynamicResource Muted}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <Separator IsVisible="{Binding IsCustom}"/>
+                    <MenuItem Header="Remove Game..." Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).RemoveCustomCommand}"
+                              IsVisible="{Binding IsCustom}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconClose}" Width="10" Height="10" Foreground="{DynamicResource Red}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                  </ContextMenu>
+                </Border.ContextMenu>
+
+                <Panel>
+                  <!-- Fallback Typographic Poster -->
+                  <Border IsVisible="{Binding !HasCover}" Background="{Binding TileBrush}">
+                    <Border Margin="8" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="4" Padding="10">
+                      <Grid RowDefinitions="Auto,*,Auto">
+                        <!-- Top Monogram & Platform Tag -->
+                        <StackPanel Spacing="4" HorizontalAlignment="Center">
+                          <Border Width="34" Height="34" CornerRadius="17" Background="#26FFFFFF"
+                                  BorderBrush="#4DFFFFFF" BorderThickness="1" HorizontalAlignment="Center">
+                            <TextBlock Text="{Binding Initials}" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          </Border>
+                          <TextBlock Text="{Binding PrimarySourceName}" FontSize="8" FontWeight="Bold"
+                                     LetterSpacing="1.8" Foreground="#99FFFFFF" HorizontalAlignment="Center"/>
+                        </StackPanel>
+
+                        <!-- Centered Luxury Serif Title in Playfair Display -->
+                        <TextBlock Grid.Row="1" Text="{Binding Title}"
+                                   FontFamily="{StaticResource BrandFontFamily}"
+                                   FontSize="15" FontWeight="Bold" Foreground="#FAF7EE"
+                                   TextWrapping="Wrap" MaxLines="4" TextAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+
+                        <!-- Bottom Vault Emblem Tag -->
+                        <Border Grid.Row="2" Background="#26FFFFFF" CornerRadius="3" Padding="6,2" HorizontalAlignment="Center">
+                          <TextBlock Text="COGAS VAULT" FontSize="7.5" FontWeight="Bold" LetterSpacing="1.5" Foreground="#B3FFFFFF"/>
+                        </Border>
+                      </Grid>
+                    </Border>
+                  </Border>
+
+                  <!-- Cover Image -->
+                  <Image Source="{Binding Cover}" Stretch="UniformToFill" IsVisible="{Binding HasCover}"/>
+
+                  <!-- Critic / player score badge (Top-Left) -->
+                  <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6"
+                          Background="#E618221D" CornerRadius="4" Padding="0"
+                          BorderBrush="{Binding ReviewScoreBrush}" BorderThickness="1"
+                          IsVisible="{Binding HasReview}"
+                          ToolTip.Tip="{Binding ReviewTooltipText}">
+                    <StackPanel Orientation="Horizontal">
+                      <Border Background="{Binding ReviewScoreBrush}" CornerRadius="3,0,0,3" Padding="5,2">
+                        <TextBlock Text="{Binding ReviewBadgeText}" FontSize="9" FontWeight="Bold"
+                                   Foreground="#0E1A14"/>
+                      </Border>
+                      <TextBlock Text="{Binding CriticSourceText}" FontSize="7.5" FontWeight="Bold"
+                                 LetterSpacing="0.4" Foreground="#B3FFFFFF" Margin="4,0,5,0"
+                                 VerticalAlignment="Center" IsVisible="{Binding HasCriticScore}"/>
+                    </StackPanel>
+                  </Border>
+
+                  <!-- Installed Ribbon Tag (Top-Right) -->
+                  <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6"
+                          Background="#E6183327" CornerRadius="4" Padding="6,2"
+                          BorderBrush="{DynamicResource Green}" BorderThickness="1"
+                          IsVisible="{Binding Installed}">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <Ellipse Width="5" Height="5" Fill="#22C55E" VerticalAlignment="Center"/>
+                      <TextBlock Text="READY" FontSize="8.5" FontWeight="Bold" Foreground="#22C55E"/>
+                    </StackPanel>
+                  </Border>
+                </Panel>
+              </Border>
+
+              <!-- Card Title -->
+              <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold"
+                         Margin="0,8,0,2" TextTrimming="CharacterEllipsis"/>
+
+              <!-- Card Metadata: Platform Dots + State -->
+              <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,0">
+                <ItemsControl ItemsSource="{Binding DotBrushes}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Orientation="Horizontal" Spacing="4"/>
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="am:SolidColorBrush">
+                      <Ellipse Width="6" Height="6" Fill="{Binding}"/>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Grid.Column="1" Text="{Binding StateText}" FontSize="10" Classes="dim"/>
+              </Grid>
+
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </ScrollViewer>
+
+    <!-- ========================================================= -->
+    <!-- 2. SMALL GRID (COMPACT POSTERS)                           -->
+    <!-- ========================================================= -->
+    <ScrollViewer Grid.Row="1" Grid.Column="0" Margin="20,16,16,16"
+                  IsVisible="{Binding IsSmallView}">
+      <ListBox Classes="covers"
+               ItemsSource="{Binding Items}"
+               SelectedItem="{Binding Selected}"
+               Background="Transparent"
+               DoubleTapped="OnItemsDoubleTapped">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel Orientation="Horizontal"/>
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:GameItemViewModel">
+            <StackPanel Width="116" Margin="4,4,4,12">
+              
+              <!-- 2:3 Compact Poster (116x174) with ContextMenu -->
+              <Border Classes="tile" ClipToBounds="True" Height="174"
+                      Background="{Binding TileBrush}">
+                <Border.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="Play Game" Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).LaunchCommand}"
+                              IsVisible="{Binding Installed}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconPlay}" Width="11" Height="11" Foreground="{DynamicResource Green}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <Separator IsVisible="{Binding Installed}"/>
+                    <MenuItem Header="Open Store in Client App" Command="{Binding OpenStoreClientCommand}"
+                              IsVisible="{Binding HasStoreClient}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconStore}" Width="12" Height="12" Foreground="{DynamicResource Cyan}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="Open Store in Browser" Command="{Binding OpenStoreBrowserCommand}"
+                              IsVisible="{Binding HasStorePage}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconExternalLink}" Width="12" Height="12" Foreground="{DynamicResource Muted}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <Separator IsVisible="{Binding HasInstallDir}"/>
+                    <MenuItem Header="Open Install Folder" Command="{Binding OpenFolderCommand}"
+                              IsVisible="{Binding HasInstallDir}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconFolder}" Width="12" Height="12" Foreground="{DynamicResource Muted}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <Separator IsVisible="{Binding IsCustom}"/>
+                    <MenuItem Header="Remove Game..." Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).RemoveCustomCommand}"
+                              IsVisible="{Binding IsCustom}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconClose}" Width="10" Height="10" Foreground="{DynamicResource Red}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                  </ContextMenu>
+                </Border.ContextMenu>
+
+                <Panel>
+                  <!-- Fallback Typographic Poster -->
+                  <Border IsVisible="{Binding !HasCover}" Background="{Binding TileBrush}">
+                    <Border Margin="5" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="3" Padding="6">
+                      <Grid RowDefinitions="Auto,*,Auto">
+                        <!-- Top Monogram -->
+                        <Border Width="26" Height="26" CornerRadius="13" Background="#26FFFFFF"
+                                BorderBrush="#4DFFFFFF" BorderThickness="1" HorizontalAlignment="Center">
+                          <TextBlock Text="{Binding Initials}" FontSize="10.5" FontWeight="Bold" Foreground="#FFFFFF"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+
+                        <!-- Center Title in Playfair Display -->
+                        <TextBlock Grid.Row="1" Text="{Binding Title}"
+                                   FontFamily="{StaticResource BrandFontFamily}"
+                                   FontSize="11.5" FontWeight="Bold" Foreground="#FAF7EE"
+                                   TextWrapping="Wrap" MaxLines="3" TextAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+
+                        <!-- Bottom Micro Label -->
+                        <TextBlock Grid.Row="2" Text="{Binding PrimarySourceName}" FontSize="7" FontWeight="Bold"
+                                   LetterSpacing="1" Foreground="#99FFFFFF" HorizontalAlignment="Center"/>
+                      </Grid>
+                    </Border>
+                  </Border>
+
+                  <!-- Cover Image -->
+                  <Image Source="{Binding Cover}" Stretch="UniformToFill" IsVisible="{Binding HasCover}"/>
+
+                  <!-- Critic / player score badge (Top-Left) -->
+                  <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4"
+                          Background="{Binding ReviewScoreBrush}" CornerRadius="3" Padding="4,1.5"
+                          IsVisible="{Binding HasReview}"
+                          ToolTip.Tip="{Binding ReviewTooltipText}">
+                    <TextBlock Text="{Binding ReviewBadgeText}" FontSize="7.5" FontWeight="Bold"
+                               Foreground="#0E1A14"/>
+                  </Border>
+
+                  <!-- Installed Ribbon Tag (Top-Right) -->
+                  <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4"
+                          Background="#E6183327" CornerRadius="3" Padding="4,1.5"
+                          BorderBrush="{DynamicResource Green}" BorderThickness="1"
+                          IsVisible="{Binding Installed}">
+                    <Ellipse Width="4" Height="4" Fill="#22C55E"/>
+                  </Border>
+                </Panel>
+              </Border>
+
+              <!-- Card Title -->
+              <TextBlock Text="{Binding Title}" FontSize="11" FontWeight="SemiBold"
+                         Margin="0,5,0,1" TextTrimming="CharacterEllipsis"/>
+
+              <!-- Card Metadata -->
+              <TextBlock Text="{Binding StateText}" FontSize="9.5" Classes="dim" TextTrimming="CharacterEllipsis"/>
+
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </ScrollViewer>
+
+    <!-- ========================================================= -->
+    <!-- 3. LIST VIEW (TABULAR STREAM)                             -->
+    <!-- ========================================================= -->
+    <ScrollViewer Grid.Row="1" Grid.Column="0" Margin="20,16,16,16"
+                  IsVisible="{Binding IsListView}">
+      <ListBox ItemsSource="{Binding Items}"
+               SelectedItem="{Binding Selected}"
+               Background="Transparent"
+               DoubleTapped="OnItemsDoubleTapped">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:GameItemViewModel">
+            <Border Classes="row" Margin="0,0,0,3" Padding="8,6">
+              <Border.ContextMenu>
+                <ContextMenu>
+                  <MenuItem Header="Play Game" Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).LaunchCommand}"
+                            IsVisible="{Binding Installed}">
+                    <MenuItem.Icon>
+                      <PathIcon Data="{StaticResource IconPlay}" Width="11" Height="11" Foreground="{DynamicResource Green}"/>
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <Separator IsVisible="{Binding Installed}"/>
+                  <MenuItem Header="Open Store in Client App" Command="{Binding OpenStoreClientCommand}"
+                            IsVisible="{Binding HasStoreClient}">
+                    <MenuItem.Icon>
+                      <PathIcon Data="{StaticResource IconStore}" Width="12" Height="12" Foreground="{DynamicResource Cyan}"/>
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem Header="Open Store in Browser" Command="{Binding OpenStoreBrowserCommand}"
+                            IsVisible="{Binding HasStorePage}">
+                    <MenuItem.Icon>
+                      <PathIcon Data="{StaticResource IconExternalLink}" Width="12" Height="12" Foreground="{DynamicResource Muted}"/>
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <Separator IsVisible="{Binding HasInstallDir}"/>
+                  <MenuItem Header="Open Install Folder" Command="{Binding OpenFolderCommand}"
+                            IsVisible="{Binding HasInstallDir}">
+                    <MenuItem.Icon>
+                      <PathIcon Data="{StaticResource IconFolder}" Width="12" Height="12" Foreground="{DynamicResource Muted}"/>
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <Separator IsVisible="{Binding IsCustom}"/>
+                  <MenuItem Header="Remove Game..." Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).RemoveCustomCommand}"
+                            IsVisible="{Binding IsCustom}">
+                    <MenuItem.Icon>
+                      <PathIcon Data="{StaticResource IconClose}" Width="10" Height="10" Foreground="{DynamicResource Red}"/>
+                    </MenuItem.Icon>
+                  </MenuItem>
+                </ContextMenu>
+              </Border.ContextMenu>
+
+              <Grid ColumnDefinitions="36,*,130,130,Auto" VerticalAlignment="Center">
+                
+                <!-- Mini Cover Thumbnail -->
+                <Border Width="30" Height="42" CornerRadius="4" ClipToBounds="True" Background="{Binding TileBrush}">
+                  <Panel>
+                    <Border IsVisible="{Binding !HasCover}" Background="{Binding TileBrush}">
+                      <TextBlock Text="{Binding Initials}" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <Image Source="{Binding Cover}" Stretch="UniformToFill" IsVisible="{Binding HasCover}"/>
+                  </Panel>
+                </Border>
+
+                <!-- Title & Subtitle -->
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0" Spacing="1">
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="{Binding Subtitle}" FontSize="10.5" Classes="muted" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+
+                <!-- Storefront Badge -->
+                <Border Grid.Column="2" Background="{DynamicResource SurfaceHover}" CornerRadius="4" Padding="6,2"
+                        BorderBrush="{DynamicResource Line}" BorderThickness="1" HorizontalAlignment="Left" VerticalAlignment="Center">
+                  <StackPanel Orientation="Horizontal" Spacing="5">
+                    <Ellipse Width="6" Height="6" Fill="{Binding PrimarySourceBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding PrimarySourceName}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/>
+                  </StackPanel>
+                </Border>
+
+                <!-- Status Text -->
+                <TextBlock Grid.Column="3" Text="{Binding StateText}" FontSize="11" Classes="muted"
+                           VerticalAlignment="Center"/>
+
+                <!-- Quick Play Button -->
+                <Button Grid.Column="4" Classes="Accent" Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).LaunchCommand}"
+                        IsVisible="{Binding Installed}" Padding="10,4" VerticalAlignment="Center">
+                  <StackPanel Orientation="Horizontal" Spacing="5">
+                    <PathIcon Data="{StaticResource IconPlay}" Width="8" Height="8" Foreground="{DynamicResource Gold}" VerticalAlignment="Center"/>
+                    <TextBlock Text="Play" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </ScrollViewer>
+
+    <!-- ========================================================= -->
+    <!-- GAME INSPECTOR DRAWER (FLUENT 2 ACRYLIC PANEL)            -->
+    <!-- ========================================================= -->
+    <Border Grid.Row="1" Grid.Column="1" Width="380"
+            Background="{DynamicResource BgElevated}"
+            BorderBrush="{DynamicResource LineSubtle}"
             BorderThickness="1,0,0,0"
             IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <ScrollViewer>
-        <StackPanel Margin="20" Spacing="12">
-          <Border CornerRadius="12" ClipToBounds="True" Height="264" Width="176" HorizontalAlignment="Left"
+      <ScrollViewer Margin="0,0,0,0">
+        <StackPanel Margin="24,20" Spacing="16">
+          
+          <!-- Header with Dismiss Button -->
+          <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+            <TextBlock Text="GAME DETAILS" Classes="eyebrow" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" Classes="Icon" Command="{Binding CloseDetailsCommand}"
+                    ToolTip.Tip="Close details">
+              <PathIcon Data="{StaticResource IconClose}" Width="10" Height="10"/>
+            </Button>
+          </Grid>
+
+          <!-- Hero Cover Poster (200x300) -->
+          <Border CornerRadius="8" ClipToBounds="True" Height="290" Width="194"
+                  HorizontalAlignment="Left"
+                  BorderBrush="{DynamicResource LineBright}" BorderThickness="1"
                   Background="{Binding Selected.TileBrush, FallbackValue={x:Null}}">
             <Panel>
-              <TextBlock Text="{Binding Selected.Initials, FallbackValue=''}" FontSize="48" FontWeight="Bold"
-                         Foreground="#73FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"
-                         IsVisible="{Binding !Selected.HasCover, FallbackValue=False}"/>
+              <!-- Fallback Typographic Hero Poster -->
+              <Border IsVisible="{Binding !Selected.HasCover, FallbackValue=False}"
+                      Background="{Binding Selected.TileBrush, FallbackValue={x:Null}}">
+                <Border Margin="8" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="4" Padding="12">
+                  <Grid RowDefinitions="Auto,*,Auto">
+                    <!-- Top Monogram & Store -->
+                    <StackPanel Spacing="6" HorizontalAlignment="Center">
+                      <Border Width="44" Height="44" CornerRadius="22" Background="#26FFFFFF"
+                              BorderBrush="#4DFFFFFF" BorderThickness="1" HorizontalAlignment="Center">
+                        <TextBlock Text="{Binding Selected.Initials, FallbackValue=''}" FontSize="16" FontWeight="Bold"
+                                   Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      </Border>
+                      <TextBlock Text="{Binding Selected.PrimarySourceName, FallbackValue=''}" FontSize="9" FontWeight="Bold"
+                                 LetterSpacing="2" Foreground="#99FFFFFF" HorizontalAlignment="Center"/>
+                    </StackPanel>
+
+                    <!-- Center Title in Playfair Display -->
+                    <TextBlock Grid.Row="1" Text="{Binding Selected.Title, FallbackValue=''}"
+                               FontFamily="{StaticResource BrandFontFamily}"
+                               FontSize="18" FontWeight="Bold" Foreground="#FAF7EE"
+                               TextWrapping="Wrap" MaxLines="4" TextAlignment="Center"
+                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+
+                    <!-- Bottom Vault Footer -->
+                    <Border Grid.Row="2" Background="#26FFFFFF" CornerRadius="3" Padding="8,3" HorizontalAlignment="Center">
+                      <TextBlock Text="COGAS VAULT" FontSize="8" FontWeight="Bold" LetterSpacing="1.8" Foreground="#B3FFFFFF"/>
+                    </Border>
+                  </Grid>
+                </Border>
+              </Border>
               <Image Source="{Binding Selected.Cover, FallbackValue={x:Null}}" Stretch="UniformToFill"
                      IsVisible="{Binding Selected.HasCover, FallbackValue=False}"/>
             </Panel>
           </Border>
-          <TextBlock Text="{Binding Selected.Title, FallbackValue=''}" Classes="h2" TextWrapping="Wrap"/>
-          <TextBlock Text="{Binding Selected.Badges, FallbackValue=''}" FontSize="12" Classes="muted"/>
-          <TextBlock Text="{Binding Selected.StateText, FallbackValue=''}" FontSize="12"/>
-          <TextBlock Text="{Binding Selected.SizeText, FallbackValue=''}" FontSize="12" Classes="muted"
-                     IsVisible="{Binding Selected.SizeText, FallbackValue='', Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 
-          <Button Classes="Accent" Content="Launch" HorizontalAlignment="Stretch"
-                  Command="{Binding LaunchCommand}"
-                  IsEnabled="{Binding Selected.CanLaunch, FallbackValue=False}"/>
+          <!-- Title & Metadata Badges -->
+          <StackPanel Spacing="6">
+            <TextBlock Text="{Binding Selected.Title, FallbackValue=''}" Classes="h2" TextWrapping="Wrap"/>
+            
+            <WrapPanel Margin="0,2,0,0">
+              <Border Background="{DynamicResource GoldMuted}" CornerRadius="4" Padding="6,3" Margin="0,0,6,6"
+                      BorderBrush="{DynamicResource Gold}" BorderThickness="1">
+                <TextBlock Text="{Binding Selected.Badges, FallbackValue=''}" FontSize="10.5" FontWeight="Bold"
+                           Classes="gold"/>
+              </Border>
+              
+              <Border Background="{DynamicResource GreenMuted}" CornerRadius="4" Padding="6,3" Margin="0,0,6,6"
+                      BorderBrush="{DynamicResource Green}" BorderThickness="1"
+                      IsVisible="{Binding Selected.Installed, FallbackValue=False}">
+                <TextBlock Text="Installed" FontSize="10.5" FontWeight="Bold" Classes="green"/>
+              </Border>
 
-          <!-- one line per platform, with its store page -->
-          <ItemsControl ItemsSource="{Binding Selected.EntryLines, FallbackValue={x:Null}}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:GameEntryLineViewModel">
-                <Border Classes="row">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="{Binding Text}" FontSize="11" Classes="muted" TextWrapping="Wrap"
-                               VerticalAlignment="Center"/>
-                    <Button Grid.Column="1" Classes="Ghost" Content="Store page" FontSize="11"
-                            Command="{Binding OpenStoreCommand}"
-                            IsVisible="{Binding HasStorePage}"/>
+              <Border Background="{DynamicResource SurfaceHover}" CornerRadius="4" Padding="6,3" Margin="0,0,6,6"
+                      BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                      IsVisible="{Binding Selected.SizeText, FallbackValue='', Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock Text="{Binding Selected.SizeText, FallbackValue=''}" FontSize="10.5" Classes="muted"/>
+              </Border>
+
+            </WrapPanel>
+
+            <!-- Critic & player scores -->
+            <StackPanel Spacing="8" Margin="0,10,0,0"
+                        IsVisible="{Binding Selected.HasReview, FallbackValue=False}">
+              <TextBlock Text="SCORES" Classes="eyebrow"/>
+
+              <!-- Critic aggregate; the whole row opens the review page -->
+              <Button Classes="Ghost" Padding="0" HorizontalAlignment="Stretch"
+                      Command="{Binding Selected.OpenCriticPageCommand, FallbackValue={x:Null}}"
+                      IsVisible="{Binding Selected.HasCriticScore, FallbackValue=False}"
+                      ToolTip.Tip="{Binding Selected.CriticTooltipText, FallbackValue=''}">
+                <Border Classes="row" HorizontalAlignment="Stretch">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Border Width="38" Height="38" CornerRadius="8"
+                            Background="{Binding Selected.CriticScoreBrush, FallbackValue={x:Null}}">
+                      <TextBlock Text="{Binding Selected.CriticScoreText, FallbackValue=''}"
+                                 FontSize="15" FontWeight="Bold" Foreground="#0E1A14"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                      <TextBlock Text="Critic score" FontSize="12" FontWeight="SemiBold"/>
+                      <TextBlock Text="{Binding Selected.CriticSourceText, FallbackValue=''}"
+                                 FontSize="10.5" Classes="muted"/>
+                    </StackPanel>
+                    <PathIcon Grid.Column="2" Data="{StaticResource IconExternalLink}" Width="11" Height="11"
+                              VerticalAlignment="Center" Foreground="{DynamicResource Dim}"
+                              IsVisible="{Binding Selected.HasCriticPage, FallbackValue=False}"/>
                   </Grid>
                 </Border>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+              </Button>
 
-          <Button Classes="Modern" Content="Remove from library"
+              <!-- Steam player sentiment -->
+              <Border Classes="row" IsVisible="{Binding Selected.HasPlayerScore, FallbackValue=False}">
+                <Grid ColumnDefinitions="Auto,*">
+                  <Ellipse Width="10" Height="10" VerticalAlignment="Center"
+                           Fill="{Binding Selected.PlayerScoreBrush, FallbackValue={x:Null}}"/>
+                  <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="Player reviews" FontSize="12" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding Selected.PlayerScoreText, FallbackValue=''}"
+                               FontSize="10.5" Classes="muted"/>
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- Main Launch Action Button -->
+          <Button Classes="Play" HorizontalAlignment="Stretch"
+                  Command="{Binding LaunchCommand}"
+                  IsEnabled="{Binding Selected.CanLaunch, FallbackValue=False}">
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+              <PathIcon Data="{StaticResource IconPlay}" Width="12" Height="12" Foreground="{DynamicResource Cyan}" VerticalAlignment="Center"/>
+              <TextBlock Text="Launch Game" FontWeight="Bold" FontSize="13" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+
+          <!-- Platforms Breakdown -->
+          <StackPanel Spacing="8" Margin="0,6,0,0">
+            <TextBlock Text="CONNECTED PLATFORMS" Classes="eyebrow"/>
+            
+            <ItemsControl ItemsSource="{Binding Selected.EntryLines, FallbackValue={x:Null}}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:GameEntryLineViewModel">
+                  <Border Classes="row" Margin="0,0,0,6">
+                    <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+                      <Ellipse Width="7" Height="7" Fill="{Binding DotBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                      
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="{Binding SourceName}" FontWeight="SemiBold" FontSize="12.5"/>
+                        <TextBlock Text="{Binding StatusBadgeText}" FontSize="10.5" Classes="muted"/>
+                        <TextBlock Text="{Binding InstallDir}" FontSize="10" Classes="dim" TextTrimming="CharacterEllipsis"
+                                   IsVisible="{Binding InstallDir, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                      </StackPanel>
+
+                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                        <!-- Open in Client App Button (Steam/Epic/GOG desktop client) -->
+                        <Button Classes="Ghost" Command="{Binding OpenClientStoreCommand}"
+                                IsVisible="{Binding HasClientStorePage}"
+                                ToolTip.Tip="Open in Client Desktop App">
+                          <StackPanel Orientation="Horizontal" Spacing="4">
+                            <PathIcon Data="{StaticResource IconStore}" Width="11" Height="11" VerticalAlignment="Center"/>
+                            <TextBlock Text="App" FontSize="11" VerticalAlignment="Center"/>
+                          </StackPanel>
+                        </Button>
+
+                        <!-- Open in Web Browser Button -->
+                        <Button Classes="Ghost" Command="{Binding OpenStoreCommand}"
+                                IsVisible="{Binding HasStorePage}"
+                                ToolTip.Tip="Open in Web Browser">
+                          <StackPanel Orientation="Horizontal" Spacing="4">
+                            <TextBlock Text="Web" FontSize="11" VerticalAlignment="Center"/>
+                            <PathIcon Data="{StaticResource IconExternalLink}" Width="10" Height="10" VerticalAlignment="Center"/>
+                          </StackPanel>
+                        </Button>
+
+                        <!-- Open Folder in Explorer Button -->
+                        <Button Classes="Ghost" Command="{Binding OpenFolderCommand}"
+                                IsVisible="{Binding HasInstallDir}"
+                                ToolTip.Tip="Open in File Explorer">
+                          <PathIcon Data="{StaticResource IconFolder}" Width="11" Height="11" VerticalAlignment="Center"/>
+                        </Button>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <!-- Custom Game Options -->
+          <Button Classes="Danger" Content="Remove from library" HorizontalAlignment="Stretch"
                   Command="{Binding RemoveCustomCommand}"
                   IsVisible="{Binding Selected.IsCustom, FallbackValue=False}"/>
+
         </StackPanel>
       </ScrollViewer>
     </Border>
 
-    <!-- status bar -->
-    <Border Grid.Row="2" Grid.ColumnSpan="2" Background="{StaticResource BgSidebar}"
-            BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
-      <TextBlock Text="{Binding Status}" FontSize="11" Classes="muted" Margin="24,6"/>
+    <!-- ========================================================= -->
+    <!-- STATUS BAR                                                -->
+    <!-- ========================================================= -->
+    <Border Grid.Row="2" Grid.ColumnSpan="2" Background="{DynamicResource BgTopBar}"
+            BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,1,0,0" Padding="24,6">
+      <TextBlock Text="{Binding Status}" FontSize="11" Classes="muted"/>
     </Border>
   </Grid>
 </UserControl>

@@ -8,6 +8,7 @@ public enum GameSource
     Ubisoft,
     BattleNet,
     Ea,
+    WindowsStore,
     Custom,
 }
 
@@ -21,6 +22,7 @@ public static class GameSourceInfo
         GameSource.Ubisoft => "Ubisoft",
         GameSource.BattleNet => "Battle.net",
         GameSource.Ea => "EA",
+        GameSource.WindowsStore => "Xbox / MS Store",
         GameSource.Custom => "Custom",
         _ => s.ToString(),
     };
@@ -34,6 +36,7 @@ public static class GameSourceInfo
         GameSource.Ubisoft => "#3E8EF7",
         GameSource.BattleNet => "#29A5E3",
         GameSource.Ea => "#FF6A5A",
+        GameSource.WindowsStore => "#107C10",
         GameSource.Custom => "#7FBF6A",
         _ => "#888888",
     };
@@ -41,13 +44,14 @@ public static class GameSourceInfo
     /// <summary>Deep muted color for placeholder cover tiles when a game has no art.</summary>
     public static string TileColor(this GameSource s) => s switch
     {
-        GameSource.Steam => "#1B2838",
-        GameSource.Epic => "#2F2F38",
-        GameSource.Gog => "#3D2260",
-        GameSource.Ubisoft => "#0B3D6E",
-        GameSource.BattleNet => "#123B5E",
-        GameSource.Ea => "#5E1D1D",
-        GameSource.Custom => "#2C4A26",
-        _ => "#333333",
+        GameSource.Steam => "#1A324A",
+        GameSource.Epic => "#2A2A3A",
+        GameSource.Gog => "#2E1C44",
+        GameSource.Ubisoft => "#10284A",
+        GameSource.BattleNet => "#123048",
+        GameSource.Ea => "#401814",
+        GameSource.WindowsStore => "#0E3B18",
+        GameSource.Custom => "#1C3618",
+        _ => "#2A2A2A",
     };
 }

@@ -1,38 +1,116 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="Cogas.Views.AddGameWindow"
-        Title="Add a game"
-        Width="540" SizeToContent="Height"
+        Title="Add Non-Store Game"
+        Icon="/Assets/icon.png"
+        Width="720" Height="480"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
-        Background="#0E1116">
-  <StackPanel Margin="20" Spacing="8">
-    <TextBlock Text="Add a non-store game" FontSize="16" FontWeight="Bold"/>
-    <TextBlock Text="Emulators, itch builds, DRM-free exes — anything with an executable." FontSize="11" Classes="muted"/>
-
-    <TextBlock Text="Title" Margin="0,8,0,0"/>
-    <TextBox x:Name="TitleBox"/>
-
-    <TextBlock Text="Executable" Margin="0,8,0,0"/>
-    <Grid ColumnDefinitions="*,Auto">
-      <TextBox x:Name="ExeBox"/>
-      <Button Grid.Column="1" Classes="Modern" Content="Browse..." Click="OnBrowseExe" Margin="8,0,0,0"/>
-    </Grid>
-
-    <TextBlock Text="Arguments (optional)" Margin="0,8,0,0"/>
-    <TextBox x:Name="ArgsBox"/>
-
-    <TextBlock Text="Cover image (optional)" Margin="0,8,0,0"/>
-    <Grid ColumnDefinitions="*,Auto">
-      <TextBox x:Name="CoverBox"/>
-      <Button Grid.Column="1" Classes="Modern" Content="Browse..." Click="OnBrowseCover" Margin="8,0,0,0"/>
-    </Grid>
-
-    <TextBlock x:Name="ErrorText" Foreground="#FF7070" FontSize="12" IsVisible="False"/>
-
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,12,0,0">
-      <Button Classes="Modern" Content="Cancel" Click="OnCancel"/>
-      <Button Classes="Accent" Content="Add game" Click="OnAdd"/>
+        TransparencyLevelHint="Mica, AcrylicBlur, Blur"
+        Background="{DynamicResource Bg0}">
+  <Grid RowDefinitions="Auto,*,Auto" Margin="24,20">
+    
+    <!-- Modal Header -->
+    <StackPanel Grid.Row="0" Margin="0,0,0,16" Spacing="2">
+      <TextBlock Text="CUSTOM GAME" Classes="eyebrow"/>
+      <TextBlock Text="Add Non-Store Game" Classes="h2"/>
+      <TextBlock Text="Import emulators, standalone exes, itch.io builds, or DRM-free titles into your library."
+                 FontSize="12" Classes="muted"/>
     </StackPanel>
-  </StackPanel>
+
+    <!-- Main Content: Form & Live Preview -->
+    <Grid Grid.Row="1" ColumnDefinitions="*,220">
+      
+      <!-- Left Column: Form Fields -->
+      <StackPanel Grid.Column="0" Spacing="10" Margin="0,0,20,0">
+        
+        <!-- Title Input -->
+        <StackPanel Spacing="3">
+          <TextBlock Text="Game Title" FontSize="12" FontWeight="SemiBold"/>
+          <TextBox x:Name="TitleBox" Watermark="e.g. Hades II, PCSX2, Celeste..."/>
+        </StackPanel>
+
+        <!-- Executable Path -->
+        <StackPanel Spacing="3">
+          <TextBlock Text="Executable Path" FontSize="12" FontWeight="SemiBold"/>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox x:Name="ExeBox" Watermark="C:\Games\GameName\game.exe"/>
+            <Button Grid.Column="1" Classes="Modern" Content="Browse..." Click="OnBrowseExe" Margin="6,0,0,0"/>
+          </Grid>
+        </StackPanel>
+
+        <!-- Arguments -->
+        <StackPanel Spacing="3">
+          <TextBlock Text="Launch Arguments (Optional)" FontSize="12" FontWeight="SemiBold"/>
+          <TextBox x:Name="ArgsBox" Watermark="e.g. -fullscreen -novid -dx11"/>
+        </StackPanel>
+
+        <!-- Cover Art Image -->
+        <StackPanel Spacing="3">
+          <TextBlock Text="Cover Art Image (Optional)" FontSize="12" FontWeight="SemiBold"/>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox x:Name="CoverBox" Watermark="Path to PNG/JPG image file"/>
+            <Button Grid.Column="1" Classes="Modern" Content="Browse..." Click="OnBrowseCover" Margin="6,0,0,0"/>
+          </Grid>
+        </StackPanel>
+
+        <!-- Error Message -->
+        <Border x:Name="ErrorBorder" Background="{DynamicResource RedMuted}" CornerRadius="4" Padding="10,6"
+                BorderBrush="{DynamicResource Red}" BorderThickness="1" IsVisible="False" Margin="0,2,0,0">
+          <TextBlock x:Name="ErrorText" Foreground="{DynamicResource Red}" FontSize="11.5" FontWeight="SemiBold"/>
+        </Border>
+      </StackPanel>
+
+      <!-- Right Column: Live Card Preview -->
+      <Border Grid.Column="1" Background="{DynamicResource BgElevated}" CornerRadius="12" Padding="16"
+              BorderBrush="{DynamicResource Line}" BorderThickness="1" VerticalAlignment="Top">
+        <StackPanel Spacing="10" HorizontalAlignment="Center">
+          <TextBlock Text="PREVIEW" Classes="eyebrow" HorizontalAlignment="Center"/>
+          
+          <Border Classes="tile" ClipToBounds="True" Height="200" Width="134"
+                  Background="{DynamicResource SurfaceHover}">
+            <Panel>
+              <!-- Fallback Typographic Tile -->
+              <Border x:Name="PreviewFallback" Background="{DynamicResource SurfaceHover}">
+                <Grid RowDefinitions="*,Auto" Margin="10">
+                  <Border Width="44" Height="44" CornerRadius="22" Background="#1A183327"
+                          HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock x:Name="PreviewInitials" Text="EXE" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource Text}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Border>
+                  <TextBlock Grid.Row="1" x:Name="PreviewFallbackTitle" Text="New Game" FontSize="11" FontWeight="SemiBold"
+                             Foreground="{DynamicResource Muted}" TextWrapping="Wrap" MaxLines="2"
+                             TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </Grid>
+              </Border>
+
+              <!-- Image Cover -->
+              <Image x:Name="PreviewCover" Stretch="UniformToFill" IsVisible="False"/>
+
+              <!-- Custom Pill -->
+              <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="5"
+                      Background="#E6183327" CornerRadius="4" Padding="5,2"
+                      BorderBrush="{DynamicResource Green}" BorderThickness="1">
+                <TextBlock Text="CUSTOM" FontSize="8" FontWeight="Bold" Foreground="#22C55E"/>
+              </Border>
+            </Panel>
+          </Border>
+
+          <TextBlock x:Name="PreviewTitle" Text="New Game" FontSize="12" FontWeight="SemiBold"
+                     TextAlignment="Center" MaxWidth="140" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Modal Footer Actions -->
+    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,14,0,0">
+      <Button Classes="Modern" Content="Cancel" Click="OnCancel"/>
+      <Button Classes="Accent" Click="OnAdd">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+          <TextBlock Text="Add to Library" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
+    </StackPanel>
+  </Grid>
 </Window>

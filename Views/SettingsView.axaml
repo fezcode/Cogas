@@ -1,98 +1,384 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cogas.ViewModels"
+             xmlns:models="using:Cogas.Models"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="1060" d:DesignHeight="800"
              x:Class="Cogas.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
-  <Grid RowDefinitions="*,Auto">
-    <ScrollViewer Grid.Row="0">
-      <StackPanel Margin="24,20,24,24" MaxWidth="760" HorizontalAlignment="Left" Spacing="14">
-        <StackPanel Spacing="4">
-          <TextBlock Text="Settings" Classes="h1"/>
-          <TextBlock Text="{Binding VersionText}" FontSize="11" Classes="muted"/>
+  <UserControl.Styles>
+    <Style Selector="ListBox.themeList ListBoxItem">
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="4,4,8,8"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="ListBox.themeList ListBoxItem:selected Border.themeCard">
+      <Setter Property="BorderBrush" Value="{DynamicResource Cyan}"/>
+      <Setter Property="BorderThickness" Value="2"/>
+    </Style>
+    <Style Selector="ListBox.themeList ListBoxItem:pointerover Border.themeCard">
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*,Auto">
+
+    <!-- ========================================================= -->
+    <!-- FLUENT COMMAND BAR                                        -->
+    <!-- ========================================================= -->
+    <Border Grid.Row="0"
+            Background="{DynamicResource BgTopBar}"
+            BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,0,0,1"
+            Padding="24,14,24,14">
+      <Grid ColumnDefinitions="*,Auto,Auto" VerticalAlignment="Center">
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="Settings" Classes="h1" VerticalAlignment="Center"/>
+          <TextBlock Text="Manage theme appearance, font typography, store integrations, and API keys."
+                     FontSize="11.5" Classes="muted"/>
         </StackPanel>
 
-        <Border Classes="card">
-          <StackPanel Spacing="10">
-            <TextBlock Text="PRICES" Classes="eyebrow"/>
-            <TextBlock Text="IsThereAnyDeal — powers Store, Deals and Wishlist" FontSize="13" FontWeight="SemiBold"/>
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <TextBox Width="380" Watermark="API key" Text="{Binding ItadKey}"/>
-              <Button Classes="Modern" Content="Test key" Command="{Binding TestItadKeyCommand}" IsEnabled="{Binding !Busy}"/>
-              <Button Classes="Ghost" Content="Get a free key" Command="{Binding OpenItadAppsCommand}"/>
+        <!-- Discard Changes Button (Visible when dirty) -->
+        <Button Grid.Column="1" Classes="Modern" Command="{Binding CancelCommand}"
+                IsVisible="{Binding IsDirty}" Margin="0,0,10,0" VerticalAlignment="Center">
+          <TextBlock Text="Discard Changes" VerticalAlignment="Center"/>
+        </Button>
+
+        <!-- Save Settings Button -->
+        <Button Grid.Column="2" Classes="Accent" Command="{Binding SaveCommand}"
+                VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{StaticResource IconCheck}" Width="12" Height="12" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+            <TextBlock Text="Save Settings" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+      </Grid>
+    </Border>
+
+    <!-- ========================================================= -->
+    <!-- SETTINGS PANELS STREAM                                    -->
+    <!-- ========================================================= -->
+    <ScrollViewer Grid.Row="1">
+      <StackPanel Margin="24,18,24,20" Spacing="14" MaxWidth="840" HorizontalAlignment="Left">
+        
+        <!-- UNSAVED CHANGES WARNING BANNER -->
+        <Border IsVisible="{Binding IsDirty}" Background="{DynamicResource GoldMuted}"
+                BorderBrush="{DynamicResource Gold}" BorderThickness="1" CornerRadius="8"
+                Padding="14,10" Margin="0,0,0,4">
+          <Grid ColumnDefinitions="*,Auto,Auto" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Ellipse Width="8" Height="8" Fill="{DynamicResource Gold}" VerticalAlignment="Center"/>
+              <TextBlock Text="Unsaved Changes" FontWeight="Bold" FontSize="12.5" Classes="gold" VerticalAlignment="Center"/>
+              <TextBlock Text="— You have modified settings that are not saved yet." FontSize="12" Classes="muted" VerticalAlignment="Center"/>
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <TextBlock Text="Region" VerticalAlignment="Center" FontSize="13"/>
+            
+            <Button Grid.Column="1" Classes="Modern" Command="{Binding CancelCommand}" Margin="0,0,8,0" Padding="12,6">
+              <TextBlock Text="Discard" FontSize="11.5"/>
+            </Button>
+            
+            <Button Grid.Column="2" Classes="Accent" Command="{Binding SaveCommand}" Padding="14,6">
+              <TextBlock Text="Save Changes" FontSize="11.5"/>
+            </Button>
+          </Grid>
+        </Border>
+
+        <!-- CARD 0: APPEARANCE & THEME PALETTES -->
+        <Border Classes="card">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="2">
+              <TextBlock Text="APPEARANCE &amp; PALETTES" Classes="eyebrow"/>
+              <TextBlock Text="Nature Landscape Theme &amp; Color Scheme" Classes="h3"/>
+            </StackPanel>
+
+            <TextBlock Text="Select a curated color palette inspired by editorial nature landscape photography and deep obsidian midnight styling."
+                       FontSize="12" Classes="muted" TextWrapping="Wrap"/>
+
+            <!-- Themes Grid -->
+            <ListBox Classes="themeList" ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}"
+                     Background="Transparent" BorderThickness="0">
+              <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal"/>
+                </ItemsPanelTemplate>
+              </ListBox.ItemsPanel>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="models:ThemeDefinition">
+                  <Border Classes="themeCard" Width="240" Padding="12" CornerRadius="10"
+                          Background="{DynamicResource SurfaceHover}"
+                          BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                    <StackPanel Spacing="8">
+                      <!-- Top: Tag & Swatches -->
+                      <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                        <Border Background="{DynamicResource Surface}" CornerRadius="4" Padding="6,2"
+                                BorderBrush="{DynamicResource Line}" BorderThickness="1" HorizontalAlignment="Left">
+                          <TextBlock Text="{Binding PaletteLabel}" FontSize="9.5" FontWeight="Bold" Classes="muted"/>
+                        </Border>
+
+                        <!-- Swatch Circles -->
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                          <Border Width="16" Height="16" CornerRadius="8" Background="{Binding PrimaryBrush}"
+                                  BorderBrush="#40000000" BorderThickness="1" ToolTip.Tip="Sidebar Primary"/>
+                          <Border Width="16" Height="16" CornerRadius="8" Background="{Binding SecondaryBrush}"
+                                  BorderBrush="#40000000" BorderThickness="1" ToolTip.Tip="Accent Highlight"/>
+                          <Border Width="16" Height="16" CornerRadius="8" Background="{Binding BackgroundBrush}"
+                                  BorderBrush="#40000000" BorderThickness="1" ToolTip.Tip="Backdrop Canvas"/>
+                        </StackPanel>
+                      </Grid>
+
+                      <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource Text}"/>
+                      <TextBlock Text="{Binding Description}" FontSize="10.5" Classes="muted" TextWrapping="Wrap" MaxLines="2"/>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </StackPanel>
+        </Border>
+
+        <!-- CARD 0.5: TYPOGRAPHY & FONT RENDERING -->
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <StackPanel Spacing="2">
+              <TextBlock Text="TYPOGRAPHY &amp; FONTS" Classes="eyebrow"/>
+              <TextBlock Text="Global Font Family" Classes="h3"/>
+            </StackPanel>
+
+            <TextBlock Text="Choose how typography is rendered across all views (Neo-Grotesque, Windows Segoe, Editorial Serif, or Code Monospace)."
+                       FontSize="12" Classes="muted"/>
+
+            <ComboBox Width="480" ItemsSource="{Binding Fonts}" SelectedItem="{Binding SelectedFont}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="models:FontDefinition">
+                  <StackPanel Spacing="2" Margin="0,3">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5"/>
+                    <TextBlock Text="{Binding SampleText}" FontSize="10" Classes="dim"
+                               FontFamily="{Binding Family}"/>
+                  </StackPanel>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+        </Border>
+
+        <!-- CARD 1: IsThereAnyDeal API -->
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <StackPanel Spacing="2">
+              <TextBlock Text="PRICE COMPARISON" Classes="eyebrow"/>
+              <TextBlock Text="IsThereAnyDeal API Integration" Classes="h3"/>
+            </StackPanel>
+
+            <TextBlock Text="Required for multi-store search, Historical Low pricing, Deals feed, and live Wishlist price alerts."
+                       FontSize="12" Classes="muted"/>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBox Width="380" Watermark="Paste IsThereAnyDeal API Key..." Text="{Binding ItadKey}"/>
+              <Button Classes="Modern" Content="Test Key" Command="{Binding TestItadKeyCommand}" IsEnabled="{Binding !Busy}"/>
+              <Button Classes="Ghost" Command="{Binding OpenItadAppsCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <TextBlock Text="Get Free Key" VerticalAlignment="Center"/>
+                  <PathIcon Data="{StaticResource IconExternalLink}" Width="10" Height="10" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,2,0,0">
+              <TextBlock Text="Store Region &amp; Currency" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold"/>
               <ComboBox Width="260" ItemsSource="{Binding CountryOptions}" SelectedItem="{Binding SelectedCountry}"
                         MaxDropDownHeight="360"/>
-              <TextBlock Text="Prices and deals use this region." FontSize="11" Classes="muted" VerticalAlignment="Center"/>
             </StackPanel>
           </StackPanel>
         </Border>
 
+        <!-- CARD 1b: Critic scores -->
         <Border Classes="card">
-          <StackPanel Spacing="10">
-            <TextBlock Text="STEAM" Classes="eyebrow"/>
-            <TextBlock Text="Owned-library sync via the Steam Web API" FontSize="13" FontWeight="SemiBold"/>
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <TextBox Width="380" Watermark="Web API key" Text="{Binding SteamApiKey}"/>
-              <Button Classes="Ghost" Content="Get API key" Command="{Binding OpenSteamKeyPageCommand}"/>
+          <StackPanel Spacing="12">
+            <StackPanel Spacing="2">
+              <TextBlock Text="CRITIC SCORES" Classes="eyebrow"/>
+              <TextBlock Text="Review Ratings on Game Cards" Classes="h3"/>
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <TextBox Width="380" Watermark="SteamID64 or vanity name" Text="{Binding SteamId}"/>
-              <Button Classes="Modern" Content="Sync owned games" Command="{Binding SyncSteamCommand}" IsEnabled="{Binding !Busy}"/>
+
+            <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted"
+                       Text="Metacritic scores come from Steam automatically and need no key, but Steam only lists them for about half a typical library. Add a free RAWG key to fill the gaps — it also covers games that never shipped on Steam, like Xbox and Epic exclusives."/>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBox Width="380" Watermark="RAWG API Key (optional)" Text="{Binding RawgKey}"/>
+              <Button Classes="Modern" Content="Test Key" Command="{Binding TestRawgKeyCommand}" IsEnabled="{Binding !Busy}"/>
+              <Button Classes="Ghost" Command="{Binding OpenRawgKeyPageCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <TextBlock Text="Get Free Key" VerticalAlignment="Center"/>
+                  <PathIcon Data="{StaticResource IconExternalLink}" Width="10" Height="10" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
             </StackPanel>
-            <TextBlock Text="Game details on your Steam profile must be public for the sync to see them."
-                       FontSize="11" Classes="muted"/>
           </StackPanel>
         </Border>
 
+        <!-- CARD 1c: Local data location -->
         <Border Classes="card">
-          <StackPanel Spacing="10">
-            <Grid ColumnDefinitions="Auto,*">
-              <TextBlock Text="GOG" Classes="eyebrow"/>
-              <TextBlock Grid.Column="1" Text="{Binding GogStatus}" FontSize="11" Classes="muted"
-                         HorizontalAlignment="Right"/>
+          <StackPanel Spacing="12">
+            <StackPanel Spacing="2">
+              <TextBlock Text="LOCAL DATA" Classes="eyebrow"/>
+              <TextBlock Text="Cache Database Location" Classes="h3"/>
+            </StackPanel>
+
+            <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted"
+                       Text="Your library index, wishlist, cached scores, cover art and encrypted keys all live in this folder. Nothing is stored anywhere else."/>
+
+            <Border Background="{DynamicResource SurfaceHover}" CornerRadius="6" Padding="12,10"
+                    BorderBrush="{DynamicResource Line}" BorderThickness="1">
+              <StackPanel Spacing="8">
+                <SelectableTextBlock Text="{Binding DbFilePath}" Classes="mono" FontSize="11.5"
+                                     TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding StorageSummary}" FontSize="10.5" Classes="dim"/>
+
+                <Rectangle Height="1" Fill="{DynamicResource Line}" HorizontalAlignment="Stretch"/>
+
+                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+                  <TextBlock Text="Games synced" FontSize="11" Classes="muted" Margin="0,0,14,3"/>
+                  <TextBlock Grid.Column="1" Text="{Binding LastLibraryScanText}" FontSize="11"
+                             FontWeight="SemiBold" Margin="0,0,0,3"/>
+                  <TextBlock Grid.Row="1" Text="Scores synced" FontSize="11" Classes="muted" Margin="0,0,14,0"/>
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LastScoreSyncText}" FontSize="11"
+                             FontWeight="SemiBold"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="Modern" Command="{Binding OpenDataFolderCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Data="{StaticResource IconFolder}" Width="12" Height="12" VerticalAlignment="Center"/>
+                  <TextBlock Text="Open Folder" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+              <Button Classes="Ghost" Content="Copy Path" Command="{Binding CopyDataPathCommand}"/>
+              <Button Classes="Ghost" Content="Clear Score Cache" Command="{Binding ClearScoreCacheCommand}"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- CARD 2: Steam Integration -->
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <StackPanel Spacing="2">
+              <TextBlock Text="STEAM" Classes="eyebrow" Foreground="{DynamicResource SteamBrush}"/>
+              <TextBlock Text="Owned Library Cloud Sync" Classes="h3"/>
+            </StackPanel>
+
+            <TextBlock Text="Installed games are automatically scanned. Provide your Web API Key and SteamID64 to sync uninstalled cloud purchases."
+                       FontSize="12" Classes="muted" TextWrapping="Wrap"/>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBox Width="380" Watermark="Steam Web API Key" Text="{Binding SteamApiKey}"/>
+              <Button Classes="Ghost" Command="{Binding OpenSteamKeyPageCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <TextBlock Text="Get API Key" VerticalAlignment="Center"/>
+                  <PathIcon Data="{StaticResource IconExternalLink}" Width="10" Height="10" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBox Width="380" Watermark="SteamID64 (17-digit ID)" Text="{Binding SteamId}"/>
+              <Button Classes="Modern" Command="{Binding SyncSteamCommand}" IsEnabled="{Binding !Busy}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Data="{StaticResource IconRefresh}" Width="11" Height="11" VerticalAlignment="Center"/>
+                  <TextBlock Text="Sync Steam Games" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- CARD 3: GOG Galaxy Integration -->
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+              <StackPanel Spacing="2">
+                <TextBlock Text="GOG GALAXY" Classes="eyebrow" Foreground="{DynamicResource GogBrush}"/>
+                <TextBlock Text="GOG Account Connection" Classes="h3"/>
+              </StackPanel>
+
+              <Border Grid.Column="1" Background="{DynamicResource SurfaceHover}" CornerRadius="6" Padding="8,3"
+                      BorderBrush="{DynamicResource Line}" BorderThickness="1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding GogStatus}" FontSize="11" FontWeight="SemiBold" Classes="cyan"/>
+              </Border>
             </Grid>
-            <TextBlock Text="Sign in once in the browser, then paste the address you land on" FontSize="13" FontWeight="SemiBold"/>
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <Button Classes="Modern" Content="1 · Open GOG login" Command="{Binding OpenGogLoginCommand}"/>
-              <TextBox Width="300" Watermark="2 · Paste the URL you land on" Text="{Binding GogCode}"/>
+
+            <TextBlock Text="Sign in on GOG in your browser, then copy &amp; paste the redirected callback URL you land on."
+                       FontSize="12" Classes="muted"/>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="Modern" Content="1 · Open GOG Login" Command="{Binding OpenGogLoginCommand}"/>
+              <TextBox Width="340" Watermark="2 · Paste redirected URL" Text="{Binding GogCode}"/>
               <Button Classes="Accent" Content="3 · Connect" Command="{Binding ConnectGogCommand}" IsEnabled="{Binding !Busy}"/>
             </StackPanel>
-            <Button Classes="Modern" Content="Sync owned games" Command="{Binding SyncGogCommand}" IsEnabled="{Binding !Busy}"/>
+
+            <Button Classes="Modern" Command="{Binding SyncGogCommand}"
+                    IsEnabled="{Binding !Busy}" HorizontalAlignment="Left">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource IconRefresh}" Width="11" Height="11" VerticalAlignment="Center"/>
+                <TextBlock Text="Sync GOG Games" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
           </StackPanel>
         </Border>
 
+        <!-- CARD 4: Epic Games Store -->
         <Border Classes="card">
-          <StackPanel Spacing="10">
-            <Grid ColumnDefinitions="Auto,*">
-              <TextBlock Text="EPIC" Classes="eyebrow"/>
-              <TextBlock Grid.Column="1" Text="{Binding EpicStatus}" FontSize="11" Classes="muted"
-                         HorizontalAlignment="Right"/>
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+              <StackPanel Spacing="2">
+                <TextBlock Text="EPIC GAMES" Classes="eyebrow" Foreground="{DynamicResource EpicBrush}"/>
+                <TextBlock Text="Epic Games Connection" Classes="h3"/>
+              </StackPanel>
+
+              <Border Grid.Column="1" Background="{DynamicResource SurfaceHover}" CornerRadius="6" Padding="8,3"
+                      BorderBrush="{DynamicResource Line}" BorderThickness="1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding EpicStatus}" FontSize="11" FontWeight="SemiBold" Classes="cyan"/>
+              </Border>
             </Grid>
-            <TextBlock Text="Sign in once in the browser, then paste the code the page shows" FontSize="13" FontWeight="SemiBold"/>
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <Button Classes="Modern" Content="1 · Open Epic login" Command="{Binding OpenEpicLoginCommand}"/>
-              <TextBox Width="300" Watermark="2 · Paste the JSON the page shows" Text="{Binding EpicCode}"/>
+
+            <TextBlock Text="Sign in on Epic in your browser, then paste the authorization code JSON shown on the page."
+                       FontSize="12" Classes="muted"/>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="Modern" Content="1 · Open Epic Login" Command="{Binding OpenEpicLoginCommand}"/>
+              <TextBox Width="340" Watermark="2 · Paste JSON / authorizationCode" Text="{Binding EpicCode}"/>
               <Button Classes="Accent" Content="3 · Connect" Command="{Binding ConnectEpicCommand}" IsEnabled="{Binding !Busy}"/>
             </StackPanel>
-            <Button Classes="Modern" Content="Sync owned games" Command="{Binding SyncEpicCommand}" IsEnabled="{Binding !Busy}"/>
+
+            <Button Classes="Modern" Command="{Binding SyncEpicCommand}"
+                    IsEnabled="{Binding !Busy}" HorizontalAlignment="Left">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource IconRefresh}" Width="11" Height="11" VerticalAlignment="Center"/>
+                <TextBlock Text="Sync Epic Games" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
           </StackPanel>
         </Border>
 
-        <TextBlock Text="Ubisoft, Battle.net and EA publish no library API — their games appear automatically once installed."
-                   FontSize="11" Classes="muted" TextWrapping="Wrap"/>
+        <!-- CARD 5: Additional Launchers Note -->
+        <Border Background="{DynamicResource SurfaceHover}" CornerRadius="8" BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="16,12">
+          <StackPanel Spacing="4">
+            <TextBlock Text="AUTOMATIC LOCAL DETECTION" Classes="eyebrow"/>
+            <TextBlock Text="Ubisoft Connect, Battle.net, EA App, and custom games are detected automatically from Windows registry manifests and local install paths."
+                       FontSize="11.5" Classes="muted" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
 
-        <Button Classes="Accent" Content="Save changes" Command="{Binding SaveCommand}" HorizontalAlignment="Left"/>
       </StackPanel>
     </ScrollViewer>
 
-    <Border Grid.Row="1" Background="{StaticResource BgSidebar}"
-            BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
-      <TextBlock Text="{Binding Status}" FontSize="11" Classes="muted" Margin="24,6"/>
+    <!-- ========================================================= -->
+    <!-- STATUS BAR                                                -->
+    <!-- ========================================================= -->
+    <Border Grid.Row="2" Background="{DynamicResource BgTopBar}"
+            BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,1,0,0" Padding="24,6">
+      <TextBlock Text="{Binding Status}" FontSize="11" Classes="muted"/>
     </Border>
   </Grid>
 </UserControl>

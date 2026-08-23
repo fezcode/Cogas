@@ -7,60 +7,216 @@
         mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
         x:Class="Cogas.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Title="Cogas"
+        Title="COGAS — Unified Library"
+        Icon="/Assets/icon.png"
         Width="1280" Height="800"
         MinWidth="980" MinHeight="620"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource Bg0}">
-  <Grid ColumnDefinitions="232,*">
+        TransparencyLevelHint="Mica, AcrylicBlur, Blur"
+        Background="Transparent"
+        TransparencyBackgroundFallback="Transparent"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="0"
+        ExtendClientAreaChromeHints="NoChrome">
 
-    <!-- sidebar -->
-    <Border Grid.Column="0" Background="{StaticResource BgSidebar}"
-            BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
-      <DockPanel>
-        <StackPanel DockPanel.Dock="Top" Margin="20,26,20,20">
-          <TextBlock Text="COGAS" FontSize="24" FontWeight="Bold" LetterSpacing="3"
-                     FontFamily="Segoe UI Variable Display, Segoe UI, Arial, sans-serif"/>
-          <!-- the seven-store spectrum: one stripe per platform Cogas speaks -->
-          <ItemsControl ItemsSource="{Binding SpectrumBrushes}" Margin="1,8,0,6">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <StackPanel Orientation="Horizontal" Spacing="3"/>
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="am:SolidColorBrush">
-                <Rectangle Width="21" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="{Binding}"/>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <TextBlock Text="common gaming software" FontSize="10" Classes="muted"/>
-        </StackPanel>
+  <Panel>
+    <!-- Dynamic Theme Outer Shell Backdrop -->
+    <Border Background="{DynamicResource BgSidebar}"/>
 
-        <TextBlock DockPanel.Dock="Bottom" Text="{Binding VersionText}"
-                   FontSize="10" Classes="muted" Margin="22,0,20,16"/>
-
-        <ListBox Classes="nav"
-                 ItemsSource="{Binding NavItems}"
-                 SelectedItem="{Binding SelectedNav}"
-                 Background="Transparent"
-                 Margin="12,0">
-          <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:NavItem">
-              <Grid ColumnDefinitions="Auto,Auto,*" VerticalAlignment="Center">
-                <Rectangle Classes="ind" Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Margin="0,0,11,0"/>
-                <TextBlock Grid.Column="1" Text="{Binding Icon}" FontSize="15" Width="24"
-                           FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+    <Grid x:Name="RootGrid" ColumnDefinitions="240,*">
+      
+      <!-- ========================================================= -->
+      <!-- FULL-HEIGHT THEMED SIDEBAR                                -->
+      <!-- ========================================================= -->
+      <Border Grid.Column="0" Background="Transparent">
+        <Grid RowDefinitions="Auto,*,Auto">
+          
+          <!-- Sidebar Header / Cog-C Brand Lockup (Draggable Area) -->
+          <Border Grid.Row="0" Background="Transparent"
+                  PointerPressed="OnTitleBarPointerPressed"
+                  Padding="20,22,20,10">
+            <StackPanel Spacing="14">
+              <!-- Brand Lockup: Cog-C Mark + Editorial Serif Wordmark -->
+              <StackPanel Orientation="Horizontal" Spacing="11" VerticalAlignment="Center">
+                <PathIcon Data="{StaticResource IconCogC}" Width="23" Height="23"
+                          Foreground="{DynamicResource Cyan}" VerticalAlignment="Center"/>
+                <TextBlock Text="COGAS" FontSize="21" FontWeight="Bold" LetterSpacing="3.5"
+                           Foreground="#FFFFFF"
+                           FontFamily="{StaticResource BrandFontFamily}"
                            VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="14" Margin="8,0,0,0"
-                           VerticalAlignment="Center"/>
+              </StackPanel>
+
+              <!-- Subtle Divider Rule -->
+              <Rectangle Height="1" Fill="{DynamicResource SidebarDivider}" HorizontalAlignment="Stretch"/>
+            </StackPanel>
+          </Border>
+
+          <!-- Middle: Full-Height Navigation Menu -->
+          <ScrollViewer Grid.Row="1" Margin="0,10,0,10">
+            <ListBox Classes="nav"
+                     ItemsSource="{Binding NavItems}"
+                     SelectedItem="{Binding SelectedNav}"
+                     Background="Transparent"
+                     Margin="12,0">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:NavItem">
+                  <Grid ColumnDefinitions="Auto,Auto,*,Auto" VerticalAlignment="Center">
+                    <Rectangle Classes="ind" Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Margin="0,0,8,0"/>
+                    <PathIcon Grid.Column="1" Data="{Binding Icon}" Width="15" Height="15"
+                              Margin="0,0,10,0" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="13" VerticalAlignment="Center"/>
+                    <PathIcon Grid.Column="3" Classes="chevron" Data="{StaticResource IconChevronRight}"
+                              Width="10" Height="10" Margin="4,0,2,0" VerticalAlignment="Center"/>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </ScrollViewer>
+
+          <!-- Bottom: About Action, Spectrum Bar & Status Footer -->
+          <StackPanel Grid.Row="2" Margin="14,0,14,16" Spacing="8">
+            <!-- About Button -->
+            <Button Classes="SidebarAbout" Click="OnAboutClick" HorizontalAlignment="Stretch">
+              <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+                <PathIcon Data="{StaticResource IconInfo}" Width="13" Height="13" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="2,0,8,0"/>
+                <TextBlock Grid.Column="1" Text="About Cogas" FontSize="11.5" Foreground="#D0E3DA" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="{Binding VersionText}" FontSize="10" Classes="mono dim" VerticalAlignment="Center"/>
               </Grid>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-      </DockPanel>
-    </Border>
+            </Button>
 
-    <ContentControl Grid.Column="1" Content="{Binding Current}"/>
-  </Grid>
+            <!-- Spectrum Signature Bar — one stripe per platform, hover to identify -->
+            <Border Background="{DynamicResource SidebarHover}" CornerRadius="6" Padding="8,5"
+                    BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="1">
+              <ItemsControl ItemsSource="{Binding Spectrum}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <UniformGrid Rows="1"/>
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PlatformSwatchViewModel">
+                    <!-- Transparent padded hit area so the 3.5px stripe is easy to hover -->
+                    <Border Background="Transparent" Padding="1.5,5" Cursor="Hand"
+                            ToolTip.Placement="Top" ToolTip.VerticalOffset="-4">
+                      <ToolTip.Tip>
+                        <StackPanel Orientation="Horizontal" Spacing="9" Margin="2">
+                          <Border Width="26" Height="26" CornerRadius="6" Background="{Binding Brush}">
+                            <PathIcon Data="{Binding Icon}" Width="15" Height="15" Foreground="#FFFFFF"/>
+                          </Border>
+                          <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="12.5"/>
+                            <TextBlock Text="{Binding CountText}" FontSize="10.5" Classes="muted"/>
+                          </StackPanel>
+                        </StackPanel>
+                      </ToolTip.Tip>
+                      <Rectangle Classes="stripe" Height="3.5" RadiusX="1.75" RadiusY="1.75"
+                                 Fill="{Binding Brush}"/>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+
+            <TextBlock Text="UNIFIED LAUNCHER" FontSize="9" FontWeight="Bold" LetterSpacing="1.2"
+                       Foreground="#80FFFFFF" HorizontalAlignment="Center"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- ========================================================= -->
+      <!-- RIGHT: NESTED ROUNDED CONTENT CANVAS                      -->
+      <!-- ========================================================= -->
+      <Border Grid.Column="1"
+              Margin="0,8,8,8"
+              CornerRadius="16"
+              ClipToBounds="True"
+              Background="{DynamicResource Bg0}"
+              BorderBrush="{DynamicResource Line}"
+              BorderThickness="1"
+              BoxShadow="0 4 24 #33000000">
+        <Grid RowDefinitions="48,*">
+          
+          <!-- Content Top Bar (Draggable) -->
+          <Border Grid.Row="0" Background="{DynamicResource BgTopBar}"
+                  BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,0,0,1"
+                  PointerPressed="OnTitleBarPointerPressed">
+            <Grid ColumnDefinitions="*,Auto" Margin="20,0,12,0" VerticalAlignment="Center">
+              
+              <!-- Breadcrumb Navigation Pill -->
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock Text="HUB" FontSize="11" Classes="dim" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <TextBlock Text="/" FontSize="11" Classes="dim" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding SelectedNav.Name, FallbackValue='Library'}" FontSize="12"
+                           FontWeight="Bold" Classes="cyan" VerticalAlignment="Center"/>
+              </StackPanel>
+
+              <!-- Right: Quick Sync State Indicator + Window Control Buttons -->
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <!-- Live Platform & System Sync State Indicator with Tooltip -->
+                <Border Background="{DynamicResource SurfaceHover}" CornerRadius="6" Padding="8,3"
+                        BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                        Margin="0,0,14,0"
+                        ToolTip.Tip="{Binding SyncTooltip}">
+                  <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Ellipse Width="6" Height="6" Fill="{DynamicResource Green}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding SyncLabel}" FontSize="11" FontWeight="SemiBold"
+                               Classes="muted" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Border>
+
+                <!-- Custom Window Controls -->
+                <Button Classes="WindowCtrl" Click="OnMinimizeClick" ToolTip.Tip="Minimize">
+                  <PathIcon Data="{StaticResource IconMinimize}" Width="10" Height="2" Foreground="{DynamicResource Muted}"/>
+                </Button>
+                <Button Classes="WindowCtrl" Click="OnMaximizeClick" ToolTip.Tip="Maximize / Restore">
+                  <PathIcon Data="{StaticResource IconMaximize}" Width="9" Height="9" Foreground="{DynamicResource Muted}"/>
+                </Button>
+                <Button Classes="WindowCloseCtrl" Click="OnCloseClick" ToolTip.Tip="Close">
+                  <PathIcon Data="{StaticResource IconClose}" Width="9" Height="9" Foreground="{DynamicResource Muted}"/>
+                </Button>
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <!-- Main Content Canvas (fills 100% remaining space) -->
+          <ContentControl Grid.Row="1" Content="{Binding Current}"/>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <!-- ========================================================= -->
+    <!-- UNSAVED CHANGES MODAL PROMPT OVERLAY                      -->
+    <!-- ========================================================= -->
+    <Border IsVisible="{Binding ShowUnsavedPrompt}" Background="#80000000"
+            HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+      <Border Width="440" Background="{DynamicResource BgElevated}" CornerRadius="12"
+              BorderBrush="{DynamicResource LineBright}" BorderThickness="1"
+              BoxShadow="0 16 48 #66000000" Padding="24"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Spacing="18">
+          <Grid ColumnDefinitions="Auto,*">
+            <Border Width="42" Height="42" CornerRadius="21" Background="{DynamicResource GoldMuted}"
+                    BorderBrush="{DynamicResource Gold}" BorderThickness="1"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,14,0">
+              <PathIcon Data="{StaticResource IconInfo}" Width="18" Height="18" Foreground="{DynamicResource Gold}"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+
+            <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+              <TextBlock Text="Unsaved Changes" Classes="h2"/>
+              <TextBlock Text="You have unsaved changes in Settings. Do you want to save them before leaving?"
+                         FontSize="12" Classes="muted" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Grid>
+
+          <!-- Buttons -->
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Classes="Ghost" Content="Stay on Settings" Command="{Binding CancelUnsavedPromptCommand}"/>
+            <Button Classes="Modern" Content="Discard &amp; Leave" Command="{Binding ConfirmDiscardAndLeaveCommand}"/>
+            <Button Classes="Accent" Content="Save &amp; Continue" Command="{Binding ConfirmSaveAndLeaveCommand}"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+  </Panel>
 </Window>

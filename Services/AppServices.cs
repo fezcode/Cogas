@@ -12,17 +12,28 @@ public sealed class AppServices
     public ItadClient Itad { get; }
     public GogApi Gog { get; }
     public EpicApi Epic { get; }
+    public ReviewService Reviews { get; }
     public IReadOnlyList<IGameProvider> Providers { get; }
+
+    /// <summary>Folder holding the SQLite database and the cover-art cache.</summary>
+    public string DataDir { get; }
+
+    public string CoverDir { get; }
 
     public AppServices()
     {
-        var dataDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cogas");
-        Directory.CreateDirectory(dataDir);
+        // %APPDATA%\fezcode\cogas
+        DataDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "fezcode", "cogas");
+        Directory.CreateDirectory(DataDir);
+        CoverDir = Path.Combine(DataDir, "covers");
 
-        Db = new Db(Path.Combine(dataDir, "cogas.db"));
+        MigrateLegacyData(DataDir);
+
+        Db = new Db(Path.Combine(DataDir, "cogas.db"));
         Settings = new SettingsService(Db);
-        Covers = new CoverCache(Path.Combine(dataDir, "covers"));
+        Covers = new CoverCache(CoverDir);
+        Reviews = new ReviewService(Db, Settings);
 
         var reg = new WindowsRegistryReader();
         var steam = new SteamWebApi();
@@ -37,10 +48,44 @@ public sealed class AppServices
             new UbisoftProvider(reg),
             new BattleNetProvider(reg),
             new EaProvider(reg),
+            new WindowsStoreProvider(reg),
             new CustomProvider(Db),
         };
 
         Library = new LibraryService(Providers, Db, Settings, steam, Gog, Epic);
         Itad = new ItadClient(Settings);
+    }
+
+    /// <summary>
+    /// Releases before 0.3.0 kept everything in %LocalAppData%\Cogas. Move that
+    /// content across once so an upgrade keeps its library, wishlist and keys.
+    /// Runs before the database is opened, and never overwrites newer data.
+    /// </summary>
+    static void MigrateLegacyData(string dataDir)
+    {
+        try
+        {
+            var legacy = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cogas");
+            if (!Directory.Exists(legacy)) return;
+            if (File.Exists(Path.Combine(dataDir, "cogas.db"))) return; // already migrated
+
+            foreach (var file in Directory.EnumerateFiles(legacy, "*", SearchOption.AllDirectories))
+            {
+                var target = Path.Combine(dataDir, Path.GetRelativePath(legacy, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                if (File.Exists(target)) continue;
+                File.Move(file, target);
+            }
+
+            // Leave the old folder behind if anything could not be moved.
+            if (!Directory.EnumerateFiles(legacy, "*", SearchOption.AllDirectories).Any())
+                Directory.Delete(legacy, recursive: true);
+        }
+        catch
+        {
+            // A failed migration must never stop the app from starting; the worst
+            // case is an empty library the user can rescan.
+        }
     }
 }

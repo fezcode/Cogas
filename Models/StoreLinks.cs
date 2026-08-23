@@ -17,6 +17,25 @@ public static class StoreLinks
             GameSource.Ubisoft => $"https://store.ubisoft.com/search?q={q}",
             GameSource.BattleNet => $"https://us.shop.battle.net/en-us/search?q={q}",
             GameSource.Ea => $"https://www.ea.com/search?q={q}",
+            GameSource.WindowsStore => $"https://www.microsoft.com/store/search/games?q={q}",
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// Opens the store page directly inside the store's native desktop application (Steam, Epic, GOG, etc.)
+    /// </summary>
+    public static string? ClientFor(GameEntry entry)
+    {
+        return entry.Source switch
+        {
+            GameSource.Steam => $"steam://store/{entry.SourceId}",
+            GameSource.Gog => $"goggalaxy://openStoreProduct/{entry.SourceId}",
+            GameSource.Epic => $"com.epicgames.launcher://store",
+            GameSource.Ubisoft => $"uplay://store",
+            GameSource.BattleNet => $"battlenet://",
+            GameSource.Ea => $"origin://",
+            GameSource.WindowsStore => $"ms-windows-store://search/?query={Uri.EscapeDataString(entry.Title)}",
             _ => null,
         };
     }

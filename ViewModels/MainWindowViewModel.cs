@@ -1,3 +1,4 @@
+﻿using System.Reactive;
 using Avalonia.Media;
 using Cogas.Models;
 using Cogas.Services;
@@ -7,7 +8,7 @@ namespace Cogas.ViewModels;
 
 public sealed class NavItem
 {
-    public required string Icon { get; init; }
+    public required StreamGeometry Icon { get; init; }
     public required string Name { get; init; }
     public required ViewModelBase Vm { get; init; }
 }
@@ -22,12 +23,43 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     public List<NavItem> NavItems { get; }
 
-    /// <summary>The seven-store spectrum under the wordmark — Cogas's signature.</summary>
-    public List<SolidColorBrush> SpectrumBrushes { get; } = Enum.GetValues<GameSource>()
-        .Select(s => new SolidColorBrush(Color.Parse(s.DotColor())))
+    /// <summary>
+    /// The store spectrum under the wordmark — Cogas's signature. One stripe per
+    /// platform; hovering a stripe names it and reports what the last scan found.
+    /// </summary>
+    public List<PlatformSwatchViewModel> Spectrum { get; } = Enum.GetValues<GameSource>()
+        .Select(s => new PlatformSwatchViewModel(s))
         .ToList();
 
     public string VersionText { get; }
+
+    readonly AppServices _services;
+
+    string _syncTooltip = "";
+    /// <summary>Backs the top-bar sync pill: when games and scores last refreshed.</summary>
+    public string SyncTooltip
+    {
+        get => _syncTooltip;
+        private set => this.RaiseAndSetIfChanged(ref _syncTooltip, value);
+    }
+
+    string _syncLabel = "Ready";
+    public string SyncLabel
+    {
+        get => _syncLabel;
+        private set => this.RaiseAndSetIfChanged(ref _syncLabel, value);
+    }
+
+    void RefreshSyncText()
+    {
+        var games = _services.Settings.LastLibraryScanUtc;
+        var scores = _services.Settings.LastScoreSyncUtc;
+        SyncLabel = games == null ? "Scanning" : RelativeTime.Describe(games);
+        SyncTooltip =
+            $"Games synced {RelativeTime.DescribeWithExact(games, "never")}\n" +
+            $"Scores synced {RelativeTime.DescribeWithExact(scores, "never")}\n\n" +
+            "Scanned locally: Steam, Epic, GOG, Ubisoft, Battle.net, EA, Xbox / MS Store, Custom";
+    }
 
     NavItem _selectedNav;
     public NavItem SelectedNav
@@ -35,8 +67,18 @@ public sealed class MainWindowViewModel : ViewModelBase
         get => _selectedNav;
         set
         {
+            if (_selectedNav == value || value == null) return;
+
+            // Unsaved changes navigation guard
+            if (Current == Settings && Settings.IsDirty && value.Vm != Settings)
+            {
+                PendingNav = value;
+                ShowUnsavedPrompt = true;
+                return;
+            }
+
             this.RaiseAndSetIfChanged(ref _selectedNav, value);
-            if (value != null) Navigate(value.Vm);
+            Navigate(value.Vm);
         }
     }
 
@@ -47,22 +89,49 @@ public sealed class MainWindowViewModel : ViewModelBase
         private set => this.RaiseAndSetIfChanged(ref _current, value);
     }
 
+    bool _showUnsavedPrompt;
+    public bool ShowUnsavedPrompt
+    {
+        get => _showUnsavedPrompt;
+        private set => this.RaiseAndSetIfChanged(ref _showUnsavedPrompt, value);
+    }
+
+    NavItem? _pendingNav;
+    public NavItem? PendingNav
+    {
+        get => _pendingNav;
+        private set => this.RaiseAndSetIfChanged(ref _pendingNav, value);
+    }
+
+    public ReactiveCommand<Unit, Unit> ConfirmSaveAndLeaveCommand { get; }
+    public ReactiveCommand<Unit, Unit> ConfirmDiscardAndLeaveCommand { get; }
+    public ReactiveCommand<Unit, Unit> CancelUnsavedPromptCommand { get; }
+
     public MainWindowViewModel(AppServices services)
     {
+        _services = services;
         Library = new LibraryViewModel(services);
         Store = new StoreViewModel(services, GoToSettings);
         Deals = new DealsViewModel(services, GoToSettings);
         Wishlist = new WishlistViewModel(services);
         Settings = new SettingsViewModel(services, () => Library.RescanAsync());
 
-        // Segoe Fluent Icons glyphs (ship with Windows 10/11).
+        Library.ScanCompleted += counts =>
+        {
+            foreach (var swatch in Spectrum)
+                swatch.Count = counts.TryGetValue(swatch.Source, out var n) ? n : 0;
+            RefreshSyncText();
+        };
+        Library.MetadataCompleted += RefreshSyncText;
+
+        // Vector SVG geometries (Linear/Lucide standard).
         NavItems = new List<NavItem>
         {
-            new() { Icon = "\uE8F1", Name = "Library", Vm = Library },
-            new() { Icon = "\uE719", Name = "Store", Vm = Store },
-            new() { Icon = "\uE8EC", Name = "Deals", Vm = Deals },
-            new() { Icon = "\uE734", Name = "Wishlist", Vm = Wishlist },
-            new() { Icon = "\uE713", Name = "Settings", Vm = Settings },
+            new() { Icon = StreamGeometry.Parse("M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z"), Name = "Library", Vm = Library },
+            new() { Icon = StreamGeometry.Parse("M20 4H4v2h16V4zm1 10v-2l-1-5H4l-1 5v2h1v6h10v-6h4v6h2v-6h1zm-9 4H6v-4h6v4z"), Name = "Store", Vm = Store },
+            new() { Icon = StreamGeometry.Parse("M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"), Name = "Deals", Vm = Deals },
+            new() { Icon = StreamGeometry.Parse("M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"), Name = "Wishlist", Vm = Wishlist },
+            new() { Icon = StreamGeometry.Parse("M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54A.484.484 0 0 0 14 2h-4c-.25 0-.46.18-.49.42l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.63 8.5c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.49.41h4c.25 0 .46-.18.49-.42l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"), Name = "Settings", Vm = Settings },
         };
         _selectedNav = NavItems[0];
         _current = Library;
@@ -70,6 +139,41 @@ public sealed class MainWindowViewModel : ViewModelBase
         var version = typeof(MainWindowViewModel).Assembly.GetName().Version;
         VersionText = $"v{version?.ToString(3) ?? "dev"}";
 
+        ConfirmSaveAndLeaveCommand = ReactiveCommand.Create(() =>
+        {
+            Settings.Save();
+            ShowUnsavedPrompt = false;
+            if (PendingNav != null)
+            {
+                var target = PendingNav;
+                PendingNav = null;
+                this.RaiseAndSetIfChanged(ref _selectedNav, target, nameof(SelectedNav));
+                Navigate(target.Vm);
+            }
+        });
+
+        ConfirmDiscardAndLeaveCommand = ReactiveCommand.Create(() =>
+        {
+            Settings.Revert();
+            ShowUnsavedPrompt = false;
+            if (PendingNav != null)
+            {
+                var target = PendingNav;
+                PendingNav = null;
+                this.RaiseAndSetIfChanged(ref _selectedNav, target, nameof(SelectedNav));
+                Navigate(target.Vm);
+            }
+        });
+
+        CancelUnsavedPromptCommand = ReactiveCommand.Create(() =>
+        {
+            ShowUnsavedPrompt = false;
+            PendingNav = null;
+            var settingsNav = NavItems.First(n => n.Vm == Settings);
+            this.RaiseAndSetIfChanged(ref _selectedNav, settingsNav, nameof(SelectedNav));
+        });
+
+        RefreshSyncText();
         _ = Library.RescanAsync(); // initial scan; errors land in the status bar
     }
 
@@ -85,5 +189,7 @@ public sealed class MainWindowViewModel : ViewModelBase
             _ = Deals.EnsureLoadedAsync();
         }
         if (vm == Wishlist) Wishlist.Load();
+        if (vm == Settings) Settings.RefreshStorageSummary();
     }
 }
+

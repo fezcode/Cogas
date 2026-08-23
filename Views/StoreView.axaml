@@ -8,86 +8,194 @@
              x:DataType="vm:StoreViewModel">
   <Grid RowDefinitions="Auto,*,Auto">
 
-    <StackPanel Grid.Row="0" Margin="24,20,24,10" Spacing="12">
-      <TextBlock Text="Store" Classes="h1"/>
-      <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding !NeedsKey}">
-        <TextBox Width="320" Watermark="Search every store at once" Text="{Binding Query}"/>
-        <Button Classes="Accent" Content="Search" Command="{Binding SearchCommand}" IsDefault="True"/>
-      </StackPanel>
-    </StackPanel>
+    <!-- ========================================================= -->
+    <!-- FLUENT COMMAND BAR                                        -->
+    <!-- ========================================================= -->
+    <Border Grid.Row="0"
+            Background="{DynamicResource BgTopBar}"
+            BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,0,0,1"
+            Padding="24,14,24,14">
+      <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+        <TextBlock Text="Store" Classes="h1" VerticalAlignment="Center"/>
 
-    <!-- no-key call to action -->
-    <Border Grid.Row="1" IsVisible="{Binding NeedsKey}" VerticalAlignment="Center" HorizontalAlignment="Center">
-      <Border Classes="card" MaxWidth="440">
-        <StackPanel Spacing="12">
-          <TextBlock Text="CONNECT PRICES" Classes="eyebrow"/>
-          <TextBlock Text="One key unlocks every store" Classes="h2"/>
-          <TextBlock TextWrapping="Wrap" FontSize="13" Classes="muted"
-                     Text="Search, price comparison, deals and wishlist tracking run on IsThereAnyDeal. Create a free account, register an app to get an API key, and paste it in Settings."/>
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <Button Classes="Accent" Content="Get a free key" Command="{Binding GetKeyCommand}"/>
+        <!-- Search Bar -->
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="24,0,0,0"
+                    VerticalAlignment="Center" IsVisible="{Binding !NeedsKey}">
+          <TextBox Width="380" Watermark="Search games to compare prices across stores..." Text="{Binding Query}">
+            <TextBox.InnerLeftContent>
+              <PathIcon Data="{StaticResource IconSearch}" Width="13" Height="13" Margin="10,0,4,0"
+                        Foreground="{DynamicResource Dim}" VerticalAlignment="Center"/>
+            </TextBox.InnerLeftContent>
+          </TextBox>
+          <Button Classes="Accent" Command="{Binding SearchCommand}" IsDefault="True">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource IconSearch}" Width="12" Height="12" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+              <TextBlock Text="Search" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- ========================================================= -->
+    <!-- NO-KEY HERO ONBOARDING CARD                               -->
+    <!-- ========================================================= -->
+    <Border Grid.Row="1" IsVisible="{Binding NeedsKey}" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24">
+      <Border Classes="heroCard" MaxWidth="500">
+        <StackPanel Spacing="16">
+          <TextBlock Text="PRICE COMPARISON" Classes="eyebrow"/>
+          <TextBlock Text="Connect IsThereAnyDeal API" Classes="h2"/>
+          
+          <TextBlock TextWrapping="Wrap" FontSize="13" Classes="muted" LineHeight="20"
+                     Text="Search every digital PC storefront simultaneously, check historical low pricing, and compare deals. Powered by the free IsThereAnyDeal API."/>
+          
+          <Border Background="{DynamicResource SurfaceHover}" CornerRadius="6" BorderBrush="{DynamicResource LineSubtle}" BorderThickness="1" Padding="14,10">
+            <StackPanel Spacing="6">
+              <TextBlock Text="1. Create a free account at isthereanydeal.com" FontSize="11.5" Classes="muted"/>
+              <TextBlock Text="2. Register an application key under Apps" FontSize="11.5" Classes="muted"/>
+              <TextBlock Text="3. Paste the API key into Settings" FontSize="11.5" Classes="muted"/>
+            </StackPanel>
+          </Border>
+
+          <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
+            <Button Classes="Accent" Command="{Binding GetKeyCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="Get Free Key" VerticalAlignment="Center"/>
+                <PathIcon Data="{StaticResource IconExternalLink}" Width="11" Height="11" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
             <Button Classes="Modern" Content="Open Settings" Command="{Binding GoToSettingsCommand}"/>
           </StackPanel>
         </StackPanel>
       </Border>
     </Border>
 
-    <Grid Grid.Row="1" ColumnDefinitions="340,*" IsVisible="{Binding !NeedsKey}">
-      <ListBox Grid.Column="0"
-               ItemsSource="{Binding Results}"
-               SelectedItem="{Binding Selected}"
-               Background="Transparent" Margin="18,0,0,0">
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="vm:StoreResultViewModel">
-            <TextBlock Text="{Binding Title}" Margin="4,7" TextTrimming="CharacterEllipsis"/>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+    <!-- ========================================================= -->
+    <!-- TWO-COLUMN STORE COMPARISON MATRIX                        -->
+    <!-- ========================================================= -->
+    <Grid Grid.Row="1" ColumnDefinitions="360,*" IsVisible="{Binding !NeedsKey}">
+      
+      <!-- Left: Search Results List -->
+      <Border Grid.Column="0" Background="{DynamicResource SurfaceHover}"
+              BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,0,1,0">
+        <ScrollViewer Margin="12,12,6,12">
+          <ListBox ItemsSource="{Binding Results}"
+                   SelectedItem="{Binding Selected}"
+                   Background="Transparent">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:StoreResultViewModel">
+                <Border Classes="row" Margin="0,0,0,4">
+                  <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12.5"
+                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    <PathIcon Grid.Column="1" Data="{StaticResource IconChevronRight}" Width="11" Height="11"
+                              Foreground="{DynamicResource Cyan}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </ScrollViewer>
+      </Border>
 
-      <Border Grid.Column="1" Background="#10141D" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0"
-              IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
-        <ScrollViewer>
-          <StackPanel Margin="20" Spacing="12">
-            <TextBlock Text="{Binding Selected.Title, FallbackValue=''}" Classes="h2" TextWrapping="Wrap"/>
-            <TextBlock Classes="mono muted" FontSize="12"
-                       Text="{Binding Selected.HistoryLowText, FallbackValue=''}"/>
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <Button Classes="Modern" Content="Add to wishlist" Command="{Binding AddToWishlistCommand}"/>
-              <Button Classes="Ghost" Content="Open on IsThereAnyDeal"
-                      Command="{Binding Selected.OpenItadPageCommand, FallbackValue={x:Null}}"
-                      IsVisible="{Binding Selected.HasItadPage, FallbackValue=False}"/>
+      <!-- Right: Price Matrix Details Pane -->
+      <Border Grid.Column="1" Background="{DynamicResource BgElevated}">
+        <ScrollViewer Margin="0,0,0,0"
+                      IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <StackPanel Margin="28,20" Spacing="16">
+            
+            <!-- Game Title & Historical Low -->
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding Selected.Title, FallbackValue=''}" Classes="h1" TextWrapping="Wrap"/>
+              
+              <!-- Historical Low Box -->
+              <Border Background="{DynamicResource GoldMuted}" CornerRadius="6" BorderBrush="{DynamicResource Gold}" BorderThickness="1"
+                      Padding="10,6" HorizontalAlignment="Left"
+                      IsVisible="{Binding Selected.HistoryLowText, FallbackValue='', Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock Classes="mono gold" FontSize="12" FontWeight="Bold"
+                           Text="{Binding Selected.HistoryLowText, FallbackValue=''}" VerticalAlignment="Center"/>
+              </Border>
             </StackPanel>
 
-            <ItemsControl ItemsSource="{Binding Selected.Prices, FallbackValue={x:Null}}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:PriceRowViewModel">
-                  <Border Classes="row">
-                    <Grid ColumnDefinitions="*,110,80,64,Auto">
-                      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Shop}" FontWeight="SemiBold"/>
-                        <TextBlock Text="best" FontSize="10" Classes="gold" VerticalAlignment="Center"
-                                   IsVisible="{Binding IsBest}"/>
-                      </StackPanel>
-                      <TextBlock Grid.Column="1" Text="{Binding PriceText}" Classes="mono"
-                                 FontWeight="SemiBold" VerticalAlignment="Center"/>
-                      <TextBlock Grid.Column="2" Text="{Binding RegularText}" Classes="mono muted"
-                                 FontSize="12" TextDecorations="Strikethrough" VerticalAlignment="Center"/>
-                      <TextBlock Grid.Column="3" Text="{Binding CutText}" Classes="mono green"
-                                 FontSize="12" VerticalAlignment="Center"/>
-                      <Button Grid.Column="4" Classes="Modern" Content="Buy" Command="{Binding BuyCommand}"/>
-                    </Grid>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <!-- Actions Bar -->
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Button Classes="Accent" Command="{Binding AddToWishlistCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                  <TextBlock Text="Add to Wishlist" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+              <Button Classes="Modern"
+                      Command="{Binding Selected.OpenItadPageCommand, FallbackValue={x:Null}}"
+                      IsVisible="{Binding Selected.HasItadPage, FallbackValue=False}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Text="IsThereAnyDeal" VerticalAlignment="Center"/>
+                  <PathIcon Data="{StaticResource IconExternalLink}" Width="10" Height="10" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+            </StackPanel>
+
+            <!-- Live Deals Matrix Table -->
+            <StackPanel Spacing="6" Margin="0,8,0,0">
+              <TextBlock Text="AVAILABLE STORE DEALS" Classes="eyebrow"/>
+
+              <ItemsControl ItemsSource="{Binding Selected.Prices, FallbackValue={x:Null}}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PriceRowViewModel">
+                    <Border Classes="row" Margin="0,0,0,4">
+                      <Grid ColumnDefinitions="*,120,90,80,Auto" VerticalAlignment="Center">
+                        
+                        <!-- Store Name & Best Badge -->
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Shop}" FontWeight="SemiBold" FontSize="13"/>
+                          <Border Background="{DynamicResource GoldMuted}" CornerRadius="4" BorderBrush="{DynamicResource Gold}" BorderThickness="1"
+                                  Padding="6,2" IsVisible="{Binding IsBest}">
+                            <TextBlock Text="BEST" FontSize="9" FontWeight="Bold" Classes="gold"/>
+                          </Border>
+                        </StackPanel>
+
+                        <!-- Discounted Price -->
+                        <TextBlock Grid.Column="1" Text="{Binding PriceText}" Classes="mono"
+                                   FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource Text}" VerticalAlignment="Center"/>
+
+                        <!-- Original Price -->
+                        <TextBlock Grid.Column="2" Text="{Binding RegularText}" Classes="mono muted"
+                                   FontSize="11.5" TextDecorations="Strikethrough" VerticalAlignment="Center"/>
+
+                        <!-- Discount Cut Tag -->
+                        <Border Grid.Column="3" Background="{DynamicResource GreenMuted}" CornerRadius="4"
+                                Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                BorderBrush="{DynamicResource Green}" BorderThickness="1"
+                                IsVisible="{Binding CutText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                          <TextBlock Text="{Binding CutText}" Classes="mono green"
+                                     FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
+                        </Border>
+
+                        <!-- Buy Action Button -->
+                        <Button Grid.Column="4" Classes="Modern" Command="{Binding BuyCommand}">
+                          <StackPanel Orientation="Horizontal" Spacing="4">
+                            <TextBlock Text="Buy" VerticalAlignment="Center"/>
+                            <PathIcon Data="{StaticResource IconExternalLink}" Width="10" Height="10" VerticalAlignment="Center"/>
+                          </StackPanel>
+                        </Button>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
           </StackPanel>
         </ScrollViewer>
       </Border>
     </Grid>
 
-    <Border Grid.Row="2" Background="{StaticResource BgSidebar}"
-            BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
-      <TextBlock Text="{Binding Status}" FontSize="11" Classes="muted" Margin="24,6"/>
+    <!-- ========================================================= -->
+    <!-- STATUS BAR                                                -->
+    <!-- ========================================================= -->
+    <Border Grid.Row="2" Background="{DynamicResource BgTopBar}"
+            BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,1,0,0" Padding="24,6">
+      <TextBlock Text="{Binding Status}" FontSize="11" Classes="muted"/>
     </Border>
   </Grid>
 </UserControl>

@@ -25,4 +25,25 @@ public static class Launcher
 
     public static void OpenUrl(string url) =>
         Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+
+    public static void OpenFolder(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return;
+        try
+        {
+            if (File.Exists(path))
+            {
+                Process.Start("explorer.exe", $"/select,\"{path}\"");
+            }
+            else if (Directory.Exists(path))
+            {
+                Process.Start("explorer.exe", $"\"{path}\"");
+            }
+        }
+        catch
+        {
+            // fallback: launch path directly
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+    }
 }
