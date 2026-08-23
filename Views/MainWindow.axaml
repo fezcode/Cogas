@@ -74,6 +74,47 @@
                 </ListBox.ItemTemplate>
               </ListBox>
 
+              <!-- Recently played. Only games launched through Cogas appear here —
+                   a game started from Steam or the Xbox app is invisible to it. -->
+              <StackPanel IsVisible="{Binding HasRecentlyPlayed}">
+                <Button Classes="CollectionHeader" Command="{Binding ToggleRecentCommand}"
+                        HorizontalAlignment="Stretch" Margin="12,20,18,6"
+                        ToolTip.Tip="Show or hide recently played">
+                  <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <PathIcon Classes="twisty" Classes.collapsed="{Binding !RecentExpanded}"
+                              Data="{StaticResource IconChevronRight}"
+                              Width="9" Height="9" Foreground="#7F9489" VerticalAlignment="Center"/>
+                    <TextBlock Text="RECENTLY PLAYED" FontSize="9" FontWeight="Bold" LetterSpacing="1"
+                               Foreground="#7F9489" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+
+                <ItemsControl ItemsSource="{Binding RecentlyPlayed}" Margin="12,0"
+                              IsVisible="{Binding RecentExpanded}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:GameItemViewModel">
+                      <Button Classes="Collection" HorizontalAlignment="Stretch"
+                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LaunchRecentCommand}"
+                              CommandParameter="{Binding}"
+                              ToolTip.Tip="{Binding LastPlayedText}">
+                        <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
+                          <Border Width="20" Height="28" CornerRadius="3" Background="{Binding TileBrush}">
+                            <Border CornerRadius="3" IsVisible="{Binding HasCover}">
+                              <Border.Background>
+                                <ImageBrush Source="{Binding Cover}" Stretch="UniformToFill"/>
+                              </Border.Background>
+                            </Border>
+                          </Border>
+                          <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="12"
+                                     Margin="10,0,0,0" TextTrimming="CharacterEllipsis"
+                                     VerticalAlignment="Center"/>
+                        </Grid>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
               <!-- Collections. The header collapses the list; the state is remembered. -->
               <Grid ColumnDefinitions="*,Auto" Margin="12,20,18,6">
                 <Button Classes="CollectionHeader" Command="{Binding ToggleCollectionsCommand}"

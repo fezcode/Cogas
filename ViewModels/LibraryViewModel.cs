@@ -20,6 +20,40 @@ public sealed class LibraryViewModel : ViewModelBase
     /// <summary>Games in the library after the last scan, before any filtering.</summary>
     public int TotalGames => _all.Count;
 
+    // ---- recently played ----
+
+    /// <summary>Games Cogas has launched, most recent first, resolved to library entries.</summary>
+    public ObservableCollection<GameItemViewModel> RecentlyPlayed { get; } = new();
+
+    public event Action? RecentlyPlayedChanged;
+
+    bool _hasRecentlyPlayed;
+    public bool HasRecentlyPlayed
+    {
+        get => _hasRecentlyPlayed;
+        private set => this.RaiseAndSetIfChanged(ref _hasRecentlyPlayed, value);
+    }
+
+    const int RecentlyPlayedShown = 6;
+
+    public void RefreshRecentlyPlayed()
+    {
+        var byTitle = _all.ToDictionary(g => TitleNormalizer.Normalize(g.Title), g => g, StringComparer.Ordinal);
+
+        RecentlyPlayed.Clear();
+        foreach (var record in _services.PlayHistory.Recent())
+        {
+            // A game that has since been uninstalled or removed simply drops out of
+            // the list; its history stays in case it comes back.
+            if (!byTitle.TryGetValue(record.TitleNorm, out var game)) continue;
+            RecentlyPlayed.Add(game);
+            if (RecentlyPlayed.Count >= RecentlyPlayedShown) break;
+        }
+
+        HasRecentlyPlayed = RecentlyPlayed.Count > 0;
+        RecentlyPlayedChanged?.Invoke();
+    }
+
     // ---- collections ----
 
     public ObservableCollection<CollectionViewModel> Collections { get; } = new();
@@ -94,6 +128,7 @@ public sealed class LibraryViewModel : ViewModelBase
         "Disk Size (Largest First)",
         "Disk Size (Smallest First)",
         "Review Score (Highest)",
+        "Last Played",
         // No "Installed First": every entry a provider reports is installed, so the
         // key is constant unless an account sync has added owned-but-missing games,
         // and the "Installed only" checkbox covers that case better anyway.
@@ -151,7 +186,7 @@ public sealed class LibraryViewModel : ViewModelBase
 
     public ReactiveCommand<Unit, Unit> RescanCommand { get; }
     public ReactiveCommand<Unit, Unit> AddGameCommand { get; }
-    public ReactiveCommand<Unit, Unit> LaunchCommand { get; }
+    public ReactiveCommand<GameItemViewModel?, Unit> LaunchCommand { get; }
     public ReactiveCommand<Unit, Unit> RemoveCustomCommand { get; }
     public ReactiveCommand<Unit, Unit> CloseDetailsCommand { get; }
     public ReactiveCommand<string, Unit> SetViewModeCommand { get; }
@@ -174,7 +209,7 @@ public sealed class LibraryViewModel : ViewModelBase
         _services = services;
         RescanCommand = ReactiveCommand.CreateFromTask(RescanAsync);
         AddGameCommand = ReactiveCommand.CreateFromTask(AddGameAsync);
-        LaunchCommand = ReactiveCommand.Create(LaunchSelected);
+        LaunchCommand = ReactiveCommand.Create<GameItemViewModel?>(Launch);
         RemoveCustomCommand = ReactiveCommand.CreateFromTask(RemoveCustomAsync);
         CloseDetailsCommand = ReactiveCommand.Create(() => { Selected = null; });
         SetViewModeCommand = ReactiveCommand.Create<string>(mode => { ViewMode = mode; });
@@ -228,7 +263,13 @@ public sealed class LibraryViewModel : ViewModelBase
 
             _services.Settings.LastLibraryScanUtc = DateTime.UtcNow;
 
+            var lastPlayed = _services.PlayHistory.LastPlayedByTitle();
+            foreach (var game in _all)
+                if (lastPlayed.TryGetValue(TitleNormalizer.Normalize(game.Title), out var played))
+                    game.LastPlayedUtc = played;
+
             ReloadCollections();
+            RefreshRecentlyPlayed();
 
             ScanCompleted?.Invoke(items
                 .SelectMany(i => i.Sources)
@@ -308,6 +349,9 @@ public sealed class LibraryViewModel : ViewModelBase
             "Disk Size (Largest First)" => q.OrderByDescending(i => i.TotalSizeBytes).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
             "Disk Size (Smallest First)" => q.OrderBy(i => i.TotalSizeBytes <= 0 ? long.MaxValue : i.TotalSizeBytes).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
             "Review Score (Highest)" => q.OrderByDescending(i => i.ReviewData?.CriticScore ?? i.ReviewData?.PositivePercent ?? -1).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
+            // Never-launched games sort last rather than being hidden.
+            "Last Played" => q.OrderByDescending(i => i.LastPlayedUtc ?? DateTime.MinValue)
+                              .ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
             "Platform / Store" => q.OrderBy(i => i.PrimarySourceName).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
             _ => q.OrderBy(i => i.Title, StringComparer.OrdinalIgnoreCase)
         };
@@ -332,17 +376,28 @@ public sealed class LibraryViewModel : ViewModelBase
         };
     }
 
-    public void LaunchSelected()
+    public void LaunchSelected() => Launch(Selected);
+
+    /// <summary>
+    /// Starts a game and records it. The game is a parameter because a right-click
+    /// does not move the selection — running the selected game from another game's
+    /// context menu would launch the wrong one, and log the wrong one too.
+    /// </summary>
+    public void Launch(GameItemViewModel? game)
     {
-        var entry = Selected?.Item.Launchable;
-        if (entry == null) return;
+        game ??= Selected;
+        var entry = game?.Item.Launchable;
+        if (game == null || entry == null) return;
         try
         {
             Launcher.Launch(entry);
+            _services.PlayHistory.Record(game.Title);
+            RefreshRecentlyPlayed();
             Status = $"Launched '{entry.Title}' via {Models.GameSourceInfo.DisplayName(entry.Source)}.";
         }
         catch (Exception ex)
         {
+            // Only a launch that actually started counts as played.
             Status = "Launch failed: " + ex.Message;
         }
     }

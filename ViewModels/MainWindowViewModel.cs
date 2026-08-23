@@ -126,6 +126,30 @@ public sealed class MainWindowViewModel : ViewModelBase
     /// <summary>Sidebar collection list, owned by the library.</summary>
     public ObservableCollection<CollectionViewModel> Collections => Library.Collections;
 
+    /// <summary>Games Cogas has launched, newest first — launch straight from here.</summary>
+    public ObservableCollection<GameItemViewModel> RecentlyPlayed => Library.RecentlyPlayed;
+
+    bool _hasRecentlyPlayed;
+    public bool HasRecentlyPlayed
+    {
+        get => _hasRecentlyPlayed;
+        private set => this.RaiseAndSetIfChanged(ref _hasRecentlyPlayed, value);
+    }
+
+    bool _recentExpanded = true;
+    public bool RecentExpanded
+    {
+        get => _recentExpanded;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _recentExpanded, value);
+            _services.Settings.RecentExpanded = value;
+        }
+    }
+
+    public ReactiveCommand<Unit, Unit> ToggleRecentCommand { get; }
+    public ReactiveCommand<GameItemViewModel, Unit> LaunchRecentCommand { get; }
+
     public ReactiveCommand<CollectionViewModel, Unit> OpenCollectionCommand { get; }
     public ReactiveCommand<Unit, Unit> NewCollectionCommand { get; }
 
@@ -194,6 +218,11 @@ public sealed class MainWindowViewModel : ViewModelBase
         };
         Library.MetadataCompleted += RefreshSyncText;
         Library.CollectionsChanged += () => HasCollections = Library.Collections.Count > 0;
+        Library.RecentlyPlayedChanged += () => HasRecentlyPlayed = Library.HasRecentlyPlayed;
+
+        _recentExpanded = services.Settings.RecentExpanded;
+        ToggleRecentCommand = ReactiveCommand.Create(() => { RecentExpanded = !RecentExpanded; });
+        LaunchRecentCommand = ReactiveCommand.Create<GameItemViewModel>(game => Library.Launch(game));
 
         _collectionsExpanded = services.Settings.CollectionsExpanded;
         ToggleCollectionsCommand = ReactiveCommand.Create(() =>

@@ -3,6 +3,9 @@ using Microsoft.Data.Sqlite;
 
 namespace Cogas.Services;
 
+/// <summary>One game Cogas has launched, and when it last did.</summary>
+public sealed record LaunchRow(string TitleNorm, string Title, string LastLaunchUtc, int LaunchCount);
+
 /// <summary>What Microsoft's catalog says about one installed package.</summary>
 public sealed record MsStoreCatalogRow(
     string Pfn,
@@ -66,6 +69,13 @@ public sealed class Db
                 history_low REAL,
                 at_target INTEGER NOT NULL DEFAULT 0,
                 added_utc TEXT NOT NULL);
+            -- Only records launches Cogas performed: it has no way to see a game
+            -- started from Steam or the Xbox app directly.
+            CREATE TABLE IF NOT EXISTS launch_log(
+                title_norm TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                last_launch_utc TEXT NOT NULL,
+                launch_count INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS collections(
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
@@ -254,6 +264,29 @@ public sealed class Db
 
     /// <summary>Drops every cached review score so the next scan re-fetches them.</summary>
     public void ReviewClear() => Exec("DELETE FROM review_scores");
+
+    // ---- launch history ----
+
+    public void LaunchRecord(string titleNorm, string title) => Exec(
+        """
+        INSERT INTO launch_log(title_norm, title, last_launch_utc, launch_count)
+        VALUES(@t, @d, @now, 1)
+        ON CONFLICT(title_norm) DO UPDATE SET
+            title = @d,
+            last_launch_utc = @now,
+            launch_count = launch_count + 1
+        """,
+        ("@t", titleNorm), ("@d", title), ("@now", DateTime.UtcNow.ToString("o")));
+
+    public List<LaunchRow> LaunchHistory(int limit = 200) => Query(
+        """
+        SELECT title_norm, title, last_launch_utc, launch_count
+        FROM launch_log ORDER BY last_launch_utc DESC LIMIT @n
+        """,
+        r => new LaunchRow(r.GetString(0), r.GetString(1), r.GetString(2), r.GetInt32(3)),
+        ("@n", limit));
+
+    public void LaunchClear() => Exec("DELETE FROM launch_log");
 
     // ---- collections ----
 

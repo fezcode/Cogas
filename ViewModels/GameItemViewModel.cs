@@ -222,6 +222,24 @@ public sealed class GameItemViewModel : ViewModelBase
     /// <summary>Ids of the collections this game belongs to, as of the last scan.</summary>
     public HashSet<long> CollectionIds { get; } = new();
 
+    DateTime? _lastPlayedUtc;
+    /// <summary>When Cogas last launched this game; null if it never has.</summary>
+    public DateTime? LastPlayedUtc
+    {
+        get => _lastPlayedUtc;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _lastPlayedUtc, value);
+            this.RaisePropertyChanged(nameof(HasBeenPlayed));
+            this.RaisePropertyChanged(nameof(LastPlayedText));
+        }
+    }
+
+    public bool HasBeenPlayed => LastPlayedUtc != null;
+
+    public string LastPlayedText =>
+        LastPlayedUtc is { } t ? $"Played {RelativeTime.Describe(t)}" : "";
+
     /// <summary>
     /// Toggles this game in a collection. It lives on the game rather than the library
     /// so a context menu can pass the collection as its parameter while the game comes
