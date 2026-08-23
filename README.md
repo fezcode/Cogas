@@ -2,47 +2,77 @@
 
 ![Cogas](Assets/banner.png)
 
-**Cogas** (*common gaming software*) is one library for every store: it merges your Steam, Epic, GOG, Ubisoft Connect, Battle.net and EA games — plus any non-store game you add by hand — into a single dark, minimal desktop app built with **Avalonia UI** and **C#**. It also searches every store at once, compares prices, shows the current deals feed, and watches your wishlist for target prices.
+**Cogas** (*common gaming software*) is one library for every store. It collects the games already installed on this PC across **Steam, Epic, GOG, Ubisoft Connect, Battle.net, EA and the Microsoft Store** — plus anything you point it at yourself — into a single library, and launches every one of them through its own platform. It also searches every storefront at once, compares prices, tracks a wishlist, and shows critic scores on the cover art.
+
+Built with **Avalonia UI** and **C#**.
 
 ## Features
 
-- **Unified library**: scans all six launchers' local installs (registry + manifests) and shows one cover grid. The same game owned on several stores merges into one entry with platform badges.
-- **One-click launch**: every installed game launches through its native platform (`steam://`, `com.epicgames.launcher://`, `uplay://`, GOG Galaxy, Battle.net, `origin2://`).
-- **Non-store games**: add any executable — emulators, itch builds, DRM-free exes — with optional cover art and arguments.
-- **Owned-library sync**: sign in to Steam (Web API key), GOG and Epic (paste-code flows) to also see games you own but haven't installed. Ubisoft/Battle.net/EA have no public library APIs, so their games appear when installed.
-- **Store search + price compare**: search any game, see the price in every store, the discount, and the historical low — powered by the [IsThereAnyDeal](https://isthereanydeal.com) API.
-- **Deals feed**: browse current discounts across all stores.
-- **Wishlist**: star games, set a target price, and refresh to see which ones hit the target or their historical low.
-- **Private by design**: everything is local; API keys and tokens are encrypted with Windows DPAPI.
+- **Unified library** — scans every launcher's local installs (registry, Valve KeyValues manifests, Epic `.item` files, Game Pass folders, MSIX packages) and shows one cover grid. A game owned on several stores merges into a single entry carrying each platform's mark.
+- **One-click launch** — each game starts through its native platform (`steam://`, `com.epicgames.launcher://`, `uplay://`, GOG Galaxy, Battle.net, `origin2://`, `shell:AppsFolder` for Store games).
+- **Microsoft Store & Xbox Game Pass** — Game Pass installs are read from their `MicrosoftGame.config`, and every other MSIX package is classified against Microsoft's own storefront catalog, which is the only reliable way to tell a Store *game* from a Store *app*.
+- **Critic scores** — Metacritic aggregates on the cover art and in the detail pane, from Steam where it has them and Wikidata where it does not. No key required; an optional [RAWG](https://rawg.io) key widens coverage further.
+- **Non-store games** — add any executable (emulators, itch builds, DRM-free games) with optional cover art and arguments.
+- **Owned-library sync** — connect Steam, GOG and Epic to also see games you own but have not installed. Ubisoft, Battle.net and EA publish no library API, so their games appear once installed.
+- **Store, deals and wishlist** — search every store at once with historical lows, browse the current discount feed, and set target prices, all powered by [IsThereAnyDeal](https://isthereanydeal.com).
+- **Themes** — five editorial palettes and seven typefaces, switchable live.
+- **Private by design** — everything stays local. API keys and refresh tokens are encrypted with Windows DPAPI.
 
 ## Setup
 
-1. **IsThereAnyDeal** (Store/Deals/Wishlist): get a free API key at [isthereanydeal.com/apps](https://isthereanydeal.com/apps/) and paste it in **Settings**.
-2. **Steam owned games**: get a [Web API key](https://steamcommunity.com/dev/apikey), enter it plus your SteamID64 (or vanity name), hit *Sync owned games*. Your Steam game details must be public.
-3. **GOG / Epic owned games**: in **Settings**, open the login page, sign in, paste back the URL (GOG) or the JSON blob (Epic), *Connect*, then *Sync owned games*.
+The library itself needs no accounts — launch Cogas and everything installed locally appears.
 
-The library itself needs no accounts — hit **Rescan** and everything installed locally appears.
+| To enable | Do this |
+|---|---|
+| Store, Deals, Wishlist | Get a free [IsThereAnyDeal key](https://isthereanydeal.com/apps/), paste it into **Settings**, hit *Test Key* |
+| Extra critic scores | Get a free [RAWG key](https://rawg.io/apidocs) and paste it into **Settings** (optional — Steam and Wikidata work without it) |
+| Steam owned games | Get a [Web API key](https://steamcommunity.com/dev/apikey), enter it with your SteamID64 or vanity name, then *Sync owned games*. Your Steam game details must be public. |
+| GOG / Epic owned games | In **Settings**, open the login page, sign in, paste back the URL (GOG) or the JSON the page shows (Epic), *Connect*, then *Sync owned games* |
 
-## Build Requirements
+Settings, the library index, cached art and encrypted keys all live in `%APPDATA%\fezcode\cogas`. **Settings → Local Data** shows the exact path and opens the folder.
+
+## Build requirements
 
 - **.NET 8.0 SDK**
-- Windows (registry scanning and DPAPI are Windows-only)
+- Windows — registry scanning and DPAPI are Windows-only
+- [Forge](https://github.com/fezcode/Forge) checked out beside this repo, only to build the installer
 
-## Building & Running
+## Building & running
 
-```bash
+```powershell
 git clone https://github.com/fezcode/Cogas.git
 cd Cogas
 dotnet run
 ```
 
-Run the tests (pure parser/logic tests, no window is shown):
+Run the tests — parsers, matching and merge logic, no window is shown:
 
-```bash
+```powershell
 dotnet test Tests/Cogas.Tests
 ```
 
-The version lives in `<Version>` in `Cogas.csproj`.
+## Releasing
+
+The version lives in two files (`Cogas.csproj` and `forge.toml`, six places between them). `version.ps1` keeps them in lockstep so a build can never advertise one version and install another.
+
+```powershell
+.\version.ps1                 # report every location and whether they agree
+.\version.ps1 -Bump patch     # 0.4.0 -> 0.4.1 everywhere, then verify
+.\version.ps1 -Set 1.0.0      # set explicitly
+.\version.ps1 -Bump minor -DryRun
+
+.\build.ps1                   # run tests, then publish a self-contained single-file exe to dist/win-x64
+.\installer.ps1               # build.ps1 + version check + Forge -> dist/installer/Cogas-Setup-<version>.exe
+.\installer.ps1 -SkipBuild    # repackage the existing publish output
+```
+
+`installer.ps1` refuses to package a mismatched version, and checks the finished Setup.exe is a GUI-subsystem binary so it never flashes a console window at users. Both `dist/` and build output are gitignored.
+
+A full release is: bump, commit, build the installer, tag, then attach `dist/installer/Cogas-Setup-<version>.exe` to the GitHub release.
+
+## Credits
+
+Cogas leans on [IsThereAnyDeal](https://isthereanydeal.com), the [Steam Web API](https://steamcommunity.com/dev), [Wikidata](https://www.wikidata.org), Microsoft's storefront catalog, [RAWG](https://rawg.io), [Simple Icons](https://simpleicons.org) (CC0, for the platform marks) and [Avalonia UI](https://avaloniaui.net). The About panel in the app credits them too, with links.
 
 ## License
 

@@ -1,0 +1,97 @@
+[app]
+name    = "Cogas"
+version = "0.4.0"
+id      = "com.fezcode.cogas"
+icon    = "Assets/icon.ico"
+
+[meta]
+publisher = "Fezcode"
+comments  = "One library for every game store"
+
+[ui]
+# available themes: atelier, aurora, console, mica, vellum
+theme        = "vellum"
+window_title = "Cogas Setup"
+
+[install]
+default_dir = "${LOCALAPPDATA}/Programs/Cogas"
+
+[uninstall]
+# Nothing user-owned lives in the install directory — the library database,
+# cached art and encrypted keys are all under %APPDATA%\fezcode\cogas, which the
+# uninstaller does not touch. So there is nothing here to preserve.
+keep = []
+
+[[steps]]
+type  = "welcome"
+title = "Cogas 0.4.0"
+body  = "This wizard will install Cogas 0.4.0 on your computer.\n\nCogas — common gaming software — collects the games you already own across Steam, Epic, GOG, Ubisoft Connect, Battle.net, EA and the Microsoft Store into a single library, and launches every one of them through its own platform.\n\nClick Next to continue."
+
+[[steps]]
+type  = "license"
+title = "License Agreement"
+body  = "Cogas is released under the MIT License. Please review the terms below before continuing."
+file  = "LICENSE"
+
+[[steps]]
+type  = "folder"
+title = "Select Folder"
+body  = "Choose where to install Cogas 0.4.0."
+
+[[steps]]
+type  = "shortcuts"
+title = "Select Optional Tasks"
+body  = "Check the items you would like the installer to perform."
+
+[[steps]]
+type  = "install"
+title = "Installing..."
+body  = "Copying files to your system."
+
+[[steps]]
+type  = "finish"
+title = "Installation Complete"
+body  = "Cogas has been installed successfully.\n\nOn first launch it scans this PC for installed games — no account needed. Connect Steam, GOG or Epic in Settings to also see games you own but have not installed.\n\nClick Finish to close the installer."
+
+[[steps.launches]]
+kind    = "app"
+target  = "${INSTALLDIR}/Cogas.exe"
+label   = "Run Cogas after install"
+checked = true
+
+# Application payload — the self-contained single-file build.
+[[dirs]]
+src = "dist/win-x64"
+dst = "${INSTALLDIR}"
+
+# Desktop and Start Menu shortcuts
+[[shortcuts]]
+target   = "${INSTALLDIR}/Cogas.exe"
+location = "${DESKTOP}/Cogas.lnk"
+name     = "Cogas"
+icon     = "${INSTALLDIR}/Cogas.exe"
+label    = "Create Desktop Shortcut"
+optional = true
+default  = true
+
+[[shortcuts]]
+target   = "${INSTALLDIR}/Cogas.exe"
+location = "${STARTMENU}/Cogas/Cogas.lnk"
+name     = "Cogas"
+icon     = "${INSTALLDIR}/Cogas.exe"
+label    = "Create Start Menu Entry"
+optional = true
+default  = true
+
+# Registry entries
+[[registry]]
+hive  = "HKCU"
+key   = "Software\\Fezcode\\Cogas"
+value = "InstallDir"
+data  = "${INSTALLDIR}"
+
+[[registry]]
+hive  = "HKCU"
+key   = "Software\\Fezcode\\Cogas"
+value = "Version"
+data  = "0.4.0"
