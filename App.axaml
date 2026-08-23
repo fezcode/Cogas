@@ -594,19 +594,19 @@
             <Setter Property="Fill" Value="Transparent"/>
         </Style>
         <Style Selector="ListBox.nav ListBoxItem:selected Rectangle.ind">
-            <Setter Property="Fill" Value="{DynamicResource Cyan}"/>
+            <Setter Property="Fill" Value="{DynamicResource SidebarAccent}"/>
         </Style>
         <Style Selector="ListBox.nav ListBoxItem PathIcon.chevron">
             <Setter Property="Opacity" Value="0"/>
-            <Setter Property="Foreground" Value="{DynamicResource Cyan}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SidebarAccent}"/>
         </Style>
         <Style Selector="ListBox.nav ListBoxItem:selected PathIcon.chevron">
             <Setter Property="Opacity" Value="1"/>
-            <Setter Property="Foreground" Value="{DynamicResource Cyan}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SidebarAccent}"/>
         </Style>
         <Style Selector="ListBox.nav ListBoxItem:pointerover PathIcon.chevron">
             <Setter Property="Opacity" Value="0.6"/>
-            <Setter Property="Foreground" Value="{DynamicResource Cyan}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SidebarAccent}"/>
         </Style>
         <Style Selector="ListBox.nav ListBoxItem:selected">
             <Setter Property="Background" Value="{DynamicResource SidebarSelected}"/>
@@ -622,7 +622,7 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <Style Selector="ListBox.nav ListBoxItem:selected PathIcon">
-            <Setter Property="Foreground" Value="{DynamicResource Cyan}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SidebarAccent}"/>
         </Style>
         <Style Selector="ListBox.nav ListBoxItem:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SidebarHover}"/>

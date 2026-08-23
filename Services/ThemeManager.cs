@@ -43,6 +43,7 @@ public static class ThemeManager
 
         // Highlight/Accent color (Cyan / Theme Accent)
         SetBrush(res, "Cyan", theme.Cyan);
+        SetBrush(res, "SidebarAccent", theme.SidebarAccent ?? theme.Cyan);
         SetAlphaBrush(res, "CyanHover", theme.Cyan, 0.85);
         SetAlphaBrush(res, "CyanMuted", theme.Cyan, 0.15);
 

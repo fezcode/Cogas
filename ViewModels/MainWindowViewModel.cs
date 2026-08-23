@@ -203,7 +203,10 @@ public sealed class MainWindowViewModel : ViewModelBase
 
         OpenCollectionCommand = ReactiveCommand.Create<CollectionViewModel>(c =>
         {
-            Library.ActiveCollection = c;
+            // Clicking the collection that is already filtering clears it, so the
+            // sidebar row is the way both in and out. The banner's clear button stays
+            // as the discoverable route.
+            Library.ActiveCollection = Library.ActiveCollection?.Id == c.Id ? null : c;
             SelectedNav = NavItems.First(n => n.Vm == Library);
         });
         NewCollectionCommand = ReactiveCommand.Create(() =>

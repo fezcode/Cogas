@@ -262,7 +262,11 @@
                   </Border>
 
                   <!-- Cover Image -->
-                  <Image Source="{Binding Cover}" Stretch="UniformToFill" IsVisible="{Binding HasCover}"/>
+                  <Border IsVisible="{Binding HasCover}" CornerRadius="{Binding $parent[Border].CornerRadius}">
+                    <Border.Background>
+                      <ImageBrush Source="{Binding Cover}" Stretch="UniformToFill"/>
+                    </Border.Background>
+                  </Border>
 
                   <!-- Critic / player score badge (Top-Left) -->
                   <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6"
@@ -443,7 +447,11 @@
                   </Border>
 
                   <!-- Cover Image -->
-                  <Image Source="{Binding Cover}" Stretch="UniformToFill" IsVisible="{Binding HasCover}"/>
+                  <Border IsVisible="{Binding HasCover}" CornerRadius="{Binding $parent[Border].CornerRadius}">
+                    <Border.Background>
+                      <ImageBrush Source="{Binding Cover}" Stretch="UniformToFill"/>
+                    </Border.Background>
+                  </Border>
 
                   <!-- Critic / player score badge (Top-Left) -->
                   <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4"
@@ -571,7 +579,11 @@
                       <TextBlock Text="{Binding Initials}" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF"
                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
-                    <Image Source="{Binding Cover}" Stretch="UniformToFill" IsVisible="{Binding HasCover}"/>
+                    <Border IsVisible="{Binding HasCover}" CornerRadius="{Binding $parent[Border].CornerRadius}">
+                    <Border.Background>
+                      <ImageBrush Source="{Binding Cover}" Stretch="UniformToFill"/>
+                    </Border.Background>
+                  </Border>
                   </Panel>
                 </Border>
 
@@ -665,8 +677,11 @@
                   </Grid>
                 </Border>
               </Border>
-              <Image Source="{Binding Selected.Cover, FallbackValue={x:Null}}" Stretch="UniformToFill"
-                     IsVisible="{Binding Selected.HasCover, FallbackValue=False}"/>
+              <Border CornerRadius="8" IsVisible="{Binding Selected.HasCover, FallbackValue=False}">
+                <Border.Background>
+                  <ImageBrush Source="{Binding Selected.Cover, FallbackValue={x:Null}}" Stretch="UniformToFill"/>
+                </Border.Background>
+              </Border>
             </Panel>
           </Border>
 

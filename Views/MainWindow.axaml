@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Cogas.ViewModels"
         xmlns:am="using:Avalonia.Media"
@@ -7,7 +7,7 @@
         mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
         x:Class="Cogas.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Title="COGAS â€” Unified Library"
+        Title="COGAS — Unified Library"
         Icon="/Assets/icon.png"
         Width="1280" Height="800"
         MinWidth="980" MinHeight="620"
@@ -40,7 +40,7 @@
               <!-- Brand Lockup: Cog-C Mark + Editorial Serif Wordmark -->
               <StackPanel Orientation="Horizontal" Spacing="11" VerticalAlignment="Center">
                 <PathIcon Data="{StaticResource IconCogC}" Width="23" Height="23"
-                          Foreground="{DynamicResource Cyan}" VerticalAlignment="Center"/>
+                          Foreground="{DynamicResource SidebarAccent}" VerticalAlignment="Center"/>
                 <TextBlock Text="COGAS" FontSize="21" FontWeight="Bold" LetterSpacing="4"
                            Foreground="#FFFFFF"
                            FontFamily="{StaticResource BrandFontFamily}"
@@ -93,7 +93,7 @@
                 </Button>
               </Grid>
 
-              <TextBlock Text="Group games your own way â€” right-click any game to add it."
+              <TextBlock Text="Group games your own way — right-click any game to add it."
                          FontSize="11" Foreground="#5F7268" TextWrapping="Wrap"
                          Margin="24,0,18,8"
                          IsVisible="{Binding !HasCollections}"/>
@@ -109,14 +109,22 @@
                         <!-- Fixed-width slot so the label does not shift when the
                              active marker appears. -->
                         <Panel Width="3" Height="14" Margin="0,0,11,0">
-                          <Rectangle RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource Cyan}"
+                          <Rectangle RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource SidebarAccent}"
                                      IsVisible="{Binding IsActive}"/>
                         </Panel>
                         <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                        <Border Grid.Column="2" Background="#1AFFFFFF" CornerRadius="4" Padding="5,1">
+                        <!-- Fixed height and explicit centring on both the pill and its
+                             label: left to stretch, the border took the row height and
+                             the count floated off centre. MinWidth keeps one- and
+                             two-digit counts the same shape. -->
+                        <Border Grid.Column="2" Background="#1AFFFFFF" CornerRadius="9"
+                                Height="18" MinWidth="20" Padding="6,0"
+                                VerticalAlignment="Center">
                           <TextBlock Text="{Binding CountText}" FontSize="10" Classes="mono"
-                                     Foreground="#A8BBB1"/>
+                                     Foreground="#A8BBB1"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                                     TextAlignment="Center"/>
                         </Border>
                       </Grid>
                     </Button>
@@ -137,7 +145,7 @@
               </Grid>
             </Button>
 
-            <!-- Spectrum Signature Bar â€” one stripe per platform, hover to identify -->
+            <!-- Spectrum Signature Bar — one stripe per platform, hover to identify -->
             <Border Background="{DynamicResource SidebarHover}" CornerRadius="6" Padding="8,5"
                     BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="1">
               <ItemsControl ItemsSource="{Binding Spectrum}">

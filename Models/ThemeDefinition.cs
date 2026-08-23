@@ -32,7 +32,11 @@ public sealed record ThemeDefinition(
     bool IsDark = false,
     // Ink for text sitting on Accent. White suits the deep accents the light palettes
     // use; a bright accent needs dark ink instead.
-    string OnAccent = "#FFFFFF")
+    string OnAccent = "#FFFFFF",
+    // Accent for marks drawn on the sidebar — the brand cog, the selected-nav bar.
+    // Normally the same highlight used elsewhere, but a palette whose sidebar IS its
+    // accent would render those invisible, so it can name a contrasting one instead.
+    string? SidebarAccent = null)
 {
     public IBrush PrimaryBrush => new SolidColorBrush(Color.Parse(BgSidebar));
     public IBrush SecondaryBrush => new SolidColorBrush(Color.Parse(Cyan));
@@ -177,6 +181,71 @@ public static class ThemeCatalog
             Gold: "#D97706",
             Green: "#059669",
             Red: "#E11D48"
+        ),
+
+        // Indigo sidebar, lavender-white canvas, and the blush used as the accent
+        // itself rather than as text — it is far too light to read on white, but with
+        // the indigo as its ink it makes a primary button that carries both colours.
+        new(
+            Key: "orchid-dusk",
+            Name: "Orchid Dusk",
+            Description: "Deep indigo and blush over a lavender-white page",
+            PaletteLabel: "ORCHID DUSK",
+            Bg0: "#F7F0F8",
+            BgSidebar: "#2E294E",
+            BgTopBar: "#F0E7F2",
+            BgElevated: "#FFFDFF",
+            Surface: "#FFFFFF",
+            SurfaceHover: "#F2E8F4",
+            SurfaceActive: "#E7D8EB",
+            Line: "#E3D5E7",
+            LineBright: "#CDB8D3",
+            LineSubtle: "#F0E7F2",
+            Text: "#241F3D",
+            Muted: "#5E5578",
+            Dim: "#8E85A6",
+            Accent: "#EFBCD5",
+            AccentHover: "#F7CCE0",
+            // Labels and indicators need a rose dark enough to read on white, so the
+            // blush is deepened rather than used raw.
+            Cyan: "#B0457C",
+            Gold: "#B26A12",
+            Green: "#177A52",
+            Red: "#C4335C",
+            IsDark: false,
+            OnAccent: "#2E294E"
+        ),
+        // Two colours and nothing else: a near-white page and one electric blue,
+        // used at full strength for the whole sidebar rather than sprinkled around.
+        new(
+            Key: "blueprint",
+            Name: "Blueprint",
+            Description: "Electric blue against plain paper, and nothing else",
+            PaletteLabel: "SWISS BLUEPRINT",
+            Bg0: "#F8F8F8",
+            BgSidebar: "#173AFF",
+            BgTopBar: "#F1F1F1",
+            BgElevated: "#FFFFFF",
+            Surface: "#FFFFFF",
+            SurfaceHover: "#EDEDED",
+            SurfaceActive: "#E0E0E0",
+            Line: "#E2E2E2",
+            LineBright: "#C9C9C9",
+            LineSubtle: "#EFEFEF",
+            Text: "#121212",
+            Muted: "#5A5A5A",
+            Dim: "#8A8A8A",
+            Accent: "#173AFF",
+            AccentHover: "#0E2FD9",
+            Cyan: "#173AFF",
+            Gold: "#A9740B",
+            Green: "#087A3F",
+            Red: "#D32F2F",
+            IsDark: false,
+            OnAccent: "#FFFFFF",
+            // The sidebar is the accent here, so the brand mark and the selected-nav
+            // bar would disappear into it. They go white instead.
+            SidebarAccent: "#FFFFFF"
         ),
 
         // ---- dark palettes ----
