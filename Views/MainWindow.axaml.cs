@@ -45,6 +45,18 @@ public partial class MainWindow : Window
 
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
 
+    /// <summary>A spectrum stripe filters the library to that platform.</summary>
+    private void OnSpectrumStripePressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (sender is Control { DataContext: ViewModels.PlatformSwatchViewModel swatch } &&
+            DataContext is ViewModels.MainWindowViewModel vm)
+        {
+            vm.FilterByPlatformCommand.Execute(swatch).Subscribe();
+            e.Handled = true;
+        }
+    }
+
     /// <summary>Clicking the dimmed backdrop closes About; clicks on the card itself do not.</summary>
     private void OnAboutScrimPressed(object? sender, PointerPressedEventArgs e)
     {

@@ -7,6 +7,7 @@
              mc:Ignorable="d" d:DesignWidth="1060" d:DesignHeight="800"
              x:Class="Cogas.Views.LibraryView"
              x:DataType="vm:LibraryViewModel">
+  <Panel>
   <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="*,Auto">
 
     <!-- ========================================================= -->
@@ -44,6 +45,20 @@
             </Button>
           </StackPanel>
         </Grid>
+
+        <!-- Active collection banner -->
+        <Border Background="{DynamicResource CyanMuted}" CornerRadius="6" Padding="12,6"
+                BorderBrush="{DynamicResource Cyan}" BorderThickness="1"
+                IsVisible="{Binding HasActiveCollection}">
+          <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+            <TextBlock Text="COLLECTION" FontSize="9" FontWeight="Bold" LetterSpacing="1.2"
+                       Classes="cyan" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" Text="{Binding ActiveCollectionName}" FontSize="12"
+                       FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
+            <Button Grid.Column="2" Classes="Ghost" Content="Show all games" FontSize="11"
+                    Command="{Binding ClearCollectionFilterCommand}"/>
+          </Grid>
+        </Border>
 
         <!-- Row 2: Unified Pill Command Bar (Search + Platform Filter + Sort Order + Installed Toggle + View Switcher) -->
         <Border Grid.Row="1" Background="{DynamicResource Surface}" CornerRadius="8"
@@ -160,6 +175,25 @@
                               IsVisible="{Binding HasInstallDir}">
                       <MenuItem.Icon>
                         <PathIcon Data="{StaticResource IconFolder}" Width="12" Height="12" Foreground="{DynamicResource Muted}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <Separator/>
+                    <MenuItem Header="Add to Collection"
+                              ItemsSource="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).Collections}"
+                              IsVisible="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).Collections.Count}">
+                      <MenuItem.Styles>
+                        <Style Selector="MenuItem > MenuItem">
+                          <Setter Property="Header" Value="{ReflectionBinding Name}"/>
+                          <Setter Property="Command" Value="{ReflectionBinding $parent[ContextMenu].DataContext.ToggleCollectionCommand}"/>
+                          <Setter Property="CommandParameter" Value="{ReflectionBinding .}"/>
+                        </Style>
+                      </MenuItem.Styles>
+                    </MenuItem>
+                    <MenuItem Header="New Collection..."
+                              Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).NewCollectionForGameCommand}"
+                              CommandParameter="{Binding}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconPlus}" Width="11" Height="11" Foreground="{DynamicResource Muted}"/>
                       </MenuItem.Icon>
                     </MenuItem>
                     <Separator/>
@@ -330,6 +364,25 @@
                       </MenuItem.Icon>
                     </MenuItem>
                     <Separator/>
+                    <MenuItem Header="Add to Collection"
+                              ItemsSource="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).Collections}"
+                              IsVisible="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).Collections.Count}">
+                      <MenuItem.Styles>
+                        <Style Selector="MenuItem > MenuItem">
+                          <Setter Property="Header" Value="{ReflectionBinding Name}"/>
+                          <Setter Property="Command" Value="{ReflectionBinding $parent[ContextMenu].DataContext.ToggleCollectionCommand}"/>
+                          <Setter Property="CommandParameter" Value="{ReflectionBinding .}"/>
+                        </Style>
+                      </MenuItem.Styles>
+                    </MenuItem>
+                    <MenuItem Header="New Collection..."
+                              Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).NewCollectionForGameCommand}"
+                              CommandParameter="{Binding}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconPlus}" Width="11" Height="11" Foreground="{DynamicResource Muted}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <Separator/>
                     <MenuItem Header="Set Cover Art..."
                               Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).SetCoverCommand}"
                               CommandParameter="{Binding}">
@@ -454,6 +507,25 @@
                             IsVisible="{Binding HasInstallDir}">
                     <MenuItem.Icon>
                       <PathIcon Data="{StaticResource IconFolder}" Width="12" Height="12" Foreground="{DynamicResource Muted}"/>
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <Separator/>
+                  <MenuItem Header="Add to Collection"
+                            ItemsSource="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).Collections}"
+                            IsVisible="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).Collections.Count}">
+                    <MenuItem.Styles>
+                      <Style Selector="MenuItem > MenuItem">
+                        <Setter Property="Header" Value="{ReflectionBinding Name}"/>
+                        <Setter Property="Command" Value="{ReflectionBinding $parent[ContextMenu].DataContext.ToggleCollectionCommand}"/>
+                        <Setter Property="CommandParameter" Value="{ReflectionBinding .}"/>
+                      </Style>
+                    </MenuItem.Styles>
+                  </MenuItem>
+                  <MenuItem Header="New Collection..."
+                            Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).NewCollectionForGameCommand}"
+                            CommandParameter="{Binding}">
+                    <MenuItem.Icon>
+                      <PathIcon Data="{StaticResource IconPlus}" Width="11" Height="11" Foreground="{DynamicResource Muted}"/>
                     </MenuItem.Icon>
                   </MenuItem>
                   <Separator/>
@@ -757,4 +829,29 @@
       <TextBlock Text="{Binding Status}" FontSize="11" Classes="muted"/>
     </Border>
   </Grid>
+
+    <!-- New collection prompt -->
+    <Border IsVisible="{Binding ShowNewCollection}" Background="#A6000000"
+            HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+      <Border Width="400" Background="{DynamicResource BgElevated}" CornerRadius="12"
+              BorderBrush="{DynamicResource LineBright}" BorderThickness="1"
+              BoxShadow="0 16 48 #66000000" Padding="24"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="3">
+            <TextBlock Text="NEW COLLECTION" Classes="eyebrow"/>
+            <TextBlock Text="Group games your own way" Classes="h3"/>
+          </StackPanel>
+          <TextBlock TextWrapping="Wrap" FontSize="11.5" Classes="muted"
+                     Text="Backlog, Finished, Co-op night — whatever grouping is useful to you. A collection follows a game across every store it is found on."/>
+          <TextBox Watermark="Collection name" Text="{Binding NewCollectionName}" FontSize="13"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Classes="Ghost" Content="Cancel" Command="{Binding CancelNewCollectionCommand}"/>
+            <Button Classes="Accent" Content="Create" Command="{Binding ConfirmNewCollectionCommand}"
+                    IsDefault="True"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+  </Panel>
 </UserControl>

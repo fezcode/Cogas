@@ -53,24 +53,76 @@
 
           <!-- Middle: Full-Height Navigation Menu -->
           <ScrollViewer Grid.Row="1" Margin="0,10,0,10">
-            <ListBox Classes="nav"
-                     ItemsSource="{Binding NavItems}"
-                     SelectedItem="{Binding SelectedNav}"
-                     Background="Transparent"
-                     Margin="12,0">
-              <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:NavItem">
-                  <Grid ColumnDefinitions="Auto,Auto,*,Auto" VerticalAlignment="Center">
-                    <Rectangle Classes="ind" Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Margin="0,0,8,0"/>
-                    <PathIcon Grid.Column="1" Data="{Binding Icon}" Width="15" Height="15"
-                              Margin="0,0,10,0" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="13" VerticalAlignment="Center"/>
-                    <PathIcon Grid.Column="3" Classes="chevron" Data="{StaticResource IconChevronRight}"
-                              Width="10" Height="10" Margin="4,0,2,0" VerticalAlignment="Center"/>
-                  </Grid>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
+            <StackPanel>
+              <ListBox Classes="nav"
+                       ItemsSource="{Binding NavItems}"
+                       SelectedItem="{Binding SelectedNav}"
+                       Background="Transparent"
+                       Margin="12,0">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:NavItem">
+                    <Grid ColumnDefinitions="Auto,Auto,*,Auto" VerticalAlignment="Center">
+                      <Rectangle Classes="ind" Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Margin="0,0,8,0"/>
+                      <PathIcon Grid.Column="1" Data="{Binding Icon}" Width="15" Height="15"
+                                Margin="0,0,10,0" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="13" VerticalAlignment="Center"/>
+                      <PathIcon Grid.Column="3" Classes="chevron" Data="{StaticResource IconChevronRight}"
+                                Width="10" Height="10" Margin="4,0,2,0" VerticalAlignment="Center"/>
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+
+              <!-- Collections. The header collapses the list; the state is remembered. -->
+              <Grid ColumnDefinitions="*,Auto" Margin="12,20,18,6">
+                <Button Classes="CollectionHeader" Command="{Binding ToggleCollectionsCommand}"
+                        HorizontalAlignment="Stretch"
+                        ToolTip.Tip="Show or hide collections">
+                  <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <PathIcon Classes="twisty" Classes.collapsed="{Binding !CollectionsExpanded}"
+                              Data="{StaticResource IconChevronRight}"
+                              Width="9" Height="9" Foreground="#7F9489" VerticalAlignment="Center"/>
+                    <TextBlock Text="COLLECTIONS" FontSize="9" FontWeight="Bold" LetterSpacing="1.4"
+                               Foreground="#7F9489" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+                <Button Grid.Column="1" Classes="Icon" Padding="4" Command="{Binding NewCollectionCommand}"
+                        ToolTip.Tip="New collection">
+                  <PathIcon Data="{StaticResource IconPlus}" Width="10" Height="10" Foreground="#7F9489"/>
+                </Button>
+              </Grid>
+
+              <TextBlock Text="Group games your own way — right-click any game to add it."
+                         FontSize="10.5" Foreground="#5F7268" TextWrapping="Wrap"
+                         Margin="24,0,18,8"
+                         IsVisible="{Binding !HasCollections}"/>
+
+              <ItemsControl ItemsSource="{Binding Collections}" Margin="12,0"
+                            IsVisible="{Binding CollectionsExpanded}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:CollectionViewModel">
+                    <Button Classes="Collection" HorizontalAlignment="Stretch"
+                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenCollectionCommand}"
+                            CommandParameter="{Binding}">
+                      <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+                        <!-- Fixed-width slot so the label does not shift when the
+                             active marker appears. -->
+                        <Panel Width="3" Height="14" Margin="0,0,11,0">
+                          <Rectangle RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource Cyan}"
+                                     IsVisible="{Binding IsActive}"/>
+                        </Panel>
+                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="12.5"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <Border Grid.Column="2" Background="#1AFFFFFF" CornerRadius="4" Padding="5,1">
+                          <TextBlock Text="{Binding CountText}" FontSize="10" Classes="mono"
+                                     Foreground="#A8BBB1"/>
+                        </Border>
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
           </ScrollViewer>
 
           <!-- Bottom: About Action, Spectrum Bar & Status Footer -->
@@ -96,7 +148,11 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:PlatformSwatchViewModel">
                     <!-- Transparent padded hit area so the 3.5px stripe is easy to hover -->
+                    <!-- A Border rather than a Button: a Button's content presenter
+                         refuses to stretch the stripe and collapses it to a dot, so
+                         the click is handled in code-behind instead. -->
                     <Border Background="Transparent" Padding="1.5,5" Cursor="Hand"
+                            PointerPressed="OnSpectrumStripePressed"
                             ToolTip.Placement="Top" ToolTip.VerticalOffset="-4">
                       <ToolTip.Tip>
                         <StackPanel Orientation="Horizontal" Spacing="9" Margin="2">
@@ -107,6 +163,8 @@
                           <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="12.5"/>
                             <TextBlock Text="{Binding CountText}" FontSize="10.5" Classes="muted"/>
+                            <TextBlock Text="Click to filter the library" FontSize="10" Classes="dim"
+                                       Margin="0,2,0,0"/>
                           </StackPanel>
                         </StackPanel>
                       </ToolTip.Tip>

@@ -20,6 +20,66 @@ public sealed class LibraryViewModel : ViewModelBase
     /// <summary>Games in the library after the last scan, before any filtering.</summary>
     public int TotalGames => _all.Count;
 
+    // ---- collections ----
+
+    public ObservableCollection<CollectionViewModel> Collections { get; } = new();
+
+    /// <summary>Raised when collections change, so the sidebar can re-render.</summary>
+    public event Action? CollectionsChanged;
+
+    CollectionViewModel? _activeCollection;
+    /// <summary>When set, the library shows only games in this collection.</summary>
+    public CollectionViewModel? ActiveCollection
+    {
+        get => _activeCollection;
+        set
+        {
+            foreach (var c in Collections) c.IsActive = ReferenceEquals(c, value);
+            this.RaiseAndSetIfChanged(ref _activeCollection, value);
+            this.RaisePropertyChanged(nameof(HasActiveCollection));
+            this.RaisePropertyChanged(nameof(ActiveCollectionName));
+            ApplyFilter();
+        }
+    }
+
+    public bool HasActiveCollection => ActiveCollection != null;
+    public string ActiveCollectionName => ActiveCollection?.Name ?? "";
+
+    public void ReloadCollections()
+    {
+        var active = ActiveCollection?.Id;
+        var memberships = _services.Collections.Memberships();
+
+        Collections.Clear();
+        foreach (var c in _services.Collections.All())
+            Collections.Add(new CollectionViewModel(c));
+
+        // Re-stamp membership onto the scanned games.
+        foreach (var game in _all)
+        {
+            game.CollectionIds.Clear();
+            var key = TitleNormalizer.Normalize(game.Title);
+            foreach (var (id, titles) in memberships)
+                if (titles.Contains(key))
+                    game.CollectionIds.Add(id);
+            game.CollectionNameLookup = () => Collections
+                .Where(c => game.CollectionIds.Contains(c.Id))
+                .Select(c => c.Name);
+            game.ToggleCollectionCommand ??=
+                ReactiveCommand.Create<CollectionViewModel>(c => ToggleCollection(game, c));
+            game.RaiseCollectionsChanged();
+        }
+
+        _activeCollection = active == null ? null : Collections.FirstOrDefault(c => c.Id == active);
+        foreach (var c in Collections) c.IsActive = _activeCollection != null && c.Id == _activeCollection.Id;
+        this.RaisePropertyChanged(nameof(ActiveCollection));
+        this.RaisePropertyChanged(nameof(HasActiveCollection));
+        this.RaisePropertyChanged(nameof(ActiveCollectionName));
+
+        CollectionsChanged?.Invoke();
+        ApplyFilter();
+    }
+
     public ObservableCollection<GameItemViewModel> Items { get; } = new();
 
     public List<string> Filters { get; } = new()
@@ -89,6 +149,15 @@ public sealed class LibraryViewModel : ViewModelBase
     public ReactiveCommand<GameItemViewModel, Unit> SetCoverCommand { get; }
     public ReactiveCommand<GameItemViewModel, Unit> ClearCoverCommand { get; }
 
+    // Collections. These take the game as a parameter for the same reason the cover
+    // commands do: a right-click does not move the selection.
+    public ReactiveCommand<GameItemViewModel, Unit> NewCollectionForGameCommand { get; }
+    public ReactiveCommand<Unit, Unit> NewCollectionCommand { get; }
+    public ReactiveCommand<Unit, Unit> ConfirmNewCollectionCommand { get; }
+    public ReactiveCommand<Unit, Unit> CancelNewCollectionCommand { get; }
+    public ReactiveCommand<CollectionViewModel, Unit> DeleteCollectionCommand { get; }
+    public ReactiveCommand<Unit, Unit> ClearCollectionFilterCommand { get; }
+
     public LibraryViewModel(AppServices services)
     {
         _services = services;
@@ -100,6 +169,23 @@ public sealed class LibraryViewModel : ViewModelBase
         SetViewModeCommand = ReactiveCommand.Create<string>(mode => { ViewMode = mode; });
         SetCoverCommand = ReactiveCommand.CreateFromTask<GameItemViewModel>(SetCoverAsync);
         ClearCoverCommand = ReactiveCommand.CreateFromTask<GameItemViewModel>(ClearCoverAsync);
+
+        NewCollectionForGameCommand = ReactiveCommand.Create<GameItemViewModel>(game =>
+        {
+            _pendingCollectionGame = game;
+            NewCollectionName = "";
+            ShowNewCollection = true;
+        });
+        NewCollectionCommand = ReactiveCommand.Create(() =>
+        {
+            _pendingCollectionGame = null;
+            NewCollectionName = "";
+            ShowNewCollection = true;
+        });
+        ConfirmNewCollectionCommand = ReactiveCommand.Create(ConfirmNewCollection);
+        CancelNewCollectionCommand = ReactiveCommand.Create(() => { ShowNewCollection = false; });
+        DeleteCollectionCommand = ReactiveCommand.Create<CollectionViewModel>(DeleteCollection);
+        ClearCollectionFilterCommand = ReactiveCommand.Create(() => { ActiveCollection = null; });
 
         this.WhenAnyValue(x => x.SearchText, x => x.SelectedFilter, x => x.InstalledOnly, x => x.SelectedSort)
             .Throttle(TimeSpan.FromMilliseconds(80), RxApp.MainThreadScheduler)
@@ -130,6 +216,8 @@ public sealed class LibraryViewModel : ViewModelBase
                      + (warnings.Count > 0 ? " · " + string.Join(" · ", warnings) : "");
 
             _services.Settings.LastLibraryScanUtc = DateTime.UtcNow;
+
+            ReloadCollections();
 
             ScanCompleted?.Invoke(items
                 .SelectMany(i => i.Sources)
@@ -179,6 +267,9 @@ public sealed class LibraryViewModel : ViewModelBase
     {
         IEnumerable<GameItemViewModel> q = _all;
 
+        if (ActiveCollection is { } collection)
+            q = q.Where(i => i.CollectionIds.Contains(collection.Id));
+
         // Platform Filter
         if (!string.Equals(SelectedFilter, "All", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(SelectedFilter, "All Platforms", StringComparison.OrdinalIgnoreCase))
@@ -214,7 +305,7 @@ public sealed class LibraryViewModel : ViewModelBase
         foreach (var i in q) Items.Add(i);
     }
 
-    static bool MatchesSource(Models.GameSource source, string filter)
+    public static bool MatchesSource(Models.GameSource source, string filter)
     {
         return filter.ToLowerInvariant() switch
         {
@@ -254,6 +345,69 @@ public sealed class LibraryViewModel : ViewModelBase
         if (game == null) return;
         _services.Db.CustomAdd(game);
         await RescanAsync();
+    }
+
+    // ---- collection editing ----
+
+    GameItemViewModel? _pendingCollectionGame;
+
+    bool _showNewCollection;
+    public bool ShowNewCollection
+    {
+        get => _showNewCollection;
+        private set => this.RaiseAndSetIfChanged(ref _showNewCollection, value);
+    }
+
+    string _newCollectionName = "";
+    public string NewCollectionName
+    {
+        get => _newCollectionName;
+        set => this.RaiseAndSetIfChanged(ref _newCollectionName, value);
+    }
+
+    void ConfirmNewCollection()
+    {
+        try
+        {
+            var created = _services.Collections.Create(NewCollectionName);
+            if (_pendingCollectionGame is { } game)
+                _services.Collections.Add(created.Id, game.Title);
+
+            ShowNewCollection = false;
+            _pendingCollectionGame = null;
+            ReloadCollections();
+            Status = $"Collection '{created.Name}' created.";
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+        }
+    }
+
+    void DeleteCollection(CollectionViewModel? c)
+    {
+        if (c == null) return;
+        if (ActiveCollection?.Id == c.Id) ActiveCollection = null;
+        _services.Collections.Delete(c.Id);
+        ReloadCollections();
+        Status = $"Collection '{c.Name}' deleted. The games themselves are untouched.";
+    }
+
+    /// <summary>Adds or removes the game depending on whether it is already a member.</summary>
+    public void ToggleCollection(GameItemViewModel? game, CollectionViewModel? collection)
+    {
+        if (game == null || collection == null) return;
+        if (game.CollectionIds.Contains(collection.Id))
+        {
+            _services.Collections.Remove(collection.Id, game.Title);
+            Status = $"Removed '{game.Title}' from {collection.Name}.";
+        }
+        else
+        {
+            _services.Collections.Add(collection.Id, game.Title);
+            Status = $"Added '{game.Title}' to {collection.Name}.";
+        }
+        ReloadCollections();
     }
 
     async Task SetCoverAsync(GameItemViewModel? sel)

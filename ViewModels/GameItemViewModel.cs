@@ -202,6 +202,25 @@ public sealed class GameItemViewModel : ViewModelBase
 
     public bool HasCustomCover => !string.IsNullOrEmpty(CustomCoverPath);
 
+    /// <summary>Ids of the collections this game belongs to, as of the last scan.</summary>
+    public HashSet<long> CollectionIds { get; } = new();
+
+    /// <summary>
+    /// Toggles this game in a collection. It lives on the game rather than the library
+    /// so a context menu can pass the collection as its parameter while the game comes
+    /// from the menu's own data context — a menu item can only carry one parameter.
+    /// </summary>
+    public ReactiveCommand<CollectionViewModel, Unit>? ToggleCollectionCommand { get; set; }
+
+    public bool IsInCollection(CollectionViewModel c) => CollectionIds.Contains(c.Id);
+
+    public void RaiseCollectionsChanged() => this.RaisePropertyChanged(nameof(CollectionNames));
+
+    /// <summary>Set by the library so the drawer can list membership without a lookup.</summary>
+    public Func<IEnumerable<string>>? CollectionNameLookup { get; set; }
+
+    public IEnumerable<string> CollectionNames => CollectionNameLookup?.Invoke() ?? Enumerable.Empty<string>();
+
     /// <summary>What to actually draw: the override if there is one, else the store's art.</summary>
     public string? EffectiveCoverUrl => CustomCoverPath ?? Item.CoverUrl;
 

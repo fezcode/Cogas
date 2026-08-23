@@ -15,6 +15,7 @@ public sealed class AppServices
     public ReviewService Reviews { get; }
     public MsStoreCatalog MsStore { get; }
     public CoverArtService CoverArt { get; }
+    public CollectionService Collections { get; }
     public IReadOnlyList<IGameProvider> Providers { get; }
 
     /// <summary>Folder holding the SQLite database and the cover-art cache.</summary>
@@ -38,6 +39,7 @@ public sealed class AppServices
         Reviews = new ReviewService(Db, Settings, new WikidataScores());
         MsStore = new MsStoreCatalog(Db, Settings);
         CoverArt = new CoverArtService(Db, DataDir);
+        Collections = new CollectionService(Db);
 
         var reg = new WindowsRegistryReader();
         var steam = new SteamWebApi();

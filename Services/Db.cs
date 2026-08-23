@@ -66,6 +66,17 @@ public sealed class Db
                 history_low REAL,
                 at_target INTEGER NOT NULL DEFAULT 0,
                 added_utc TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS collections(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                created_utc TEXT NOT NULL);
+            -- Membership keys on normalized title, like cover overrides, so a game
+            -- stays in its collections across rescans and however many stores sell it.
+            CREATE TABLE IF NOT EXISTS collection_games(
+                collection_id INTEGER NOT NULL,
+                title_norm TEXT NOT NULL,
+                added_utc TEXT NOT NULL,
+                PRIMARY KEY(collection_id, title_norm));
             CREATE TABLE IF NOT EXISTS cover_overrides(
                 title_norm TEXT PRIMARY KEY,
                 cover_path TEXT NOT NULL,
@@ -243,6 +254,48 @@ public sealed class Db
 
     /// <summary>Drops every cached review score so the next scan re-fetches them.</summary>
     public void ReviewClear() => Exec("DELETE FROM review_scores");
+
+    // ---- collections ----
+
+    public List<(long Id, string Name)> CollectionsAll() => Query(
+        "SELECT id, name FROM collections ORDER BY name COLLATE NOCASE",
+        r => (r.GetInt64(0), r.GetString(1)));
+
+    public long CollectionCreate(string name)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText =
+            "INSERT INTO collections(name, created_utc) VALUES(@n, @d); SELECT last_insert_rowid();";
+        cmd.Parameters.AddWithValue("@n", name);
+        cmd.Parameters.AddWithValue("@d", DateTime.UtcNow.ToString("o"));
+        return (long)(cmd.ExecuteScalar() ?? 0L);
+    }
+
+    public void CollectionRename(long id, string name) =>
+        Exec("UPDATE collections SET name=@n WHERE id=@i", ("@i", id), ("@n", name));
+
+    public void CollectionDelete(long id)
+    {
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        Exec(c, "DELETE FROM collection_games WHERE collection_id=@i", ("@i", id));
+        Exec(c, "DELETE FROM collections WHERE id=@i", ("@i", id));
+        tx.Commit();
+    }
+
+    /// <summary>Every membership pair, for building the in-memory view after a scan.</summary>
+    public List<(long CollectionId, string TitleNorm)> CollectionMemberships() => Query(
+        "SELECT collection_id, title_norm FROM collection_games",
+        r => (r.GetInt64(0), r.GetString(1)));
+
+    public void CollectionAddGame(long id, string titleNorm) => Exec(
+        "INSERT OR IGNORE INTO collection_games(collection_id, title_norm, added_utc) VALUES(@i, @t, @d)",
+        ("@i", id), ("@t", titleNorm), ("@d", DateTime.UtcNow.ToString("o")));
+
+    public void CollectionRemoveGame(long id, string titleNorm) => Exec(
+        "DELETE FROM collection_games WHERE collection_id=@i AND title_norm=@t",
+        ("@i", id), ("@t", titleNorm));
 
     // ---- custom cover art ----
 

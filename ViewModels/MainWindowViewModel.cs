@@ -1,4 +1,5 @@
-﻿using System.Reactive;
+﻿using System.Collections.ObjectModel;
+using System.Reactive;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Cogas.Models;
@@ -122,6 +123,36 @@ public sealed class MainWindowViewModel : ViewModelBase
         private set => this.RaiseAndSetIfChanged(ref _showAbout, value);
     }
 
+    /// <summary>Sidebar collection list, owned by the library.</summary>
+    public ObservableCollection<CollectionViewModel> Collections => Library.Collections;
+
+    public ReactiveCommand<CollectionViewModel, Unit> OpenCollectionCommand { get; }
+    public ReactiveCommand<Unit, Unit> NewCollectionCommand { get; }
+
+    bool _hasCollections;
+    public bool HasCollections
+    {
+        get => _hasCollections;
+        private set => this.RaiseAndSetIfChanged(ref _hasCollections, value);
+    }
+
+    bool _collectionsExpanded = true;
+    /// <summary>Collapsed state persists, so a long list stays out of the way.</summary>
+    public bool CollectionsExpanded
+    {
+        get => _collectionsExpanded;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _collectionsExpanded, value);
+            _services.Settings.CollectionsExpanded = value;
+        }
+    }
+
+    public ReactiveCommand<Unit, Unit> ToggleCollectionsCommand { get; }
+
+    /// <summary>Clicking a spectrum stripe filters the library to that platform.</summary>
+    public ReactiveCommand<PlatformSwatchViewModel, Unit> FilterByPlatformCommand { get; }
+
     public ReactiveCommand<Unit, Unit> OpenAboutCommand { get; }
     public ReactiveCommand<Unit, Unit> CloseAboutCommand { get; }
     public ReactiveCommand<Unit, Unit> OpenProjectCommand { get; }
@@ -162,6 +193,32 @@ public sealed class MainWindowViewModel : ViewModelBase
             RefreshSyncText();
         };
         Library.MetadataCompleted += RefreshSyncText;
+        Library.CollectionsChanged += () => HasCollections = Library.Collections.Count > 0;
+
+        _collectionsExpanded = services.Settings.CollectionsExpanded;
+        ToggleCollectionsCommand = ReactiveCommand.Create(() =>
+        {
+            CollectionsExpanded = !CollectionsExpanded;
+        });
+
+        OpenCollectionCommand = ReactiveCommand.Create<CollectionViewModel>(c =>
+        {
+            Library.ActiveCollection = c;
+            SelectedNav = NavItems.First(n => n.Vm == Library);
+        });
+        NewCollectionCommand = ReactiveCommand.Create(() =>
+        {
+            Library.NewCollectionCommand.Execute().Subscribe();
+            SelectedNav = NavItems.First(n => n.Vm == Library);
+        });
+
+        FilterByPlatformCommand = ReactiveCommand.Create<PlatformSwatchViewModel>(swatch =>
+        {
+            Library.ActiveCollection = null;
+            Library.SelectedFilter = Library.Filters
+                .FirstOrDefault(f => LibraryViewModel.MatchesSource(swatch.Source, f)) ?? "All Platforms";
+            SelectedNav = NavItems.First(n => n.Vm == Library);
+        });
 
         // Vector SVG geometries (Linear/Lucide standard).
         NavItems = new List<NavItem>

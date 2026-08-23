@@ -369,6 +369,47 @@
         </Style>
 
         <!-- Sidebar About Button -->
+        <!-- Sidebar collections header: a twisty that points down when expanded -->
+        <Style Selector="Button.CollectionHeader">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="12,3"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        </Style>
+        <Style Selector="Button.CollectionHeader:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SidebarHover}"/>
+        </Style>
+        <Style Selector="PathIcon.twisty">
+            <Setter Property="RenderTransform" Value="rotate(90deg)"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="PathIcon.twisty.collapsed">
+            <Setter Property="RenderTransform" Value="rotate(0deg)"/>
+        </Style>
+
+        <!-- Sidebar collection row -->
+        <Style Selector="Button.Collection">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="12,7"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Foreground" Value="#D0E3DA"/>
+        </Style>
+        <Style Selector="Button.Collection:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SidebarHover}"/>
+        </Style>
+        <Style Selector="Button.Collection TextBlock">
+            <Setter Property="Foreground" Value="#D0E3DA"/>
+        </Style>
+
         <Style Selector="Button.SidebarAbout">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>

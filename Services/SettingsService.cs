@@ -69,6 +69,13 @@ public sealed class SettingsService
     public string? ItadKey { get => GetSecret("itad_key"); set => SetSecret("itad_key", value); }
     public string? RawgKey { get => GetSecret("rawg_key"); set => SetSecret("rawg_key", value); }
 
+    /// <summary>Whether the sidebar's collections list is expanded.</summary>
+    public bool CollectionsExpanded
+    {
+        get => Get("collections_expanded") != "0";
+        set => Set("collections_expanded", value ? "1" : "0");
+    }
+
     /// <summary>When the installed-game scan last completed.</summary>
     public DateTime? LastLibraryScanUtc
     {
