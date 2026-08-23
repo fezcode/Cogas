@@ -13,6 +13,7 @@
         MinWidth="980" MinHeight="620"
         WindowStartupLocation="CenterScreen"
         TransparencyLevelHint="Mica, AcrylicBlur, Blur"
+        RenderOptions.TextRenderingMode="Antialias"
         Background="Transparent"
         TransparencyBackgroundFallback="Transparent"
         ExtendClientAreaToDecorationsHint="True"

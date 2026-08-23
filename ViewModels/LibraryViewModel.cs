@@ -100,8 +100,19 @@ public sealed class LibraryViewModel : ViewModelBase
         "Platform / Store",
     };
 
+    /// <summary>Drives the search box's own placeholder — see the note in App.axaml.</summary>
+    public bool SearchIsEmpty => string.IsNullOrEmpty(SearchText);
+
     string _searchText = "";
-    public string SearchText { get => _searchText; set => this.RaiseAndSetIfChanged(ref _searchText, value); }
+    public string SearchText
+    {
+        get => _searchText;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _searchText, value);
+            this.RaisePropertyChanged(nameof(SearchIsEmpty));
+        }
+    }
 
     string _selectedFilter = "All Platforms";
     public string SelectedFilter { get => _selectedFilter; set => this.RaiseAndSetIfChanged(ref _selectedFilter, value); }

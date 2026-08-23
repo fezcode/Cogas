@@ -447,6 +447,14 @@
                 </Transitions>
             </Setter>
         </Style>
+        <!-- Fluent renders the watermark at a fixed 50% opacity set as a local value in
+             its template, which a style cannot override — so the effective colour is
+             always the chosen ink blended halfway into the background, capping contrast
+             near 4:1 even with black. Text is therefore the darkest useful choice here.
+             Inputs where the hint really matters overlay their own placeholder instead. -->
+        <Style Selector="TextBox /template/ TextBlock#PART_Watermark">
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+        </Style>
         <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement">
             <Setter Property="BorderBrush" Value="{DynamicResource LineBright}"/>
             <Setter Property="Background" Value="{DynamicResource Surface}"/>

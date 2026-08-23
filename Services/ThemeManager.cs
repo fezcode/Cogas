@@ -80,12 +80,15 @@ public static class ThemeManager
                  })
             SetBrush(res, key, theme.Text);
 
+        // Placeholders take Muted, not Dim. Dim is tuned for decorative captions and
+        // lands around 2.8:1 on a light canvas — legible enough for a hint you already
+        // know, not for one you are reading for the first time.
         foreach (var key in new[]
                  {
                      "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver",
                      "TextControlPlaceholderForegroundFocused", "ComboBoxPlaceHolderForeground",
                  })
-            SetBrush(res, key, theme.Dim);
+            SetBrush(res, key, theme.Muted);
 
         foreach (var key in new[]
                  {
