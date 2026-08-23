@@ -235,10 +235,33 @@ public sealed class GameItemViewModel : ViewModelBase
         }
     }
 
+    int _launchCount;
+    /// <summary>How many times Cogas has launched this game.</summary>
+    public int LaunchCount
+    {
+        get => _launchCount;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _launchCount, value);
+            this.RaisePropertyChanged(nameof(LastPlayedText));
+        }
+    }
+
     public bool HasBeenPlayed => LastPlayedUtc != null;
 
-    public string LastPlayedText =>
-        LastPlayedUtc is { } t ? $"Played {RelativeTime.Describe(t)}" : "";
+    /// <summary>
+    /// Null rather than empty when the game has never been launched — an empty string
+    /// still renders an empty tooltip box.
+    /// </summary>
+    public string? LastPlayedText
+    {
+        get
+        {
+            if (LastPlayedUtc is not { } t) return null;
+            var when = $"Played {RelativeTime.Describe(t)}";
+            return LaunchCount > 1 ? $"{when} · {LaunchCount} launches" : when;
+        }
+    }
 
     /// <summary>
     /// Toggles this game in a collection. It lives on the game rather than the library

@@ -263,10 +263,14 @@ public sealed class LibraryViewModel : ViewModelBase
 
             _services.Settings.LastLibraryScanUtc = DateTime.UtcNow;
 
-            var lastPlayed = _services.PlayHistory.LastPlayedByTitle();
+            var history = _services.PlayHistory.Recent()
+                .ToDictionary(r => r.TitleNorm, r => r, StringComparer.Ordinal);
             foreach (var game in _all)
-                if (lastPlayed.TryGetValue(TitleNormalizer.Normalize(game.Title), out var played))
-                    game.LastPlayedUtc = played;
+            {
+                if (!history.TryGetValue(TitleNormalizer.Normalize(game.Title), out var played)) continue;
+                game.LastPlayedUtc = played.LastPlayedUtc;
+                game.LaunchCount = played.LaunchCount;
+            }
 
             ReloadCollections();
             RefreshRecentlyPlayed();
@@ -392,6 +396,10 @@ public sealed class LibraryViewModel : ViewModelBase
         {
             Launcher.Launch(entry);
             _services.PlayHistory.Record(game.Title);
+            // Update the game in place too: the sidebar shows it immediately, and
+            // without this its tooltip stayed blank until the next rescan.
+            game.LastPlayedUtc = DateTime.UtcNow;
+            game.LaunchCount++;
             RefreshRecentlyPlayed();
             Status = $"Launched '{entry.Title}' via {Models.GameSourceInfo.DisplayName(entry.Source)}.";
         }
