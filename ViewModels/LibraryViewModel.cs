@@ -16,6 +16,9 @@ public sealed class LibraryViewModel : ViewModelBase
     /// <summary>Raised after every scan with the per-platform game counts.</summary>
     public event Action<Dictionary<Models.GameSource, int>>? ScanCompleted;
 
+    /// <summary>Games in the library after the last scan, before any filtering.</summary>
+    public int TotalGames => _all.Count;
+
     public ObservableCollection<GameItemViewModel> Items { get; } = new();
 
     public List<string> Filters { get; } = new()

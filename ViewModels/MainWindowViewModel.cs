@@ -107,6 +107,31 @@ public sealed class MainWindowViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> ConfirmDiscardAndLeaveCommand { get; }
     public ReactiveCommand<Unit, Unit> CancelUnsavedPromptCommand { get; }
 
+    // ---- About panel ----
+
+    bool _showAbout;
+    public bool ShowAbout
+    {
+        get => _showAbout;
+        private set => this.RaiseAndSetIfChanged(ref _showAbout, value);
+    }
+
+    public ReactiveCommand<Unit, Unit> OpenAboutCommand { get; }
+    public ReactiveCommand<Unit, Unit> CloseAboutCommand { get; }
+    public ReactiveCommand<Unit, Unit> OpenProjectCommand { get; }
+
+    public List<CreditViewModel> Credits { get; } = CreditViewModel.All();
+
+    public string AboutVersionText { get; }
+    public string AboutRuntimeText { get; }
+
+    string _librarySummary = "Scanning your platforms…";
+    public string LibrarySummary
+    {
+        get => _librarySummary;
+        private set => this.RaiseAndSetIfChanged(ref _librarySummary, value);
+    }
+
     public MainWindowViewModel(AppServices services)
     {
         _services = services;
@@ -120,6 +145,14 @@ public sealed class MainWindowViewModel : ViewModelBase
         {
             foreach (var swatch in Spectrum)
                 swatch.Count = counts.TryGetValue(swatch.Source, out var n) ? n : 0;
+
+            var platforms = counts.Count(kv => kv.Value > 0);
+            var games = Library.TotalGames;
+            LibrarySummary = games == 0
+                ? "No games found yet — try Rescan from the Library."
+                : $"{games} {(games == 1 ? "game" : "games")} from " +
+                  $"{platforms} {(platforms == 1 ? "platform" : "platforms")}";
+
             RefreshSyncText();
         };
         Library.MetadataCompleted += RefreshSyncText;
@@ -138,6 +171,13 @@ public sealed class MainWindowViewModel : ViewModelBase
 
         var version = typeof(MainWindowViewModel).Assembly.GetName().Version;
         VersionText = $"v{version?.ToString(3) ?? "dev"}";
+        AboutVersionText = $"Version {version?.ToString(3) ?? "dev"}";
+        AboutRuntimeText = $".NET {Environment.Version.ToString(3)} · Avalonia UI";
+
+        OpenAboutCommand = ReactiveCommand.Create(() => { ShowAbout = true; });
+        CloseAboutCommand = ReactiveCommand.Create(() => { ShowAbout = false; });
+        OpenProjectCommand = ReactiveCommand.Create(() =>
+            Launcher.OpenUrl("https://github.com/fezcode/Cogas"));
 
         ConfirmSaveAndLeaveCommand = ReactiveCommand.Create(() =>
         {

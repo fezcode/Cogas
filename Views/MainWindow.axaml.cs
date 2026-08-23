@@ -45,9 +45,21 @@ public partial class MainWindow : Window
 
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
 
-    private async void OnAboutClick(object? sender, RoutedEventArgs e)
+    /// <summary>Clicking the dimmed backdrop closes About; clicks on the card itself do not.</summary>
+    private void OnAboutScrimPressed(object? sender, PointerPressedEventArgs e)
     {
-        var about = new AboutWindow();
-        await about.ShowDialog(this);
+        if (!ReferenceEquals(e.Source, sender)) return;
+        if (DataContext is ViewModels.MainWindowViewModel vm) vm.CloseAboutCommand.Execute().Subscribe();
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && DataContext is ViewModels.MainWindowViewModel { ShowAbout: true } vm)
+        {
+            vm.CloseAboutCommand.Execute().Subscribe();
+            e.Handled = true;
+            return;
+        }
+        base.OnKeyDown(e);
     }
 }
