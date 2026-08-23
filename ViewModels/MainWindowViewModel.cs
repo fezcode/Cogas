@@ -1,5 +1,6 @@
 ﻿using System.Reactive;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Cogas.Models;
 using Cogas.Services;
 using ReactiveUI;
@@ -49,6 +50,11 @@ public sealed class MainWindowViewModel : ViewModelBase
         get => _syncLabel;
         private set => this.RaiseAndSetIfChanged(ref _syncLabel, value);
     }
+
+    // The label is relative ("4 minutes ago"), so it has to be recomputed as time
+    // passes — without this it froze at whatever it said when the scan finished,
+    // which meant it read "just now" for the whole session.
+    readonly DispatcherTimer _syncClock;
 
     void RefreshSyncText()
     {
@@ -214,6 +220,10 @@ public sealed class MainWindowViewModel : ViewModelBase
         });
 
         RefreshSyncText();
+        _syncClock = new DispatcherTimer(
+            TimeSpan.FromSeconds(30), DispatcherPriority.Background, (_, _) => RefreshSyncText());
+        _syncClock.Start();
+
         _ = Library.RescanAsync(); // initial scan; errors land in the status bar
     }
 
