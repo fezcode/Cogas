@@ -10,7 +10,7 @@ comments  = "One library for every game store"
 
 [ui]
 # available themes: atelier, aurora, console, mica, vellum
-theme        = "vellum"
+theme        = "mica"
 window_title = "Cogas Setup"
 
 [install]
