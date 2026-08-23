@@ -58,7 +58,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         SyncTooltip =
             $"Games synced {RelativeTime.DescribeWithExact(games, "never")}\n" +
             $"Scores synced {RelativeTime.DescribeWithExact(scores, "never")}\n\n" +
-            "Scanned locally: Steam, Epic, GOG, Ubisoft, Battle.net, EA, Xbox / MS Store, Custom";
+            "Scanned locally: Steam, Epic, GOG, Ubisoft, Battle.net, EA, Xbox / Microsoft Store, Custom";
     }
 
     NavItem _selectedNav;

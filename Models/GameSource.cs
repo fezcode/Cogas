@@ -22,7 +22,9 @@ public static class GameSourceInfo
         GameSource.Ubisoft => "Ubisoft",
         GameSource.BattleNet => "Battle.net",
         GameSource.Ea => "EA",
-        GameSource.WindowsStore => "Xbox / MS Store",
+        // Short enough to fit a badge or chip; the platform covers Microsoft Store
+        // games generally, but "Xbox" is what people call it and what its mark shows.
+        GameSource.WindowsStore => "Xbox",
         GameSource.Custom => "Custom",
         _ => s.ToString(),
     };

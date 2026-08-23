@@ -23,7 +23,7 @@ public sealed class LibraryViewModel : ViewModelBase
 
     public List<string> Filters { get; } = new()
     {
-        "All Platforms", "Steam", "Xbox / MS Store", "EA App", "Epic Games", "GOG", "Ubisoft", "Battle.net", "Custom",
+        "All Platforms", "Steam", "Xbox", "EA App", "Epic Games", "GOG", "Ubisoft", "Battle.net", "Custom",
     };
 
     public List<string> SortOptions { get; } = new()
