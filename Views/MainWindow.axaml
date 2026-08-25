@@ -586,7 +586,7 @@
                   BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,1,0,0"
                   CornerRadius="0,0,15,15" Padding="28,14">
             <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="MIT licensed Â· Made by Fezcode" FontSize="11" Classes="dim"
+              <TextBlock Text="MIT licensed · Made by Fezcode" FontSize="11" Classes="dim"
                          VerticalAlignment="Center"/>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                 <Button Classes="Modern" Command="{Binding OpenProjectCommand}">
