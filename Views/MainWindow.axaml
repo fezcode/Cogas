@@ -114,8 +114,35 @@
                 </ItemsControl>
               </StackPanel>
 
+              <!-- Steam player card. Only appears once a key and id are configured and
+                   Steam answers; it is decoration, so any failure just hides it. -->
+              <Button Classes="SidebarAbout" Margin="12,16,18,0" HorizontalAlignment="Stretch"
+                      IsVisible="{Binding HasPlayer}"
+                      Command="{Binding OpenPlayerProfileCommand}"
+                      ToolTip.Tip="Open your Steam profile">
+                <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+                  <Border Width="28" Height="28" CornerRadius="14" ClipToBounds="True"
+                          Background="{DynamicResource SidebarHover}" Margin="0,0,9,0">
+                    <Image Source="{Binding PlayerAvatar}" Stretch="UniformToFill"/>
+                  </Border>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding PlayerName}" FontSize="12" FontWeight="SemiBold"
+                               Foreground="#D0E3DA" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="Steam" FontSize="9" Foreground="#7F9489" LetterSpacing="1"/>
+                  </StackPanel>
+                  <Border Grid.Column="2" Background="#1AFFFFFF" CornerRadius="9"
+                          Height="18" MinWidth="20" Padding="6,0" VerticalAlignment="Center"
+                          IsVisible="{Binding HasPlayerLevel}"
+                          ToolTip.Tip="Steam level">
+                    <TextBlock Text="{Binding PlayerLevelText}" FontSize="10" Classes="mono"
+                               Foreground="#A8BBB1"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Border>
+                </Grid>
+              </Button>
+
               <!-- Collections. The header collapses the list; the state is remembered. -->
-              <Grid ColumnDefinitions="*,Auto" Margin="12,20,18,6">
+              <Grid ColumnDefinitions="*,Auto,Auto" Margin="12,20,18,6">
                 <Button Classes="CollectionHeader" Command="{Binding ToggleCollectionsCommand}"
                         HorizontalAlignment="Stretch"
                         ToolTip.Tip="Show or hide collections">
@@ -127,7 +154,15 @@
                                Foreground="#7F9489" VerticalAlignment="Center"/>
                   </StackPanel>
                 </Button>
-                <Button Grid.Column="1" Classes="Icon" Padding="4" Command="{Binding NewCollectionCommand}"
+                <!-- One-way import of Steam's own categories; hidden when Steam is not
+                     installed on this machine. -->
+                <Button Grid.Column="1" Classes="Icon" Padding="4"
+                        Command="{Binding ImportSteamCategoriesCommand}"
+                        IsVisible="{Binding CanImportSteamCategories}"
+                        ToolTip.Tip="Import your Steam categories as collections">
+                  <PathIcon Data="{StaticResource IconStore}" Width="11" Height="11" Foreground="#7F9489"/>
+                </Button>
+                <Button Grid.Column="2" Classes="Icon" Padding="4" Command="{Binding NewCollectionCommand}"
                         ToolTip.Tip="New collection">
                   <PathIcon Data="{StaticResource IconPlus}" Width="10" Height="10" Foreground="#7F9489"/>
                 </Button>
@@ -145,6 +180,36 @@
                     <Button Classes="Collection" HorizontalAlignment="Stretch"
                             Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenCollectionCommand}"
                             CommandParameter="{Binding}">
+                      <!-- Right-click menu, matching the game tiles in the library. The
+                           commands hang off the row's own view model rather than an
+                           ancestor binding, because the menu opens in its own popup. -->
+                      <Button.ContextMenu>
+                        <ContextMenu>
+                          <MenuItem Header="Clear Filter" Command="{Binding ClearFilterCommand}"
+                                    IsVisible="{Binding IsActive}">
+                            <MenuItem.Icon>
+                              <PathIcon Data="{StaticResource IconClose}" Width="10" Height="10"
+                                        Foreground="{DynamicResource Muted}"/>
+                            </MenuItem.Icon>
+                          </MenuItem>
+                          <Separator IsVisible="{Binding IsActive}"/>
+                          <MenuItem Header="Rename..." Command="{Binding RenameCommand}"
+                                    CommandParameter="{Binding}">
+                            <MenuItem.Icon>
+                              <PathIcon Data="{StaticResource IconPencil}" Width="11" Height="11"
+                                        Foreground="{DynamicResource Muted}"/>
+                            </MenuItem.Icon>
+                          </MenuItem>
+                          <Separator/>
+                          <MenuItem Header="Delete Collection..." Command="{Binding DeleteCommand}"
+                                    CommandParameter="{Binding}">
+                            <MenuItem.Icon>
+                              <PathIcon Data="{StaticResource IconTrash}" Width="11" Height="11"
+                                        Foreground="{DynamicResource Red}"/>
+                            </MenuItem.Icon>
+                          </MenuItem>
+                        </ContextMenu>
+                      </Button.ContextMenu>
                       <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
                         <!-- Fixed-width slot so the label does not shift when the
                              active marker appears. -->
@@ -322,6 +387,72 @@
             <Button Classes="Ghost" Content="Stay on Settings" Command="{Binding CancelUnsavedPromptCommand}"/>
             <Button Classes="Modern" Content="Discard &amp; Leave" Command="{Binding ConfirmDiscardAndLeaveCommand}"/>
             <Button Classes="Accent" Content="Save &amp; Continue" Command="{Binding ConfirmSaveAndLeaveCommand}"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- ========================================================= -->
+    <!-- RENAME COLLECTION PROMPT                                  -->
+    <!-- Both collection prompts live here rather than in the       -->
+    <!-- library view: the sidebar is on screen on every page, so   -->
+    <!-- right-clicking a collection from Settings has to work too. -->
+    <!-- ========================================================= -->
+    <Border IsVisible="{Binding Library.ShowRenameCollection}" Background="#A6000000"
+            HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+      <Border Width="400" Background="{DynamicResource BgElevated}" CornerRadius="12"
+              BorderBrush="{DynamicResource LineBright}" BorderThickness="1"
+              BoxShadow="0 16 48 #66000000" Padding="24"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="3">
+            <TextBlock Text="RENAME COLLECTION" Classes="eyebrow"/>
+            <TextBlock Text="Give it a better name" Classes="h3"/>
+          </StackPanel>
+          <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted"
+                     Text="The games in the collection are not affected."/>
+          <TextBox Watermark="Collection name" Text="{Binding Library.RenameCollectionName}" FontSize="13"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Classes="Ghost" Content="Cancel"
+                    Command="{Binding Library.CancelRenameCollectionCommand}" IsCancel="True"/>
+            <Button Classes="Accent" Content="Rename"
+                    Command="{Binding Library.ConfirmRenameCollectionCommand}" IsDefault="True"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- ========================================================= -->
+    <!-- DELETE COLLECTION CONFIRMATION                            -->
+    <!-- ========================================================= -->
+    <Border IsVisible="{Binding Library.ShowDeleteCollection}" Background="#A6000000"
+            HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+      <Border Width="440" Background="{DynamicResource BgElevated}" CornerRadius="12"
+              BorderBrush="{DynamicResource LineBright}" BorderThickness="1"
+              BoxShadow="0 16 48 #66000000" Padding="24"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Spacing="18">
+          <Grid ColumnDefinitions="Auto,*">
+            <Border Width="42" Height="42" CornerRadius="21" Background="{DynamicResource RedMuted}"
+                    BorderBrush="{DynamicResource Red}" BorderThickness="1"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,14,0">
+              <PathIcon Data="{StaticResource IconTrash}" Width="18" Height="18"
+                        Foreground="{DynamicResource Red}"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+
+            <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+              <TextBlock Text="{Binding Library.DeleteCollectionTitle}" Classes="h2" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding Library.DeleteCollectionDetail}"
+                         FontSize="12" Classes="muted" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Grid>
+
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Classes="Ghost" Content="Cancel"
+                    Command="{Binding Library.CancelDeleteCollectionCommand}" IsCancel="True"/>
+            <Button Classes="Danger" Content="Delete Collection"
+                    Command="{Binding Library.ConfirmDeleteCollectionCommand}" IsDefault="True"/>
           </StackPanel>
         </StackPanel>
       </Border>

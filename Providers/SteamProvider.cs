@@ -16,9 +16,8 @@ public sealed class SteamProvider : IGameProvider
     public Task<List<GameEntry>> ScanInstalledAsync(CancellationToken ct = default) => Task.Run(() =>
     {
         var result = new List<GameEntry>();
-        var root = _reg.GetString(@"HKLM\SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath")
-                   ?? _reg.GetString(@"HKCU\SOFTWARE\Valve\Steam", "SteamPath");
-        if (root == null || !Directory.Exists(root)) return result;
+        var root = InstallRoot();
+        if (root == null) return result;
 
         foreach (var lib in GetLibraryFolders(root))
         {
@@ -39,6 +38,14 @@ public sealed class SteamProvider : IGameProvider
         }
         return result.DistinctBy(e => e.SourceId).ToList();
     }, ct);
+
+    /// <summary>Where Steam is installed, or null when it is not on this machine.</summary>
+    public string? InstallRoot()
+    {
+        var root = _reg.GetString(@"HKLM\SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath")
+                   ?? _reg.GetString(@"HKCU\SOFTWARE\Valve\Steam", "SteamPath");
+        return root != null && Directory.Exists(root) ? root : null;
+    }
 
     public static List<string> GetLibraryFolders(string steamRoot)
     {

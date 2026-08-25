@@ -9,6 +9,7 @@ public sealed class AppServices
     public SettingsService Settings { get; }
     public CoverCache Covers { get; }
     public LibraryService Library { get; }
+    public SteamWebApi Steam { get; }
     public ItadClient Itad { get; }
     public GogApi Gog { get; }
     public EpicApi Epic { get; }
@@ -16,6 +17,7 @@ public sealed class AppServices
     public MsStoreCatalog MsStore { get; }
     public CoverArtService CoverArt { get; }
     public CollectionService Collections { get; }
+    public AchievementService Achievements { get; }
     public PlayHistoryService PlayHistory { get; }
     public IReadOnlyList<IGameProvider> Providers { get; }
 
@@ -44,7 +46,8 @@ public sealed class AppServices
         PlayHistory = new PlayHistoryService(Db);
 
         var reg = new WindowsRegistryReader();
-        var steam = new SteamWebApi();
+        var steam = Steam = new SteamWebApi();
+        Achievements = new AchievementService(Db, Settings, steam);
         Gog = new GogApi();
         Epic = new EpicApi();
 

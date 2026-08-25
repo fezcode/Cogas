@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using System.Reactive;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Cogas.Models;
 using Cogas.Services;
@@ -151,6 +152,75 @@ public sealed class MainWindowViewModel : ViewModelBase
     public ReactiveCommand<GameItemViewModel, Unit> LaunchRecentCommand { get; }
 
     public ReactiveCommand<CollectionViewModel, Unit> OpenCollectionCommand { get; }
+    public ReactiveCommand<Unit, Unit> ImportSteamCategoriesCommand { get; }
+
+    /// <summary>Hides the import button on machines with no Steam install.</summary>
+    public bool CanImportSteamCategories => Library.CanImportSteamCategories;
+
+    // ---- Steam player card ----
+    //
+    // Cosmetic and entirely optional: without a configured key there is nothing to
+    // fetch, and the card simply stays hidden.
+
+    SteamPlayer? _player;
+    public SteamPlayer? Player
+    {
+        get => _player;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _player, value);
+            foreach (var p in new[]
+            {
+                nameof(HasPlayer), nameof(PlayerName), nameof(PlayerLevelText), nameof(HasPlayerLevel),
+            })
+                this.RaisePropertyChanged(p);
+        }
+    }
+
+    Bitmap? _playerAvatar;
+    public Bitmap? PlayerAvatar
+    {
+        get => _playerAvatar;
+        private set => this.RaiseAndSetIfChanged(ref _playerAvatar, value);
+    }
+
+    public bool HasPlayer => Player != null;
+    public string PlayerName => Player?.PersonaName ?? "";
+    public bool HasPlayerLevel => Player?.Level != null;
+    public string PlayerLevelText => Player?.Level is { } l ? l.ToString() : "";
+
+    public ReactiveCommand<Unit, Unit> OpenPlayerProfileCommand { get; }
+
+    async Task LoadPlayerAsync()
+    {
+        var key = _services.Settings.SteamApiKey;
+        var id = _services.Settings.SteamId;
+        if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(id)) return;
+
+        try
+        {
+            if (!id.All(char.IsDigit))
+                id = await _services.Steam.ResolveVanityAsync(key, id).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(id)) return;
+
+            var player = await _services.Steam.GetPlayerAsync(key, id).ConfigureAwait(false);
+            if (player == null) return;
+
+            var avatar = player.AvatarUrl == null
+                ? null
+                : await _services.Covers.GetAsync(player.AvatarUrl).ConfigureAwait(false);
+
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                Player = player;
+                PlayerAvatar = avatar;
+            });
+        }
+        catch
+        {
+            // A private profile, a bad key or no network: the card stays hidden.
+        }
+    }
     public ReactiveCommand<Unit, Unit> NewCollectionCommand { get; }
 
     bool _hasCollections;
@@ -243,6 +313,11 @@ public sealed class MainWindowViewModel : ViewModelBase
             Library.NewCollectionCommand.Execute().Subscribe();
             SelectedNav = NavItems.First(n => n.Vm == Library);
         });
+        ImportSteamCategoriesCommand = ReactiveCommand.Create(() =>
+        {
+            Library.ImportSteamCategoriesCommand.Execute().Subscribe();
+            SelectedNav = NavItems.First(n => n.Vm == Library);
+        });
 
         FilterByPlatformCommand = ReactiveCommand.Create<PlatformSwatchViewModel>(swatch =>
         {
@@ -273,6 +348,13 @@ public sealed class MainWindowViewModel : ViewModelBase
         CloseAboutCommand = ReactiveCommand.Create(() => { ShowAbout = false; });
         OpenProjectCommand = ReactiveCommand.Create(() =>
             Launcher.OpenUrl("https://github.com/fezcode/Cogas"));
+        OpenPlayerProfileCommand = ReactiveCommand.Create(() =>
+        {
+            if (Player?.ProfileUrl is { } u) Launcher.OpenUrl(u);
+        });
+
+        // Fire and forget: the card is decoration, and nothing else waits on it.
+        _ = LoadPlayerAsync();
 
         ConfirmSaveAndLeaveCommand = ReactiveCommand.Create(() =>
         {

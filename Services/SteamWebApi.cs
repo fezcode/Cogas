@@ -2,6 +2,28 @@ using System.Text.Json;
 
 namespace Cogas.Services;
 
+/// <summary>
+/// One game Steam says the account owns, with the playtime it reports alongside it.
+///
+/// Playtime is in minutes, as Steam sends it. <see cref="LastPlayedUtc"/> is null for a
+/// game that has never been started: Steam encodes that as rtime_last_played 0, which
+/// taken literally would date every unplayed game to 1970.
+/// </summary>
+public sealed record SteamOwnedGame(
+    string AppId,
+    string Title,
+    int PlaytimeMinutes,
+    int Playtime2WeeksMinutes,
+    DateTime? LastPlayedUtc);
+
+/// <summary>The account behind the API key: who it is, and what level Steam gives it.</summary>
+public sealed record SteamPlayer(
+    string SteamId,
+    string PersonaName,
+    string? AvatarUrl,
+    string? ProfileUrl,
+    int? Level);
+
 public sealed class SteamWebApi
 {
     public async Task<string?> ResolveVanityAsync(string apiKey, string vanity)
@@ -16,7 +38,7 @@ public sealed class SteamWebApi
             : null;
     }
 
-    public async Task<List<(string AppId, string Title)>> GetOwnedGamesAsync(string apiKey, string steamId64)
+    public async Task<List<SteamOwnedGame>> GetOwnedGamesAsync(string apiKey, string steamId64)
     {
         var url = "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/" +
                   $"?key={Uri.EscapeDataString(apiKey)}&steamid={Uri.EscapeDataString(steamId64)}" +
@@ -25,9 +47,9 @@ public sealed class SteamWebApi
         return ParseOwnedGames(json);
     }
 
-    public static List<(string AppId, string Title)> ParseOwnedGames(string json)
+    public static List<SteamOwnedGame> ParseOwnedGames(string json)
     {
-        var result = new List<(string, string)>();
+        var result = new List<SteamOwnedGame>();
         using var doc = JsonDocument.Parse(json);
         if (!doc.RootElement.TryGetProperty("response", out var resp) ||
             !resp.TryGetProperty("games", out var games) ||
@@ -39,9 +61,131 @@ public sealed class SteamWebApi
             if (!g.TryGetProperty("appid", out var idEl) || idEl.ValueKind != JsonValueKind.Number) continue;
             var name = g.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
             if (string.IsNullOrWhiteSpace(name)) continue;
-            result.Add((idEl.GetRawText(), name));
+            result.Add(new SteamOwnedGame(
+                idEl.GetRawText(),
+                name,
+                Minutes(g, "playtime_forever"),
+                Minutes(g, "playtime_2weeks"),
+                LastPlayed(g)));
         }
         return result;
+    }
+
+    static int Minutes(JsonElement game, string property) =>
+        game.TryGetProperty(property, out var el) && el.ValueKind == JsonValueKind.Number &&
+        el.TryGetInt32(out var v) && v > 0
+            ? v
+            : 0;
+
+    static DateTime? LastPlayed(JsonElement game) =>
+        game.TryGetProperty("rtime_last_played", out var el) && el.ValueKind == JsonValueKind.Number &&
+        el.TryGetInt64(out var unix) && unix > 0
+            ? DateTimeOffset.FromUnixTimeSeconds(unix).UtcDateTime
+            : null;
+
+    /// <summary>
+    /// Name, avatar and level for one account. Two calls, because Steam splits the
+    /// profile from the level; the level is optional and a failure there still leaves a
+    /// usable card.
+    /// </summary>
+    public async Task<SteamPlayer?> GetPlayerAsync(string apiKey, string steamId64)
+    {
+        var url = "https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/" +
+                  $"?key={Uri.EscapeDataString(apiKey)}&steamids={Uri.EscapeDataString(steamId64)}";
+        var player = ParsePlayerSummaries(await Http.Client.GetStringAsync(url).ConfigureAwait(false));
+        if (player == null) return null;
+
+        try
+        {
+            var levelUrl = "https://api.steampowered.com/IPlayerService/GetSteamLevel/v1/" +
+                           $"?key={Uri.EscapeDataString(apiKey)}&steamid={Uri.EscapeDataString(steamId64)}";
+            var level = ParseSteamLevel(await Http.Client.GetStringAsync(levelUrl).ConfigureAwait(false));
+            return player with { Level = level };
+        }
+        catch
+        {
+            // The card is worth showing without a level.
+            return player;
+        }
+    }
+
+    public static SteamPlayer? ParsePlayerSummaries(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (!doc.RootElement.TryGetProperty("response", out var resp) ||
+            !resp.TryGetProperty("players", out var players) ||
+            players.ValueKind != JsonValueKind.Array)
+            return null;
+
+        foreach (var p in players.EnumerateArray())
+        {
+            var id = Text(p, "steamid");
+            var name = Text(p, "personaname");
+            if (id == null || name == null) continue;
+            // avatarfull is 184px; the smaller ones are too soft for a sidebar card.
+            return new SteamPlayer(id, name, Text(p, "avatarfull") ?? Text(p, "avatar"),
+                Text(p, "profileurl"), null);
+        }
+        return null;
+    }
+
+    public static int? ParseSteamLevel(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return doc.RootElement.TryGetProperty("response", out var resp) &&
+               resp.TryGetProperty("player_level", out var lvl) && lvl.ValueKind == JsonValueKind.Number &&
+               lvl.TryGetInt32(out var v)
+            ? v
+            : null;
+    }
+
+    static string? Text(JsonElement el, string property) =>
+        el.TryGetProperty(property, out var v) && v.ValueKind == JsonValueKind.String &&
+        v.GetString() is { Length: > 0 } s
+            ? s
+            : null;
+
+    /// <summary>
+    /// One game's achievements for one player, with rarity folded in.
+    ///
+    /// Two requests: the player's progress (keyed, and asked with l=english so the
+    /// display names come back in the same response) and the global unlock rates, which
+    /// need no key. A failure on the second still yields a usable summary.
+    /// </summary>
+    public async Task<AchievementSummary> GetAchievementsAsync(
+        string apiKey, string steamId64, string appId, CancellationToken ct = default)
+    {
+        var url = "https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/" +
+                  $"?key={Uri.EscapeDataString(apiKey)}&steamid={Uri.EscapeDataString(steamId64)}" +
+                  $"&appid={Uri.EscapeDataString(appId)}&l=english";
+
+        AchievementSummary summary;
+        try
+        {
+            summary = SteamAchievements.ParsePlayerAchievements(
+                await Http.Client.GetStringAsync(url, ct).ConfigureAwait(false));
+        }
+        catch (HttpRequestException)
+        {
+            // Steam answers 400 for a game with no achievements and 403 for a private
+            // profile. Neither is exceptional from here.
+            return AchievementSummary.None;
+        }
+
+        if (!summary.Any) return summary;
+
+        try
+        {
+            var rarityUrl = "https://api.steampowered.com/ISteamUserStats/" +
+                            $"GetGlobalAchievementPercentagesForApp/v2/?gameid={Uri.EscapeDataString(appId)}";
+            var percentages = SteamAchievements.ParseGlobalPercentages(
+                await Http.Client.GetStringAsync(rarityUrl, ct).ConfigureAwait(false));
+            return SteamAchievements.WithRarity(summary, percentages);
+        }
+        catch
+        {
+            return summary;
+        }
     }
 
     public static string CoverFor(string appId) =>

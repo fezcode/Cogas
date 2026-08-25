@@ -9,6 +9,29 @@ using ReactiveUI;
 
 namespace Cogas.ViewModels;
 
+/// <summary>One achievement row: what it is, and how many people have it.</summary>
+public sealed class AchievementLineViewModel
+{
+    public string Name { get; }
+    public string Description { get; }
+    public bool HasDescription => Description.Length > 0;
+
+    /// <summary>e.g. "2.3% of players" — empty when Steam gave no global figure.</summary>
+    public string RarityText { get; }
+    public bool HasRarity => RarityText.Length > 0;
+
+    /// <summary>Under 5% is genuinely uncommon and worth colouring.</summary>
+    public bool IsRare { get; }
+
+    public AchievementLineViewModel(SteamAchievement a)
+    {
+        Name = a.DisplayName;
+        Description = a.Description ?? "";
+        RarityText = a.GlobalPercent is { } p ? $"{p:0.#}% of players" : "";
+        IsRare = a.GlobalPercent is < 5;
+    }
+}
+
 /// <summary>One platform chip in the hero: opens that platform's store page.</summary>
 public sealed class GameEntryLineViewModel
 {
@@ -79,10 +102,35 @@ public sealed class GameItemViewModel : ViewModelBase
     public string? SteamDbUri => Item.Entries.Select(StoreLinks.SteamDbFor).FirstOrDefault(u => u != null);
     public bool HasSteamDb => SteamDbUri != null;
 
+    // ---- install / uninstall ----
+    //
+    // Offered from the entry that is not on disk (install) or the one that is
+    // (uninstall), so a game owned on Steam and installed from GOG still offers the
+    // Steam install rather than nothing.
+
+    public string? InstallUri => Item.Entries
+        .Where(e => !e.Installed)
+        .Select(StoreLinks.InstallUriFor)
+        .FirstOrDefault(u => u != null);
+
+    public string? UninstallUri => Item.Entries
+        .Where(e => e.Installed)
+        .Select(StoreLinks.UninstallUriFor)
+        .FirstOrDefault(u => u != null);
+
+    /// <summary>Owned somewhere that can install it, and not already on disk there.</summary>
+    public bool CanInstall => InstallUri != null;
+
+    public bool CanUninstall => UninstallUri != null;
+
     public ReactiveCommand<Unit, Unit> OpenStoreClientCommand { get; }
     public ReactiveCommand<Unit, Unit> OpenStoreBrowserCommand { get; }
     public ReactiveCommand<Unit, Unit> OpenFolderCommand { get; }
-    public ReactiveCommand<Unit, Unit> OpenSteamDbCommand { get; }
+public ReactiveCommand<Unit, Unit> OpenSteamDbCommand { get; }
+
+    /// <summary>Hands the request to the platform; Steam owns the dialog that follows.</summary>
+    public ReactiveCommand<Unit, Unit> InstallCommand { get; }
+    public ReactiveCommand<Unit, Unit> UninstallCommand { get; }
 
     public GameItemViewModel(LibraryItem item)
     {
@@ -127,6 +175,14 @@ public sealed class GameItemViewModel : ViewModelBase
         OpenSteamDbCommand = ReactiveCommand.Create(() =>
         {
             if (SteamDbUri is { } u) Launcher.OpenUrl(u);
+        });
+        InstallCommand = ReactiveCommand.Create(() =>
+        {
+            if (InstallUri is { } u) Launcher.OpenUrl(u);
+        });
+        UninstallCommand = ReactiveCommand.Create(() =>
+        {
+            if (UninstallUri is { } u) Launcher.OpenUrl(u);
         });
     }
 
@@ -237,6 +293,49 @@ public sealed class GameItemViewModel : ViewModelBase
 
     public bool HasBeenPlayed => LastPlayedUtc != null;
 
+    // ---- store-reported playtime ----
+    //
+    // Kept apart from LastPlayedUtc above on purpose. That one spans every platform but
+    // only counts launches Cogas performed; these come from the storefront and count
+    // every session, but only on the store that reported them. Merging the two would
+    // make a heavily played GOG game look untouched next to a Steam one.
+
+    /// <summary>Minutes the store reports, or null if no store reported any.</summary>
+    public int? PlaytimeMinutes => Item.PlaytimeMinutes;
+
+    /// <summary>"47 h", "45 min", "Never played", or empty when no store said.</summary>
+    public string PlaytimeText => Playtime.Text(PlaytimeMinutes);
+
+    /// <summary>Tile-corner form: empty rather than "Never played".</summary>
+    public string PlaytimeBadge => Playtime.Badge(PlaytimeMinutes);
+
+    /// <summary>True when a store gave us a playtime at all, zero included.</summary>
+    public bool HasPlaytime => Item.HasStorePlaytime;
+
+    /// <summary>True only when there is a non-zero figure worth putting on a tile.</summary>
+    public bool HasPlaytimeBadge => PlaytimeMinutes is > 0;
+
+    /// <summary>Owned, reported by a store, and never started there.</summary>
+    public bool IsUnplayed => Item.HasStorePlaytime && PlaytimeMinutes is <= 0;
+
+    public DateTime? StoreLastPlayedUtc => Item.StoreLastPlayedUtc;
+
+    public bool HasStoreLastPlayed => Item.StoreLastPlayedUtc != null;
+
+    /// <summary>Which store the playtime came from, so the number is never anonymous.</summary>
+    public string PlaytimeSourceName => Item.Entries
+        .Where(e => e.PlaytimeMinutes != null)
+        .OrderByDescending(e => e.PlaytimeMinutes)
+        .Select(e => e.Source.DisplayName())
+        .FirstOrDefault() ?? "";
+
+    public string PlaytimeTooltip => HasPlaytime
+        ? $"{PlaytimeSourceName} reports {Playtime.Text(PlaytimeMinutes).ToLowerInvariant()}" +
+          (HasStoreLastPlayed
+              ? Environment.NewLine + $"Last played there {RelativeTime.Describe(StoreLastPlayedUtc)}"
+              : "")
+        : "";
+
     /// <summary>
     /// Toggles this game in a collection. It lives on the game rather than the library
     /// so a context menu can pass the collection as its parameter while the game comes
@@ -291,6 +390,98 @@ public sealed class GameItemViewModel : ViewModelBase
                 this.RaisePropertyChanged(p);
         }
     }
+
+    // ---- achievements ----
+
+    AchievementSummary? _achievements;
+    public AchievementSummary? Achievements
+    {
+        get => _achievements;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _achievements, value);
+            foreach (var p in new[]
+            {
+                nameof(HasAchievements), nameof(AchievementText), nameof(AchievementPercent),
+                nameof(AchievementPercentText), nameof(RarestUnlocked), nameof(HasRarestUnlocked),
+            })
+                this.RaisePropertyChanged(p);
+        }
+    }
+
+    public bool HasAchievements => Achievements?.Any == true;
+
+    public string AchievementText => Achievements is { Any: true } a ? $"{a.Unlocked} of {a.Total}" : "";
+
+    /// <summary>0-100, for the progress bar.</summary>
+    public double AchievementPercent => Achievements?.Percent ?? 0;
+
+    public string AchievementPercentText => Achievements is { Any: true } a ? $"{a.Percent}%" : "";
+
+    /// <summary>The five rarest unlocked, which are the ones worth showing off.</summary>
+    public IReadOnlyList<AchievementLineViewModel> RarestUnlocked => Achievements is { Any: true } a
+        ? a.RarestUnlocked.Take(5).Select(x => new AchievementLineViewModel(x)).ToList()
+        : Array.Empty<AchievementLineViewModel>();
+
+    public bool HasRarestUnlocked => RarestUnlocked.Count > 0;
+
+    /// <summary>Fetched only when a game is actually opened — see AchievementService.</summary>
+    public async Task LoadAchievementsAsync(AchievementService achievements)
+    {
+        if (_achievements != null) return;
+        var data = await achievements.GetAsync(Item).ConfigureAwait(false);
+        if (data != null)
+            await Dispatcher.UIThread.InvokeAsync(() => Achievements = data);
+    }
+
+    // ---- storefront metadata ----
+
+    StoreMetaRow? _storeMeta;
+    public StoreMetaRow? StoreMeta
+    {
+        get => _storeMeta;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _storeMeta, value);
+            foreach (var p in new[]
+            {
+                nameof(HasPrice), nameof(PriceText), nameof(IsDiscounted), nameof(DiscountText),
+                nameof(HasGenres), nameof(GenresText), nameof(HasReleaseDate), nameof(ReleaseDateText),
+            })
+                this.RaisePropertyChanged(p);
+        }
+    }
+
+    public bool HasPrice => StoreMeta?.Price != null || StoreMeta?.IsFree == true;
+
+    public string PriceText => StoreMeta switch
+    {
+        { IsFree: true } => "Free",
+        { Price: { } p, Currency: { } c } => $"{CurrencySymbol(c)}{p:0.00}",
+        { Price: { } p } => p.ToString("0.00"),
+        _ => "",
+    };
+
+    public bool IsDiscounted => StoreMeta?.DiscountPercent > 0;
+
+    public string DiscountText => IsDiscounted ? $"-{StoreMeta!.DiscountPercent}%" : "";
+
+    public bool HasGenres => StoreMeta?.Genres.Count > 0;
+
+    public string GenresText => StoreMeta?.Genres is { Count: > 0 } g ? string.Join(" · ", g) : "";
+
+    public bool HasReleaseDate => !string.IsNullOrEmpty(StoreMeta?.ReleaseDate);
+
+    public string ReleaseDateText => StoreMeta?.ReleaseDate ?? "";
+
+    static string CurrencySymbol(string code) => code.ToUpperInvariant() switch
+    {
+        "GBP" => "£",
+        "USD" => "$",
+        "EUR" => "€",
+        "JPY" => "¥",
+        _ => code + " ",
+    };
 
     public bool HasReview => ReviewData != null &&
         (ReviewData.CriticScore != null || ReviewData.PositivePercent != null || ReviewData.ReviewDesc != null);
@@ -377,8 +568,15 @@ public sealed class GameItemViewModel : ViewModelBase
     {
         if (_reviewData != null) return;
         var data = await reviews.GetReviewAsync(Item).ConfigureAwait(false);
-        if (data != null)
-            await Dispatcher.UIThread.InvokeAsync(() => ReviewData = data);
+        // The review lookup fills the store-meta cache as a side effect of the one
+        // appdetails request, so read it back afterwards rather than fetching again.
+        var meta = reviews.StoreMetaFor(Item);
+        if (data != null || meta != null)
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (data != null) ReviewData = data;
+                if (meta != null) StoreMeta = meta;
+            });
     }
 
     static string MakeInitials(string title)

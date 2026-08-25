@@ -122,6 +122,119 @@ public sealed class CollectionTests : IDisposable
         Assert.Equal("Backlog", _collections.Create("  Backlog  ").Name);
 
     [Fact]
+    public void DeletingOneCollectionLeavesTheOthersIntact()
+    {
+        var backlog = _collections.Create("Backlog");
+        var coop = _collections.Create("Co-op");
+        _collections.Add(backlog.Id, "Portal 2");
+        _collections.Add(coop.Id, "It Takes Two");
+
+        _collections.Delete(backlog.Id);
+
+        var only = _collections.All().Single();
+        Assert.Equal("Co-op", only.Name);
+        Assert.Equal(1, only.Count);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void RenamingToAnEmptyNameIsRefused(string name)
+    {
+        var c = _collections.Create("Backlog");
+
+        Assert.Throws<ArgumentException>(() => _collections.Rename(c.Id, name));
+        Assert.Equal("Backlog", _collections.All().Single().Name);
+    }
+
+    [Fact]
+    public void RenameTrimsTheName()
+    {
+        var c = _collections.Create("Backlog");
+        _collections.Rename(c.Id, "  Someday  ");
+
+        Assert.Equal("Someday", _collections.All().Single().Name);
+    }
+
+    [Fact]
+    public void OverlongNamesAreClampedOnCreateAndRename()
+    {
+        var c = _collections.Create(new string('a', 80));
+        Assert.Equal(60, _collections.All().Single().Name.Length);
+
+        _collections.Rename(c.Id, new string('b', 80));
+        Assert.Equal(60, _collections.All().Single().Name.Length);
+    }
+
+    [Fact]
+    public void SteamCategoriesBecomeCollections()
+    {
+        var cats = new Dictionary<string, List<string>>
+        {
+            ["Backlog"] = new() { "620", "292030" },
+            ["Favorites"] = new() { "620" },
+        };
+        var games = new[] { ("620", "Portal 2"), ("292030", "The Witcher 3") };
+
+        var added = _collections.ImportSteamCategories(cats, games);
+
+        Assert.Equal(3, added);
+        var all = _collections.All().ToDictionary(c => c.Name, c => c.Count);
+        Assert.Equal(2, all["Backlog"]);
+        Assert.Equal(1, all["Favorites"]);
+    }
+
+    [Fact]
+    public void ImportReusesACollectionThatAlreadyExists()
+    {
+        var existing = _collections.Create("Backlog");
+        var cats = new Dictionary<string, List<string>> { ["backlog"] = new() { "620" } };
+
+        _collections.ImportSteamCategories(cats, new[] { ("620", "Portal 2") });
+
+        var only = _collections.All().Single();
+        Assert.Equal(existing.Id, only.Id);
+        Assert.Equal("Backlog", only.Name);
+        Assert.Equal(1, only.Count);
+    }
+
+    [Fact]
+    public void ImportingTwiceChangesNothingTheSecondTime()
+    {
+        var cats = new Dictionary<string, List<string>> { ["Backlog"] = new() { "620" } };
+        var games = new[] { ("620", "Portal 2") };
+
+        _collections.ImportSteamCategories(cats, games);
+        _collections.ImportSteamCategories(cats, games);
+
+        Assert.Single(_collections.All());
+        Assert.Equal(1, _collections.All().Single().Count);
+    }
+
+    [Fact]
+    public void GamesTheLibraryHasNotScannedAreSkipped()
+    {
+        // No title to key a membership on, so the category is empty and not created.
+        var cats = new Dictionary<string, List<string>> { ["Backlog"] = new() { "999999" } };
+
+        Assert.Equal(0, _collections.ImportSteamCategories(cats, new[] { ("620", "Portal 2") }));
+        Assert.Empty(_collections.All());
+    }
+
+    [Fact]
+    public void ImportNeverRemovesAnExistingMembership()
+    {
+        var c = _collections.Create("Backlog");
+        _collections.Add(c.Id, "Hades");
+
+        _collections.ImportSteamCategories(
+            new Dictionary<string, List<string>> { ["Backlog"] = new() { "620" } },
+            new[] { ("620", "Portal 2") });
+
+        Assert.Equal(2, _collections.All().Single().Count);
+    }
+
+    [Fact]
     public void CollectionsAreListedAlphabetically()
     {
         _collections.Create("Zelda-likes");

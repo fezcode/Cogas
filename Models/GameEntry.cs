@@ -28,5 +28,19 @@ public sealed record GameEntry
     /// <summary>Remote http(s) URL or a local file path.</summary>
     public string? CoverUrl { get; init; }
 
+    /// <summary>
+    /// Minutes played, as this platform reports them; null when it reports none.
+    ///
+    /// Distinct from Cogas's own launch history, which spans every platform but only
+    /// sees launches Cogas performed. This is the store's number, and covers only the
+    /// store that gave it.
+    /// </summary>
+    public int? PlaytimeMinutes { get; init; }
+
+    public int? Playtime2WeeksMinutes { get; init; }
+
+    /// <summary>When this platform last saw the game played; null if never, or unknown.</summary>
+    public DateTime? StoreLastPlayedUtc { get; init; }
+
     public string Key => $"{Source}:{SourceId}";
 }

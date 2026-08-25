@@ -14,6 +14,19 @@ public sealed record MsStoreCatalogRow(
     bool IsGame,
     string? CoverUrl);
 
+/// <summary>
+/// One game a storefront says the account owns, plus whatever playtime that store
+/// reports. Playtime fields are null when the store offers none.
+/// </summary>
+public sealed record OwnedRow(
+    GameSource Source,
+    string Id,
+    string Title,
+    string? Cover,
+    int? PlaytimeMinutes,
+    int? Playtime2WeeksMinutes,
+    DateTime? StoreLastPlayedUtc);
+
 /// <summary>One cached review lookup: critic aggregate plus Steam's user-review summary.</summary>
 public sealed record ReviewRow(
     int? CriticScore,
@@ -23,6 +36,15 @@ public sealed record ReviewRow(
     string? ScoreDesc,
     string? Url,
     string? UpdatedUtc);
+
+/// <summary>Cached storefront metadata for one game, keyed by normalized title.</summary>
+public sealed record StoreMetaRow(
+    decimal? Price,
+    string? Currency,
+    int DiscountPercent,
+    bool IsFree,
+    IReadOnlyList<string> Genres,
+    string? ReleaseDate);
 
 public sealed record WishlistRow(
     string ItadId,
@@ -98,6 +120,26 @@ public sealed class Db
                 is_game INTEGER NOT NULL,
                 cover_url TEXT,
                 checked_utc TEXT NOT NULL);
+            -- What the storefront says about a game beyond its score: price, genres,
+            -- release date. Filled from the same appdetails response the review lookup
+            -- already fetches, so it costs no extra request.
+            -- Achievement standing per Steam appid. Fetched only when a game's details
+            -- are opened, never in bulk: it is one keyed request per game.
+            CREATE TABLE IF NOT EXISTS achievements(
+                app_id TEXT PRIMARY KEY,
+                unlocked INTEGER NOT NULL,
+                total INTEGER NOT NULL,
+                payload TEXT,
+                updated_utc TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS store_meta(
+                title_norm TEXT PRIMARY KEY,
+                price REAL,
+                currency TEXT,
+                discount_percent INTEGER NOT NULL DEFAULT 0,
+                is_free INTEGER NOT NULL DEFAULT 0,
+                genres TEXT,
+                release_date TEXT,
+                updated_utc TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS review_scores(
                 title_norm TEXT PRIMARY KEY,
                 metascore INTEGER,
@@ -113,6 +155,12 @@ public sealed class Db
         EnsureColumn(c, "review_scores", "critic_score", "INTEGER");
         EnsureColumn(c, "review_scores", "critic_source", "TEXT");
         EnsureColumn(c, "review_scores", "critic_url", "TEXT");
+        // Playtime as the STORE reports it, which is a different thing from launch_log
+        // above: that records only what Cogas started, this records what the storefront
+        // knows. Deliberately not Steam-named — other stores may fill it later.
+        EnsureColumn(c, "owned_cache", "playtime_minutes", "INTEGER");
+        EnsureColumn(c, "owned_cache", "playtime_2weeks_minutes", "INTEGER");
+        EnsureColumn(c, "owned_cache", "store_last_played_utc", "TEXT");
     }
 
     static void EnsureColumn(SqliteConnection c, string table, string column, string type)
@@ -165,6 +213,12 @@ public sealed class Db
     static decimal? Dec(SqliteDataReader r, int i) => r.IsDBNull(i) ? null : (decimal)r.GetDouble(i);
     static int? Int(SqliteDataReader r, int i) => r.IsDBNull(i) ? null : r.GetInt32(i);
 
+    static DateTime? Utc(SqliteDataReader r, int i) =>
+        !r.IsDBNull(i) && DateTime.TryParse(r.GetString(i), System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.RoundtripKind, out var v)
+            ? v.ToUniversalTime()
+            : null;
+
     // ---- settings ----
 
     public string? SettingGet(string key) =>
@@ -195,20 +249,74 @@ public sealed class Db
 
     // ---- owned-library cache ----
 
-    public List<(GameSource Source, string Id, string Title, string? Cover)> OwnedAll() => Query(
-        "SELECT source,source_id,title,cover_url FROM owned_cache",
-        r => (Enum.Parse<GameSource>(r.GetString(0)), r.GetString(1), r.GetString(2), Str(r, 3)));
+    public List<OwnedRow> OwnedAll() => Query(
+        "SELECT source,source_id,title,cover_url,playtime_minutes,playtime_2weeks_minutes,store_last_played_utc " +
+        "FROM owned_cache",
+        r => new OwnedRow(
+            Enum.Parse<GameSource>(r.GetString(0)), r.GetString(1), r.GetString(2), Str(r, 3),
+            Int(r, 4), Int(r, 5), Utc(r, 6)));
 
-    public void OwnedReplace(GameSource source, IEnumerable<(string Id, string Title, string? Cover)> items)
+    public void OwnedReplace(GameSource source, IEnumerable<OwnedRow> items)
     {
         using var c = Open();
         using var tx = c.BeginTransaction();
         Exec(c, "DELETE FROM owned_cache WHERE source=@s", ("@s", source.ToString()));
-        foreach (var (id, title, cover) in items)
-            Exec(c, "INSERT OR REPLACE INTO owned_cache(source,source_id,title,cover_url) VALUES(@s,@i,@t,@c)",
-                ("@s", source.ToString()), ("@i", id), ("@t", title), ("@c", cover));
+        foreach (var row in items)
+            Exec(c,
+                "INSERT OR REPLACE INTO owned_cache" +
+                "(source,source_id,title,cover_url,playtime_minutes,playtime_2weeks_minutes,store_last_played_utc) " +
+                "VALUES(@s,@i,@t,@c,@p,@p2,@l)",
+                ("@s", source.ToString()), ("@i", row.Id), ("@t", row.Title), ("@c", row.Cover),
+                ("@p", row.PlaytimeMinutes), ("@p2", row.Playtime2WeeksMinutes),
+                ("@l", row.StoreLastPlayedUtc?.ToString("o")));
         tx.Commit();
     }
+
+    /// <summary>Convenience for stores that report ownership but no playtime.</summary>
+    public void OwnedReplace(GameSource source, IEnumerable<(string Id, string Title, string? Cover)> items) =>
+        OwnedReplace(source, items.Select(i => new OwnedRow(source, i.Id, i.Title, i.Cover, null, null, null)));
+
+    // ---- achievements ----
+
+    public (int Unlocked, int Total, string? Payload, DateTime? UpdatedUtc)? AchievementsGet(string appId) => Query(
+        "SELECT unlocked,total,payload,updated_utc FROM achievements WHERE app_id=@a",
+        r => (r.GetInt32(0), r.GetInt32(1), Str(r, 2), Utc(r, 3)),
+        ("@a", appId)).Cast<(int, int, string?, DateTime?)?>().FirstOrDefault();
+
+    public void AchievementsSet(string appId, int unlocked, int total, string? payload) => Exec(
+        "INSERT INTO achievements(app_id,unlocked,total,payload,updated_utc) VALUES(@a,@u,@t,@p,@d) " +
+        "ON CONFLICT(app_id) DO UPDATE SET unlocked=@u,total=@t,payload=@p,updated_utc=@d",
+        ("@a", appId), ("@u", unlocked), ("@t", total), ("@p", payload),
+        ("@d", DateTime.UtcNow.ToString("o")));
+
+    // ---- store metadata ----
+
+    public StoreMetaRow? StoreMetaGet(string titleNorm) => Query(
+        "SELECT price,currency,discount_percent,is_free,genres,release_date FROM store_meta WHERE title_norm=@t",
+        r => new StoreMetaRow(
+            Dec(r, 0), Str(r, 1), r.GetInt32(2), r.GetInt32(3) != 0,
+            SplitGenres(Str(r, 4)), Str(r, 5)),
+        ("@t", titleNorm)).FirstOrDefault();
+
+    public void StoreMetaSet(string titleNorm, StoreMetaRow row) => Exec(
+        "INSERT INTO store_meta(title_norm,price,currency,discount_percent,is_free,genres,release_date,updated_utc) " +
+        "VALUES(@t,@p,@c,@d,@f,@g,@r,@u) ON CONFLICT(title_norm) DO UPDATE SET " +
+        "price=@p,currency=@c,discount_percent=@d,is_free=@f,genres=@g,release_date=@r,updated_utc=@u",
+        ("@t", titleNorm),
+        ("@p", row.Price == null ? null : (object)(double)row.Price.Value),
+        ("@c", row.Currency), ("@d", row.DiscountPercent), ("@f", row.IsFree ? 1 : 0),
+        // Genres are a short display list, never queried on, so one delimited column
+        // beats a join table here.
+        ("@g", row.Genres.Count > 0 ? string.Join("|", row.Genres) : null),
+        ("@r", row.ReleaseDate), ("@u", DateTime.UtcNow.ToString("o")));
+
+    /// <summary>Every cached price, for totalling a backlog without a per-game lookup.</summary>
+    public List<(string TitleNorm, decimal Price, string? Currency)> StoreMetaPrices() => Query(
+        "SELECT title_norm,price,currency FROM store_meta WHERE price IS NOT NULL AND is_free=0",
+        r => (r.GetString(0), (decimal)r.GetDouble(1), Str(r, 2)));
+
+    static IReadOnlyList<string> SplitGenres(string? raw) =>
+        string.IsNullOrEmpty(raw) ? Array.Empty<string>() : raw.Split('|', StringSplitOptions.RemoveEmptyEntries);
 
     // ---- wishlist ----
 

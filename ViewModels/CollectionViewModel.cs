@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using Cogas.Services;
 using ReactiveUI;
 
@@ -26,6 +27,14 @@ public sealed class CollectionViewModel : ViewModelBase
 
     bool _isActive;
     public bool IsActive { get => _isActive; set => this.RaiseAndSetIfChanged(ref _isActive, value); }
+
+    // The sidebar's context menu opens in a popup, which sits outside the row's visual
+    // tree, so an ancestor binding back to the library cannot be relied on. The row
+    // carries its own commands instead — the same trick GameItemViewModel uses for
+    // ToggleCollectionCommand. LibraryViewModel fills these in as it builds the list.
+    public ICommand? RenameCommand { get; init; }
+    public ICommand? DeleteCommand { get; init; }
+    public ICommand? ClearFilterCommand { get; init; }
 
     public CollectionViewModel(GameCollection c)
     {

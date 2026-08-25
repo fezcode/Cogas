@@ -86,7 +86,12 @@ public sealed class LibraryViewModel : ViewModelBase
 
         Collections.Clear();
         foreach (var c in _services.Collections.All())
-            Collections.Add(new CollectionViewModel(c));
+            Collections.Add(new CollectionViewModel(c)
+            {
+                RenameCommand = AskRenameCollectionCommand,
+                DeleteCommand = AskDeleteCollectionCommand,
+                ClearFilterCommand = ClearCollectionFilterCommand,
+            });
 
         // Re-stamp membership onto the scanned games.
         foreach (var game in _all)
@@ -129,6 +134,8 @@ public sealed class LibraryViewModel : ViewModelBase
         "Disk Size (Smallest First)",
         "Review Score (Highest)",
         "Last Played",
+        "Hours Played (Most)",
+        "Hours Played (Least)",
         // No "Installed First": every entry a provider reports is installed, so the
         // key is constant unless an account sync has added owned-but-missing games,
         // and the "Installed only" checkbox covers that case better anyway.
@@ -179,7 +186,23 @@ public sealed class LibraryViewModel : ViewModelBase
     public bool IsListView => ViewMode == "List";
 
     GameItemViewModel? _selected;
-    public GameItemViewModel? Selected { get => _selected; set => this.RaiseAndSetIfChanged(ref _selected, value); }
+    public GameItemViewModel? Selected
+    {
+        get => _selected;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _selected, value);
+            // Achievements cost a keyed request per game, so they are fetched here -
+            // when a game is actually opened - rather than during the library scan.
+            if (value != null) _ = LoadAchievementsFor(value);
+        }
+    }
+
+    async Task LoadAchievementsFor(GameItemViewModel game)
+    {
+        try { await game.LoadAchievementsAsync(_services.Achievements); }
+        catch { }
+    }
 
     bool _busy;
     public bool Busy { get => _busy; private set => this.RaiseAndSetIfChanged(ref _busy, value); }
@@ -201,8 +224,17 @@ public sealed class LibraryViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> NewCollectionCommand { get; }
     public ReactiveCommand<Unit, Unit> ConfirmNewCollectionCommand { get; }
     public ReactiveCommand<Unit, Unit> CancelNewCollectionCommand { get; }
-    public ReactiveCommand<CollectionViewModel, Unit> DeleteCollectionCommand { get; }
     public ReactiveCommand<Unit, Unit> ClearCollectionFilterCommand { get; }
+    public ReactiveCommand<Unit, Unit> ImportSteamCategoriesCommand { get; }
+
+    // Renaming and deleting both go through a prompt rather than acting on the click,
+    // so each is a pair: one command to ask, one to go through with it.
+    public ReactiveCommand<CollectionViewModel, Unit> AskRenameCollectionCommand { get; }
+    public ReactiveCommand<Unit, Unit> ConfirmRenameCollectionCommand { get; }
+    public ReactiveCommand<Unit, Unit> CancelRenameCollectionCommand { get; }
+    public ReactiveCommand<CollectionViewModel, Unit> AskDeleteCollectionCommand { get; }
+    public ReactiveCommand<Unit, Unit> ConfirmDeleteCollectionCommand { get; }
+    public ReactiveCommand<Unit, Unit> CancelDeleteCollectionCommand { get; }
 
     public LibraryViewModel(AppServices services)
     {
@@ -230,8 +262,15 @@ public sealed class LibraryViewModel : ViewModelBase
         });
         ConfirmNewCollectionCommand = ReactiveCommand.Create(ConfirmNewCollection);
         CancelNewCollectionCommand = ReactiveCommand.Create(() => { ShowNewCollection = false; });
-        DeleteCollectionCommand = ReactiveCommand.Create<CollectionViewModel>(DeleteCollection);
         ClearCollectionFilterCommand = ReactiveCommand.Create(() => { ActiveCollection = null; });
+        ImportSteamCategoriesCommand = ReactiveCommand.Create(ImportSteamCategories);
+
+        AskRenameCollectionCommand = ReactiveCommand.Create<CollectionViewModel>(AskRenameCollection);
+        ConfirmRenameCollectionCommand = ReactiveCommand.Create(ConfirmRenameCollection);
+        CancelRenameCollectionCommand = ReactiveCommand.Create(() => { ShowRenameCollection = false; });
+        AskDeleteCollectionCommand = ReactiveCommand.Create<CollectionViewModel>(AskDeleteCollection);
+        ConfirmDeleteCollectionCommand = ReactiveCommand.Create(ConfirmDeleteCollection);
+        CancelDeleteCollectionCommand = ReactiveCommand.Create(() => { ShowDeleteCollection = false; });
 
         this.WhenAnyValue(x => x.SearchText, x => x.SelectedFilter, x => x.InstalledOnly, x => x.SelectedSort)
             .Throttle(TimeSpan.FromMilliseconds(80), RxApp.MainThreadScheduler)
@@ -288,6 +327,62 @@ public sealed class LibraryViewModel : ViewModelBase
         }
     }
 
+    // ---- backlog value ----
+    //
+    // What the unplayed part of the library cost. Only games a store actually reported
+    // a playtime for count: a game we know nothing about is not evidence of a backlog.
+
+    string _backlogText = "";
+    /// <summary>e.g. "12 unplayed · £284" — empty until there is something to total.</summary>
+    public string BacklogText
+    {
+        get => _backlogText;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _backlogText, value);
+            this.RaisePropertyChanged(nameof(HasBacklog));
+        }
+    }
+
+    public bool HasBacklog => BacklogText.Length > 0;
+
+    public void RefreshBacklogValue()
+    {
+        var unplayed = _all
+            .Where(g => g.Item.HasStorePlaytime && g.Item.PlaytimeMinutes is <= 0)
+            .Select(g => TitleNormalizer.Normalize(g.Title))
+            .ToHashSet(StringComparer.Ordinal);
+
+        if (unplayed.Count == 0) { BacklogText = ""; return; }
+
+        var priced = _services.Db.StoreMetaPrices()
+            .Where(p => unplayed.Contains(p.TitleNorm))
+            .ToList();
+
+        var count = $"{unplayed.Count} unplayed";
+        if (priced.Count == 0) { BacklogText = count; return; }
+
+        // Mixing currencies would produce a meaningless total, so the majority currency
+        // wins and only its games are summed.
+        var currency = priced
+            .GroupBy(p => p.Currency ?? "")
+            .OrderByDescending(g => g.Count())
+            .First().Key;
+        var total = priced.Where(p => (p.Currency ?? "") == currency).Sum(p => p.Price);
+
+        BacklogText = $"{count} · {Symbol(currency)}{total:0}";
+    }
+
+    static string Symbol(string code) => code.ToUpperInvariant() switch
+    {
+        "GBP" => "£",
+        "USD" => "$",
+        "EUR" => "€",
+        "JPY" => "¥",
+        "" => "",
+        _ => code + " ",
+    };
+
     async Task LoadMetadataAsync(List<GameItemViewModel> items)
     {
         // Filter on the effective cover, not the store's: a game with no store art
@@ -309,6 +404,7 @@ public sealed class LibraryViewModel : ViewModelBase
 
         // Scores finish well after the scan does, so they carry their own stamp.
         _services.Settings.LastScoreSyncUtc = DateTime.UtcNow;
+        RefreshBacklogValue();
         MetadataCompleted?.Invoke();
     }
 
@@ -352,6 +448,13 @@ public sealed class LibraryViewModel : ViewModelBase
             // Never-launched games sort last rather than being hidden.
             "Last Played" => q.OrderByDescending(i => i.LastPlayedUtc ?? DateTime.MinValue)
                               .ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
+            // Games no store reported a playtime for sort last in both directions:
+            // "least played" should surface games you own and have not touched, not
+            // games we simply know nothing about.
+            "Hours Played (Most)" => q.OrderByDescending(i => i.PlaytimeMinutes ?? -1)
+                                      .ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
+            "Hours Played (Least)" => q.OrderBy(i => i.PlaytimeMinutes ?? int.MaxValue)
+                                       .ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
             "Platform / Store" => q.OrderBy(i => i.PrimarySourceName).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
             _ => q.OrderBy(i => i.Title, StringComparer.OrdinalIgnoreCase)
         };
@@ -453,11 +556,161 @@ public sealed class LibraryViewModel : ViewModelBase
         }
     }
 
-    void DeleteCollection(CollectionViewModel? c)
+    /// <summary>True when Steam is installed locally and its categories can be read.</summary>
+    public bool CanImportSteamCategories => SteamCategoryFiles().Count > 0;
+
+    List<string> SteamCategoryFiles()
+    {
+        var steam = _services.Providers.OfType<Providers.SteamProvider>().FirstOrDefault();
+        var root = steam?.InstallRoot();
+        return root == null ? new List<string>() : Providers.SteamCategories.SharedConfigPaths(root);
+    }
+
+    /// <summary>
+    /// Pulls Steam's own categories in as collections. One-way on purpose — see
+    /// SteamCategories for why writing back is not safe.
+    /// </summary>
+    void ImportSteamCategories()
+    {
+        try
+        {
+            var files = SteamCategoryFiles();
+            if (files.Count == 0)
+            {
+                Status = "Steam is not installed here, so there are no categories to import.";
+                return;
+            }
+
+            // Several signed-in accounts each have their own file; merge them.
+            var merged = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var file in files)
+            {
+                foreach (var (name, appIds) in Providers.SteamCategories.ParseSharedConfig(File.ReadAllText(file)))
+                {
+                    if (!merged.TryGetValue(name, out var list)) merged[name] = list = new List<string>();
+                    foreach (var id in appIds)
+                        if (!list.Contains(id, StringComparer.Ordinal)) list.Add(id);
+                }
+            }
+
+            if (merged.Count == 0)
+            {
+                Status = "Steam has no categories set up on this machine.";
+                return;
+            }
+
+            var steamGames = _all
+                .SelectMany(g => g.Item.Entries)
+                .Where(e => e.Source == GameSource.Steam)
+                .Select(e => (e.SourceId, e.Title));
+
+            var added = _services.Collections.ImportSteamCategories(merged, steamGames);
+            ReloadCollections();
+            Status = added == 0
+                ? "No Steam categories matched games in your library."
+                : $"Imported {merged.Count} Steam {(merged.Count == 1 ? "category" : "categories")}.";
+        }
+        catch (Exception ex)
+        {
+            Status = $"Could not read Steam's categories: {ex.Message}";
+        }
+    }
+
+    // ---- renaming and deleting a collection ----
+
+    // The row whichever prompt is open refers to, remembered from the right-click until
+    // the prompt is answered. The prompt reads its name and count, so the row has to
+    // outlive the menu that opened it.
+    CollectionViewModel? _collectionUnderEdit;
+
+    bool _showRenameCollection;
+    public bool ShowRenameCollection
+    {
+        get => _showRenameCollection;
+        private set => this.RaiseAndSetIfChanged(ref _showRenameCollection, value);
+    }
+
+    string _renameCollectionName = "";
+    public string RenameCollectionName
+    {
+        get => _renameCollectionName;
+        set => this.RaiseAndSetIfChanged(ref _renameCollectionName, value);
+    }
+
+    bool _showDeleteCollection;
+    public bool ShowDeleteCollection
+    {
+        get => _showDeleteCollection;
+        private set => this.RaiseAndSetIfChanged(ref _showDeleteCollection, value);
+    }
+
+    string _deleteCollectionTitle = "";
+    /// <summary>Headline of the delete prompt, naming the collection.</summary>
+    public string DeleteCollectionTitle
+    {
+        get => _deleteCollectionTitle;
+        private set => this.RaiseAndSetIfChanged(ref _deleteCollectionTitle, value);
+    }
+
+    string _deleteCollectionDetail = "";
+    /// <summary>The reassuring half: what a delete does and does not touch.</summary>
+    public string DeleteCollectionDetail
+    {
+        get => _deleteCollectionDetail;
+        private set => this.RaiseAndSetIfChanged(ref _deleteCollectionDetail, value);
+    }
+
+    void AskRenameCollection(CollectionViewModel? c)
     {
         if (c == null) return;
+        _collectionUnderEdit = c;
+        RenameCollectionName = c.Name;
+        ShowRenameCollection = true;
+    }
+
+    void ConfirmRenameCollection()
+    {
+        if (_collectionUnderEdit is not { } c) { ShowRenameCollection = false; return; }
+        try
+        {
+            var was = c.Name;
+            _services.Collections.Rename(c.Id, RenameCollectionName);
+            ShowRenameCollection = false;
+            _collectionUnderEdit = null;
+            ReloadCollections();
+            Status = $"Collection '{was}' renamed to '{RenameCollectionName.Trim()}'.";
+        }
+        catch (Exception ex)
+        {
+            // Same as the new-collection prompt: an empty name leaves the prompt open
+            // with the complaint in the status bar, rather than losing what was typed.
+            Status = ex.Message;
+        }
+    }
+
+    void AskDeleteCollection(CollectionViewModel? c)
+    {
+        if (c == null) return;
+        _collectionUnderEdit = c;
+        DeleteCollectionTitle = $"Delete “{c.Name}”?";
+        DeleteCollectionDetail = c.Count switch
+        {
+            0 => "The collection is empty, so nothing else changes.",
+            1 => "This removes the collection and the one game in it. "
+                 + "The game itself stays in your library.",
+            _ => $"This removes the collection and the {c.Count} games in it. "
+                 + "The games themselves stay in your library.",
+        };
+        ShowDeleteCollection = true;
+    }
+
+    void ConfirmDeleteCollection()
+    {
+        if (_collectionUnderEdit is not { } c) { ShowDeleteCollection = false; return; }
         if (ActiveCollection?.Id == c.Id) ActiveCollection = null;
         _services.Collections.Delete(c.Id);
+        ShowDeleteCollection = false;
+        _collectionUnderEdit = null;
         ReloadCollections();
         Status = $"Collection '{c.Name}' deleted. The games themselves are untouched.";
     }

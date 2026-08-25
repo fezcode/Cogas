@@ -27,6 +27,16 @@
                     BorderBrush="{DynamicResource Line}" BorderThickness="1" VerticalAlignment="Center">
               <TextBlock Text="{Binding Status}" FontSize="11" FontWeight="SemiBold" Classes="muted" VerticalAlignment="Center"/>
             </Border>
+
+            <!-- What the untouched part of the library cost. Only counts games a store
+                 reported a playtime for, so it never guesses. -->
+            <Border Background="{DynamicResource GoldMuted}" CornerRadius="6" Padding="8,2.5"
+                    BorderBrush="{DynamicResource Gold}" BorderThickness="1" VerticalAlignment="Center"
+                    IsVisible="{Binding HasBacklog}"
+                    ToolTip.Tip="Games a store says you own and have never started there.">
+              <TextBlock Text="{Binding BacklogText}" FontSize="11" FontWeight="SemiBold"
+                         Classes="gold" VerticalAlignment="Center"/>
+            </Border>
           </StackPanel>
 
           <!-- Right: Actions -->
@@ -163,6 +173,19 @@
                               IsVisible="{Binding Installed}">
                       <MenuItem.Icon>
                         <PathIcon Data="{StaticResource IconPlay}" Width="11" Height="11" Foreground="{DynamicResource Green}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <Separator IsVisible="{Binding CanInstall}"/>
+                    <MenuItem Header="Install..." Command="{Binding InstallCommand}"
+                              IsVisible="{Binding CanInstall}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconDownload}" Width="11" Height="11" Foreground="{DynamicResource Cyan}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="Uninstall..." Command="{Binding UninstallCommand}"
+                              IsVisible="{Binding CanUninstall}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconTrash}" Width="11" Height="11" Foreground="{DynamicResource Muted}"/>
                       </MenuItem.Icon>
                     </MenuItem>
                     <Separator IsVisible="{Binding Installed}"/>
@@ -361,6 +384,19 @@
                         <PathIcon Data="{StaticResource IconPlay}" Width="11" Height="11" Foreground="{DynamicResource Green}"/>
                       </MenuItem.Icon>
                     </MenuItem>
+                    <Separator IsVisible="{Binding CanInstall}"/>
+                    <MenuItem Header="Install..." Command="{Binding InstallCommand}"
+                              IsVisible="{Binding CanInstall}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconDownload}" Width="11" Height="11" Foreground="{DynamicResource Cyan}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="Uninstall..." Command="{Binding UninstallCommand}"
+                              IsVisible="{Binding CanUninstall}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconTrash}" Width="11" Height="11" Foreground="{DynamicResource Muted}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
                     <Separator IsVisible="{Binding Installed}"/>
                     <MenuItem Header="Open Store in Client App" Command="{Binding OpenStoreClientCommand}"
                               IsVisible="{Binding HasStoreClient}">
@@ -515,6 +551,19 @@
                             IsVisible="{Binding Installed}">
                     <MenuItem.Icon>
                       <PathIcon Data="{StaticResource IconPlay}" Width="11" Height="11" Foreground="{DynamicResource Green}"/>
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <Separator IsVisible="{Binding CanInstall}"/>
+                  <MenuItem Header="Install..." Command="{Binding InstallCommand}"
+                            IsVisible="{Binding CanInstall}">
+                    <MenuItem.Icon>
+                      <PathIcon Data="{StaticResource IconDownload}" Width="11" Height="11" Foreground="{DynamicResource Cyan}"/>
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem Header="Uninstall..." Command="{Binding UninstallCommand}"
+                            IsVisible="{Binding CanUninstall}">
+                    <MenuItem.Icon>
+                      <PathIcon Data="{StaticResource IconTrash}" Width="11" Height="11" Foreground="{DynamicResource Muted}"/>
                     </MenuItem.Icon>
                   </MenuItem>
                   <Separator IsVisible="{Binding Installed}"/>
@@ -727,7 +776,88 @@
                 <TextBlock Text="{Binding Selected.SizeText, FallbackValue=''}" FontSize="11" Classes="muted"/>
               </Border>
 
+              <!-- Price, and the discount beside it when the store has one on. -->
+              <Border Background="{DynamicResource SurfaceHover}" CornerRadius="4" Padding="6,3" Margin="0,0,6,6"
+                      BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                      IsVisible="{Binding Selected.HasPrice, FallbackValue=False}">
+                <TextBlock Text="{Binding Selected.PriceText, FallbackValue=''}" FontSize="11" Classes="muted"/>
+              </Border>
+
+              <Border Background="{DynamicResource GreenMuted}" CornerRadius="4" Padding="6,3" Margin="0,0,6,6"
+                      BorderBrush="{DynamicResource Green}" BorderThickness="1"
+                      IsVisible="{Binding Selected.IsDiscounted, FallbackValue=False}">
+                <TextBlock Text="{Binding Selected.DiscountText, FallbackValue=''}" FontSize="11"
+                           FontWeight="Bold" Classes="green"/>
+              </Border>
+
+              <!-- Playtime as the storefront reports it. Labelled with the store in the
+                   tooltip so it is never mistaken for a cross-platform total: it only
+                   ever covers the one store that reported it. -->
+              <Border Background="{DynamicResource SurfaceHover}" CornerRadius="4" Padding="6,3" Margin="0,0,6,6"
+                      BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                      IsVisible="{Binding Selected.HasPlaytime, FallbackValue=False}"
+                      ToolTip.Tip="{Binding Selected.PlaytimeTooltip, FallbackValue=''}">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <PathIcon Data="{StaticResource IconPlay}" Width="9" Height="9"
+                            Foreground="{DynamicResource Dim}" VerticalAlignment="Center"/>
+                  <TextBlock Text="{Binding Selected.PlaytimeText, FallbackValue=''}"
+                             FontSize="11" Classes="muted" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Border>
+
             </WrapPanel>
+
+            <!-- Genres and release date, straight from the store listing -->
+            <TextBlock Text="{Binding Selected.GenresText, FallbackValue=''}"
+                       FontSize="11" Classes="muted" TextWrapping="Wrap" Margin="0,2,0,0"
+                       IsVisible="{Binding Selected.HasGenres, FallbackValue=False}"/>
+            <TextBlock Text="{Binding Selected.ReleaseDateText, FallbackValue=''}"
+                       FontSize="11" Classes="dim" Margin="0,2,0,0"
+                       IsVisible="{Binding Selected.HasReleaseDate, FallbackValue=False}"/>
+
+            <!-- Achievements. Fetched when this panel opens, not during the scan. -->
+            <StackPanel Spacing="8" Margin="0,14,0,0"
+                        IsVisible="{Binding Selected.HasAchievements, FallbackValue=False}">
+              <TextBlock Text="ACHIEVEMENTS" Classes="eyebrow"/>
+
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding Selected.AchievementText, FallbackValue=''}"
+                           FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{Binding Selected.AchievementPercentText, FallbackValue=''}"
+                           FontSize="12" Classes="muted" VerticalAlignment="Center"/>
+              </Grid>
+
+              <ProgressBar Value="{Binding Selected.AchievementPercent, FallbackValue=0}"
+                           Minimum="0" Maximum="100" Height="6"
+                           Foreground="{DynamicResource Gold}"
+                           Background="{DynamicResource SurfaceHover}"/>
+
+              <!-- The rarest ones you actually have -->
+              <ItemsControl ItemsSource="{Binding Selected.RarestUnlocked}"
+                            IsVisible="{Binding Selected.HasRarestUnlocked, FallbackValue=False}"
+                            Margin="0,4,0,0">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:AchievementLineViewModel">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,5">
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Description}" FontSize="10" Classes="dim"
+                                   TextTrimming="CharacterEllipsis"
+                                   IsVisible="{Binding HasDescription}"/>
+                      </StackPanel>
+                      <Border Grid.Column="1" CornerRadius="4" Padding="5,2" Margin="8,0,0,0"
+                              VerticalAlignment="Center"
+                              Background="{DynamicResource SurfaceHover}"
+                              IsVisible="{Binding HasRarity}">
+                        <TextBlock Text="{Binding RarityText}" FontSize="10"
+                                   Classes="muted" Classes.gold="{Binding IsRare}"/>
+                      </Border>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
 
             <!-- Critic & player scores -->
             <StackPanel Spacing="8" Margin="0,10,0,0"

@@ -35,6 +35,25 @@ public static class StoreLinks
             : null;
 
     /// <summary>
+    /// Asks the platform to install a game Cogas can see but that is not on disk.
+    ///
+    /// Cogas only asks; Steam owns the dialog, the disk choice and the download. Steam
+    /// is the only platform here with a documented install URI, and it needs a real
+    /// numeric appid — a title-derived id would open the installer for another game.
+    /// </summary>
+    public static string? InstallUriFor(GameEntry entry) =>
+        IsSteamAppId(entry) ? $"steam://install/{entry.SourceId}" : null;
+
+    /// <summary>The reverse of <see cref="InstallUriFor"/>; Steam confirms before acting.</summary>
+    public static string? UninstallUriFor(GameEntry entry) =>
+        IsSteamAppId(entry) ? $"steam://uninstall/{entry.SourceId}" : null;
+
+    static bool IsSteamAppId(GameEntry entry) =>
+        entry.Source == GameSource.Steam &&
+        entry.SourceId.Length > 0 &&
+        entry.SourceId.All(char.IsAsciiDigit);
+
+    /// <summary>
     /// Opens the store page directly inside the store's native desktop application (Steam, Epic, GOG, etc.)
     /// </summary>
     public static string? ClientFor(GameEntry entry)

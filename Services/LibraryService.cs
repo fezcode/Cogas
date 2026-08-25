@@ -66,16 +66,19 @@ public sealed class LibraryService
         }
 
         var installedKeys = all.Select(e => e.Key).ToHashSet();
-        foreach (var (source, id, title, cover) in owned)
+        foreach (var row in owned)
         {
-            if (installedKeys.Contains($"{source}:{id}")) continue;
+            if (installedKeys.Contains($"{row.Source}:{row.Id}")) continue;
             all.Add(new GameEntry
             {
-                Source = source,
-                SourceId = id,
-                Title = title,
+                Source = row.Source,
+                SourceId = row.Id,
+                Title = row.Title,
                 Installed = false,
-                CoverUrl = cover,
+                CoverUrl = row.Cover,
+                PlaytimeMinutes = row.PlaytimeMinutes,
+                Playtime2WeeksMinutes = row.Playtime2WeeksMinutes,
+                StoreLastPlayedUtc = row.StoreLastPlayedUtc,
             });
         }
 
@@ -108,7 +111,9 @@ public sealed class LibraryService
             sid = await _steam.ResolveVanityAsync(key, sid).ConfigureAwait(false)
                   ?? throw new InvalidOperationException($"Could not resolve Steam vanity name '{sid}'.");
         var games = await _steam.GetOwnedGamesAsync(key, sid).ConfigureAwait(false);
-        _db.OwnedReplace(GameSource.Steam, games.Select(g => (g.AppId, g.Title, (string?)SteamWebApi.CoverFor(g.AppId))));
+        _db.OwnedReplace(GameSource.Steam, games.Select(g => new OwnedRow(
+            GameSource.Steam, g.AppId, g.Title, SteamWebApi.CoverFor(g.AppId),
+            g.PlaytimeMinutes, g.Playtime2WeeksMinutes, g.LastPlayedUtc)));
         return games.Count;
     }
 

@@ -40,12 +40,16 @@ public sealed class ReviewService
     {
         var normTitle = TitleNormalizer.Normalize(item.Title);
 
-        if (Read(normTitle) is { } hit) return hit;
+        // The store-meta row doubles as a "we have looked" marker. Without checking it
+        // here, anyone whose review cache was already warm would keep the scores they
+        // had and never once fetch price or genres, because the appdetails call below
+        // would never run.
+        if (Read(normTitle) is { } hit && _db.StoreMetaGet(normTitle) != null) return hit;
 
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (Read(normTitle) is { } afterWait) return afterWait;
+            if (Read(normTitle) is { } afterWait && _db.StoreMetaGet(normTitle) != null) return afterWait;
 
             var steamAppId = item.Entries.FirstOrDefault(e => e.Source == GameSource.Steam)?.SourceId;
             steamAppId ??= await FindSteamAppIdAsync(item.Title, ct).ConfigureAwait(false);
@@ -53,12 +57,20 @@ public sealed class ReviewService
             int? critic = null;
             string? criticSource = null, criticUrl = null, reviewDesc = null, storeUrl = null;
             int? positivePercent = null;
+            StoreMetaRow? storeMeta = null;
 
             if (!string.IsNullOrEmpty(steamAppId))
             {
                 storeUrl = $"https://store.steampowered.com/app/{steamAppId}/";
-                (critic, criticUrl) = await SteamCriticScoreAsync(steamAppId, ct).ConfigureAwait(false);
+                // One appdetails request carries the score, the price and the genres.
+                // Parse it once and keep all of it rather than paying the throttle twice.
+                var details = await SteamAppDetailsAsync(steamAppId, ct).ConfigureAwait(false);
+                critic = details.CriticScore;
+                criticUrl = details.CriticUrl;
                 if (critic != null) criticSource = "Metacritic";
+                storeMeta = new StoreMetaRow(
+                    details.Price, details.Currency, details.DiscountPercent,
+                    details.IsFree, details.Genres, details.ReleaseDate);
                 (positivePercent, reviewDesc) = await SteamUserReviewsAsync(steamAppId, ct).ConfigureAwait(false);
             }
 
@@ -87,6 +99,11 @@ public sealed class ReviewService
                 }
             }
 
+            // Written even when empty, and even when the review lookup found nothing:
+            // the row is what stops this game being re-fetched on every scan.
+            _db.StoreMetaSet(normTitle, storeMeta ?? new StoreMetaRow(
+                null, null, 0, false, Array.Empty<string>(), null));
+
             if (critic == null && positivePercent == null && reviewDesc == null) return null;
 
             var row = new ReviewRow(critic, criticSource, criticUrl, positivePercent, reviewDesc, storeUrl, null);
@@ -106,6 +123,13 @@ public sealed class ReviewService
             _gate.Release();
         }
     }
+
+    /// <summary>
+    /// Storefront metadata for a game, if the review lookup has already cached it.
+    /// Never fetches: it only reports what the shared appdetails call already stored.
+    /// </summary>
+    public StoreMetaRow? StoreMetaFor(LibraryItem item) =>
+        _db.StoreMetaGet(TitleNormalizer.Normalize(item.Title));
 
     /// <summary>
     /// A cached row with a critic score is final. One without may simply mean a source
@@ -154,22 +178,11 @@ public sealed class ReviewService
         return null;
     }
 
-    async Task<(int? Score, string? Url)> SteamCriticScoreAsync(string appId, CancellationToken ct)
+    async Task<SteamAppDetails> SteamAppDetailsAsync(string appId, CancellationToken ct)
     {
         var json = await GetStringAsync(
             $"https://store.steampowered.com/api/appdetails?appids={appId}&l=english", ct).ConfigureAwait(false);
-        if (json == null) return (null, null);
-
-        using var doc = JsonDocument.Parse(json);
-        if (!doc.RootElement.TryGetProperty(appId, out var app) ||
-            !app.TryGetProperty("success", out var ok) || ok.ValueKind != JsonValueKind.True ||
-            !app.TryGetProperty("data", out var data) ||
-            !data.TryGetProperty("metacritic", out var mc) || mc.ValueKind != JsonValueKind.Object)
-            return (null, null);
-
-        var score = mc.TryGetProperty("score", out var s) && s.ValueKind == JsonValueKind.Number ? s.GetInt32() : 0;
-        var url = mc.TryGetProperty("url", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString() : null;
-        return score > 0 ? (score, url) : (null, null);
+        return json == null ? SteamAppDetails.Empty : SteamAppDetails.Parse(json, appId);
     }
 
     async Task<(int? Percent, string? Desc)> SteamUserReviewsAsync(string appId, CancellationToken ct)

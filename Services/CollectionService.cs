@@ -52,6 +52,49 @@ public sealed class CollectionService
 
     public void Remove(long collectionId, string title) => _db.CollectionRemoveGame(collectionId, KeyFor(title));
 
+    /// <summary>
+    /// Folds Steam's own categories into Cogas collections.
+    ///
+    /// Additive and idempotent: an existing collection of the same name is reused
+    /// rather than duplicated, memberships already present are left alone, and nothing
+    /// is ever removed. Re-running after adding a game in Steam simply picks it up.
+    ///
+    /// Steam files games by appid while collections key on normalized title, so a game
+    /// Cogas has not scanned yet is skipped — it has no title to key on.
+    /// </summary>
+    public int ImportSteamCategories(
+        IReadOnlyDictionary<string, List<string>> categories,
+        IEnumerable<(string AppId, string Title)> steamGames)
+    {
+        var titleByAppId = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (appId, title) in steamGames) titleByAppId[appId] = title;
+
+        var existing = All().ToDictionary(c => c.Name, c => c.Id, StringComparer.OrdinalIgnoreCase);
+        var added = 0;
+
+        foreach (var (name, appIds) in categories)
+        {
+            var titles = appIds
+                .Where(titleByAppId.ContainsKey)
+                .Select(id => titleByAppId[id])
+                .ToList();
+            if (titles.Count == 0) continue;
+
+            if (!existing.TryGetValue(name, out var id))
+            {
+                id = Create(name).Id;
+                existing[name] = id;
+            }
+
+            foreach (var title in titles)
+            {
+                Add(id, title);
+                added++;
+            }
+        }
+        return added;
+    }
+
     static string Clean(string name)
     {
         name = (name ?? "").Trim();

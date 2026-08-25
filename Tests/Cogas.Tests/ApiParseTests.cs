@@ -16,13 +16,57 @@ public class ApiParseTests
             """;
         var games = SteamWebApi.ParseOwnedGames(json);
         Assert.Equal(2, games.Count);
-        Assert.Contains(("620", "Portal 2"), games);
+        Assert.Contains(games, g => g.AppId == "620" && g.Title == "Portal 2");
     }
 
     [Fact]
     public void SteamOwnedGamesEmptyResponse()
     {
         Assert.Empty(SteamWebApi.ParseOwnedGames("""{"response":{}}"""));
+    }
+
+    [Fact]
+    public void SteamOwnedGamesKeepsPlaytime()
+    {
+        // Steam already sends these on every row; the point of the record is that we
+        // stop throwing them away.
+        const string json = """
+            {"response":{"games":[
+                {"appid":620,"name":"Portal 2","playtime_forever":312,
+                 "playtime_2weeks":45,"rtime_last_played":1700000000}
+            ]}}
+            """;
+        var g = SteamWebApi.ParseOwnedGames(json).Single();
+
+        Assert.Equal(312, g.PlaytimeMinutes);
+        Assert.Equal(45, g.Playtime2WeeksMinutes);
+        Assert.Equal(new DateTime(2023, 11, 14, 22, 13, 20, DateTimeKind.Utc), g.LastPlayedUtc);
+    }
+
+    [Fact]
+    public void SteamOwnedGamesTreatsMissingPlaytimeAsZero()
+    {
+        const string json = """
+            {"response":{"games":[{"appid":620,"name":"Portal 2"}]}}
+            """;
+        var g = SteamWebApi.ParseOwnedGames(json).Single();
+
+        Assert.Equal(0, g.PlaytimeMinutes);
+        Assert.Equal(0, g.Playtime2WeeksMinutes);
+        Assert.Null(g.LastPlayedUtc);
+    }
+
+    [Fact]
+    public void SteamOwnedGamesTreatsNeverPlayedEpochAsNull()
+    {
+        // Steam sends rtime_last_played 0 for a game that has never been started.
+        // Passing that through would date it to 1970.
+        const string json = """
+            {"response":{"games":[
+                {"appid":620,"name":"Portal 2","playtime_forever":0,"rtime_last_played":0}
+            ]}}
+            """;
+        Assert.Null(SteamWebApi.ParseOwnedGames(json).Single().LastPlayedUtc);
     }
 
     [Fact]
