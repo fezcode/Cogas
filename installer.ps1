@@ -35,9 +35,15 @@ if (-not $SkipBuild) {
     Write-Host "[1/4] Skipping publish (-SkipBuild)" -ForegroundColor DarkGray
 }
 
+# Runs after the publish above, and checks the published binary too: the source
+# files agreeing with each other says nothing about the version the installed app
+# will actually report. With -SkipBuild in particular, a stale dist would other-
+# wise ship an old app under the new version number.
 Write-Host "`n[2/4] Verifying the version is consistent..." -ForegroundColor Cyan
-& (Join-Path $PSScriptRoot "version.ps1")
-if ($LASTEXITCODE -ne 0) { throw "Version mismatch between Cogas.csproj and forge.toml. Run .\version.ps1 -Set x.y.z" }
+& (Join-Path $PSScriptRoot "version.ps1") -RequireBuild -Rid $Rid
+if ($LASTEXITCODE -ne 0) {
+    throw "Version mismatch. If only dist/$Rid disagrees, re-run .\build.ps1; otherwise run .\version.ps1 -Set x.y.z"
+}
 
 Write-Host "`n[3/4] Ensuring a GUI-subsystem forge.exe..." -ForegroundColor Cyan
 if (-not (Test-Path $uninstaller)) {

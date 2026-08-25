@@ -53,10 +53,11 @@ dotnet test Tests/Cogas.Tests
 
 ## Releasing
 
-The version lives in two files (`Cogas.csproj` and `forge.toml`, six places between them). `version.ps1` keeps them in lockstep so a build can never advertise one version and install another.
+The version lives in two files (`Cogas.csproj` and `forge.toml`, six places between them). `version.ps1` keeps them in lockstep so a build can never advertise one version and install another. Passing `-RequireBuild` also checks the published binary under `dist/` — the version the About panel actually reports. The installer uses it, so a release cannot ship a stale build under a new number.
 
 ```powershell
 .\version.ps1                 # report every location and whether they agree
+.\version.ps1 -RequireBuild   # also check the published dist/ binary
 .\version.ps1 -Bump patch     # 0.4.0 -> 0.4.1 everywhere, then verify
 .\version.ps1 -Set 1.0.0      # set explicitly
 .\version.ps1 -Bump minor -DryRun

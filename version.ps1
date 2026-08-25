@@ -10,8 +10,14 @@
   About panel reads its version off the assembly, so a stale forge.toml would
   otherwise advertise one version and install another.
 
+  -RequireBuild additionally checks the published binary under dist/<rid>. The
+  source files agreeing with each other proves nothing about what the app will
+  actually display: publish a release from a stale dist and the installer
+  advertises the new version while the About panel still reports the old one.
+
 .EXAMPLE
   .\version.ps1                  # report current version + consistency
+  .\version.ps1 -RequireBuild    # also check the published dist binary
   .\version.ps1 -Set 0.5.0       # set everywhere, then verify
   .\version.ps1 -Bump patch      # 0.4.0 -> 0.4.1 everywhere, then verify
   .\version.ps1 -Bump minor -DryRun
@@ -21,6 +27,8 @@ param(
     [ValidateSet('patch', 'minor', 'major')]
     [string] $Bump,
     [switch] $DryRun,
+    [switch] $RequireBuild,
+    [string] $Rid = 'win-x64',
     [string] $RepoRoot = $PSScriptRoot
 )
 
@@ -116,14 +124,54 @@ function Set-Versions([string] $root, [string] $target, [switch] $DryRun) {
     }
 }
 
+# The version the published app will actually report at runtime.
+#
+# This is the one that matters and the one the source files cannot vouch for: the
+# About panel reads it off the assembly, so a stale dist ships an old app under a
+# new number while csproj and forge.toml agree perfectly with each other.
+function Get-BuiltVersion([string] $root, [string] $rid) {
+    $dir = Join-Path (Join-Path $root 'dist') $rid
+    $dll = Join-Path $dir 'Cogas.dll'
+    if (Test-Path $dll) {
+        try {
+            return Normalize-Ver ([System.Reflection.AssemblyName]::GetAssemblyName($dll).Version.ToString())
+        } catch {
+            # Fall through to the exe below.
+        }
+    }
+    $exe = Join-Path $dir 'Cogas.exe'
+    if (Test-Path $exe) {
+        try {
+            return Normalize-Ver ([System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe).FileVersion)
+        } catch {
+            return $null
+        }
+    }
+    return $null
+}
+
 # Compare every location against $target (defaults to csproj <Version>).
-function Test-Consistent([string] $root, [string] $target) {
+function Test-Consistent([string] $root, [string] $target, [switch] $IncludeBuild, [string] $rid = 'win-x64') {
     $items = Get-VersionItems $root
     if (-not $target) {
         $target = ($items | Where-Object { $_.Where -eq 'csproj <Version>' } | Select-Object -First 1).Value
     }
     $results = foreach ($it in $items) {
         [pscustomobject]@{ Where = $it.Where; Value = $it.Value; Ok = ($it.Value -eq $target) }
+    }
+
+    # Only checked on demand. A bump legitimately leaves dist stale until the next
+    # publish, so failing the everyday report on it would train people to ignore it.
+    if ($IncludeBuild) {
+        $built = Get-BuiltVersion $root $rid
+        # Windows PowerShell 5.1 has no if-expression, so the label is computed first.
+        $shown = '(not published)'
+        if ($built) { $shown = $built }
+        $results = @($results) + [pscustomobject]@{
+            Where = "dist/$rid binary"
+            Value = $shown
+            Ok    = ($built -eq $target)
+        }
     }
     [pscustomobject]@{
         Target = $target
@@ -134,8 +182,8 @@ function Test-Consistent([string] $root, [string] $target) {
 
 # ---- CLI --------------------------------------------------------------------
 
-function Show-Report([string] $root, [string] $target) {
-    $c = Test-Consistent $root $target
+function Show-Report([string] $root, [string] $target, [switch] $IncludeBuild, [string] $rid = 'win-x64') {
+    $c = Test-Consistent $root $target -IncludeBuild:$IncludeBuild -rid $rid
     Write-Host "Version locations (target $($c.Target)):"
     foreach ($it in $c.Items) {
         $tag   = if ($it.Ok) { 'ok ' } else { 'BAD' }
@@ -144,6 +192,9 @@ function Show-Report([string] $root, [string] $target) {
     }
     if ($c.AllOk) { Write-Host "All locations agree." -ForegroundColor Green }
     else          { Write-Host "MISMATCH: not all locations agree." -ForegroundColor Red }
+    if ($IncludeBuild -and -not $c.AllOk) {
+        Write-Host "  The published build is what the About panel reports. Re-run .\build.ps1." -ForegroundColor Yellow
+    }
     $c.AllOk
 }
 
@@ -161,7 +212,7 @@ function Main {
     }
     else {
         # Report-only mode.
-        $ok = Show-Report $RepoRoot $null
+        $ok = Show-Report $RepoRoot $null -IncludeBuild:$RequireBuild -rid $Rid
         exit ([int](-not $ok))
     }
 
