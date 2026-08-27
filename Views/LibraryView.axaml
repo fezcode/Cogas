@@ -149,7 +149,8 @@
     <!-- 1. STANDARD GRID (LARGE POSTERS)                          -->
     <!-- ========================================================= -->
     <ScrollViewer Grid.Row="1" Grid.Column="0" Margin="20,16,16,16"
-                  IsVisible="{Binding IsGridView}">
+                  IsVisible="{Binding IsGridView}"
+                  ScrollChanged="OnScrollChanged">
       <ListBox Classes="covers"
                ItemsSource="{Binding Items}"
                SelectedItem="{Binding Selected}"
@@ -324,6 +325,17 @@
                       <TextBlock Text="READY" FontSize="9" FontWeight="Bold" Foreground="#22C55E"/>
                     </StackPanel>
                   </Border>
+
+                  <!-- Storefront Badge (Bottom-Left) -->
+                  <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6"
+                          Background="#E618221D" CornerRadius="4" Padding="7,3"
+                          BorderBrush="#33FFFFFF" BorderThickness="1">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <Ellipse Width="6" Height="6" Fill="{Binding PrimarySourceBrush}" VerticalAlignment="Center"/>
+                      <TextBlock Text="{Binding PrimarySourceName}" FontSize="10" FontWeight="Bold"
+                                 Foreground="#E6FFFFFF" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Border>
                 </Panel>
               </Border>
 
@@ -358,7 +370,8 @@
     <!-- 2. SMALL GRID (COMPACT POSTERS)                           -->
     <!-- ========================================================= -->
     <ScrollViewer Grid.Row="1" Grid.Column="0" Margin="20,16,16,16"
-                  IsVisible="{Binding IsSmallView}">
+                  IsVisible="{Binding IsSmallView}"
+                  ScrollChanged="OnScrollChanged">
       <ListBox Classes="covers"
                ItemsSource="{Binding Items}"
                SelectedItem="{Binding Selected}"
@@ -517,6 +530,17 @@
                           IsVisible="{Binding Installed}">
                     <Ellipse Width="4" Height="4" Fill="#22C55E"/>
                   </Border>
+
+                  <!-- Storefront Badge (Bottom-Left) -->
+                  <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4"
+                          Background="#E618221D" CornerRadius="3" Padding="5,2"
+                          BorderBrush="#33FFFFFF" BorderThickness="1">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <Ellipse Width="5" Height="5" Fill="{Binding PrimarySourceBrush}" VerticalAlignment="Center"/>
+                      <TextBlock Text="{Binding PrimarySourceName}" FontSize="8" FontWeight="Bold"
+                                 Foreground="#E6FFFFFF" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Border>
                 </Panel>
               </Border>
 
@@ -537,7 +561,8 @@
     <!-- 3. LIST VIEW (TABULAR STREAM)                             -->
     <!-- ========================================================= -->
     <ScrollViewer Grid.Row="1" Grid.Column="0" Margin="20,16,16,16"
-                  IsVisible="{Binding IsListView}">
+                  IsVisible="{Binding IsListView}"
+                  ScrollChanged="OnScrollChanged">
       <ListBox ItemsSource="{Binding Items}"
                SelectedItem="{Binding Selected}"
                Background="Transparent"
@@ -637,7 +662,10 @@
                 </ContextMenu>
               </Border.ContextMenu>
 
-              <Grid ColumnDefinitions="36,*,130,130,Auto" VerticalAlignment="Center">
+              <!-- The last column is fixed, not Auto: the Play button only appears on
+                   installed rows, and letting it size the column shifted the store and
+                   status columns left on exactly those rows. -->
+              <Grid ColumnDefinitions="36,*,130,130,84" VerticalAlignment="Center">
                 
                 <!-- Mini Cover Thumbnail -->
                 <Border Width="30" Height="42" CornerRadius="4" ClipToBounds="True" Background="{Binding TileBrush}">
@@ -676,7 +704,8 @@
                 <!-- Quick Play Button -->
                 <Button Grid.Column="4" Classes="Accent" Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).LaunchCommand}"
                         CommandParameter="{Binding}"
-                        IsVisible="{Binding Installed}" Padding="10,4" VerticalAlignment="Center">
+                        IsVisible="{Binding Installed}" Padding="10,4"
+                        HorizontalAlignment="Right" VerticalAlignment="Center">
                   <StackPanel Orientation="Horizontal" Spacing="5">
                     <PathIcon Data="{StaticResource IconPlay}" Width="8" Height="8" Foreground="{DynamicResource Gold}" VerticalAlignment="Center"/>
                     <TextBlock Text="Play" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
@@ -901,6 +930,35 @@
                   </StackPanel>
                 </Grid>
               </Border>
+            </StackPanel>
+
+            <!-- What Steam's store page says. Fetched when a Steam game is opened
+                 here, same as achievements, and cached for a day — see SteamStore. -->
+            <StackPanel Spacing="8" Margin="0,10,0,0"
+                        IsVisible="{Binding Selected.HasSteamDetails, FallbackValue=False}">
+              <TextBlock Text="FROM THE STEAM STORE" Classes="eyebrow"/>
+
+              <TextBlock Text="{Binding Selected.SteamDescription, FallbackValue=''}"
+                         FontSize="12" Classes="muted" TextWrapping="Wrap"
+                         IsVisible="{Binding Selected.HasSteamDescription, FallbackValue=False}"/>
+
+              <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" Margin="0,2,0,0">
+                <TextBlock Text="Developer" FontSize="11" Classes="dim" Margin="0,0,12,2"
+                           IsVisible="{Binding Selected.HasSteamDevelopers, FallbackValue=False}"/>
+                <TextBlock Grid.Column="1" Text="{Binding Selected.SteamDevelopersText, FallbackValue=''}"
+                           FontSize="11" Classes="muted" TextWrapping="Wrap" Margin="0,0,0,2"
+                           IsVisible="{Binding Selected.HasSteamDevelopers, FallbackValue=False}"/>
+                <TextBlock Grid.Row="1" Text="Publisher" FontSize="11" Classes="dim" Margin="0,0,12,0"
+                           IsVisible="{Binding Selected.HasSteamPublishers, FallbackValue=False}"/>
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Selected.SteamPublishersText, FallbackValue=''}"
+                           FontSize="11" Classes="muted" TextWrapping="Wrap"
+                           IsVisible="{Binding Selected.HasSteamPublishers, FallbackValue=False}"/>
+              </Grid>
+
+              <!-- Single-player, achievements, controller support and the like -->
+              <TextBlock Text="{Binding Selected.SteamCategoriesText, FallbackValue=''}"
+                         FontSize="10" Classes="dim" TextWrapping="Wrap"
+                         IsVisible="{Binding Selected.HasSteamCategories, FallbackValue=False}"/>
             </StackPanel>
           </StackPanel>
 

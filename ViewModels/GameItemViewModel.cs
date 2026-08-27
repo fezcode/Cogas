@@ -551,6 +551,74 @@ public ReactiveCommand<Unit, Unit> OpenSteamDbCommand { get; }
         _ => "unfavorable",
     };
 
+    // ---- Steam store page ----
+    //
+    // Same discipline as achievements: the appdetails endpoint throttles hard, so the
+    // page is fetched when a Steam game is actually opened in the drawer, never during
+    // the scan. SteamStore caches it in SQLite, so reopening a game costs nothing.
+
+    /// <summary>The numeric Steam appid, when one of this game's entries is a real
+    /// Steam app. A title-derived id would fetch the wrong game's page.</summary>
+    public string? SteamAppId => Item.Entries
+        .Where(e => e.Source == GameSource.Steam &&
+                    e.SourceId.Length > 0 && e.SourceId.All(char.IsAsciiDigit))
+        .Select(e => e.SourceId)
+        .FirstOrDefault();
+
+    SteamAppDetails? _steamPage;
+    public SteamAppDetails? SteamPage
+    {
+        get => _steamPage;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _steamPage, value);
+            foreach (var p in new[]
+            {
+                nameof(HasSteamDetails), nameof(SteamDescription), nameof(HasSteamDescription),
+                nameof(SteamDevelopersText), nameof(HasSteamDevelopers),
+                nameof(SteamPublishersText), nameof(HasSteamPublishers),
+                nameof(SteamCategoriesText), nameof(HasSteamCategories),
+            })
+                this.RaisePropertyChanged(p);
+        }
+    }
+
+    public bool HasSteamDetails => SteamPage != null;
+
+    public string SteamDescription => SteamPage?.ShortDescription ?? "";
+
+    public bool HasSteamDescription => SteamDescription.Length > 0;
+
+    public string SteamDevelopersText => SteamPage is { Developers.Count: > 0 } p
+        ? string.Join(", ", p.Developers)
+        : "";
+
+    public bool HasSteamDevelopers => SteamDevelopersText.Length > 0;
+
+    /// <summary>Empty when the publisher is the developer — "Valve / Valve" says nothing.</summary>
+    public string SteamPublishersText => SteamPage is { Publishers.Count: > 0 } p &&
+                                         !p.Publishers.SequenceEqual(p.Developers)
+        ? string.Join(", ", p.Publishers)
+        : "";
+
+    public bool HasSteamPublishers => SteamPublishersText.Length > 0;
+
+    /// <summary>e.g. "Single-player · Steam Achievements · Full controller support".</summary>
+    public string SteamCategoriesText => SteamPage is { Categories.Count: > 0 } p
+        ? string.Join(" · ", p.Categories)
+        : "";
+
+    public bool HasSteamCategories => SteamCategoriesText.Length > 0;
+
+    /// <summary>Fetched only when a Steam game is opened — see the note above.</summary>
+    public async Task LoadSteamPageAsync(SteamStore store)
+    {
+        if (_steamPage != null || SteamAppId is not { } appId) return;
+        var page = await store.PageAsync(appId).ConfigureAwait(false);
+        if (page != null && page != SteamAppDetails.Empty)
+            await Dispatcher.UIThread.InvokeAsync(() => SteamPage = page);
+    }
+
     public async Task LoadReviewAsync(ReviewService reviews)
     {
         if (_reviewData != null) return;

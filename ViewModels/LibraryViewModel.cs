@@ -14,6 +14,13 @@ public sealed class LibraryViewModel : ViewModelBase
     readonly AppServices _services;
     List<GameItemViewModel> _all = new();
 
+    // The cover grids wrap, and a wrapping panel cannot virtualize, so every game in
+    // Items is a fully built tile. Items therefore holds only the first pages of the
+    // filtered list and grows as the user scrolls; dumping all ~900 in at once is
+    // what made opening the library freeze.
+    List<GameItemViewModel> _filtered = new();
+    const int PageSize = 60;
+
     /// <summary>Raised after every scan with the per-platform game counts.</summary>
     public event Action<Dictionary<Models.GameSource, int>>? ScanCompleted;
 
@@ -192,15 +199,26 @@ public sealed class LibraryViewModel : ViewModelBase
         set
         {
             this.RaiseAndSetIfChanged(ref _selected, value);
-            // Achievements cost a keyed request per game, so they are fetched here -
-            // when a game is actually opened - rather than during the library scan.
-            if (value != null) _ = LoadAchievementsFor(value);
+            // Achievements cost a keyed request per game, and the Steam store page a
+            // throttled one, so both are fetched here - when a game is actually
+            // opened - rather than during the library scan.
+            if (value != null)
+            {
+                _ = LoadAchievementsFor(value);
+                _ = LoadSteamPageFor(value);
+            }
         }
     }
 
     async Task LoadAchievementsFor(GameItemViewModel game)
     {
         try { await game.LoadAchievementsAsync(_services.Achievements); }
+        catch { }
+    }
+
+    async Task LoadSteamPageFor(GameItemViewModel game)
+    {
+        try { await game.LoadSteamPageAsync(_services.SteamStore); }
         catch { }
     }
 
@@ -459,8 +477,22 @@ public sealed class LibraryViewModel : ViewModelBase
             _ => q.OrderBy(i => i.Title, StringComparer.OrdinalIgnoreCase)
         };
 
+        _filtered = q.ToList();
         Items.Clear();
-        foreach (var i in q) Items.Add(i);
+        foreach (var i in _filtered.Take(PageSize)) Items.Add(i);
+    }
+
+    /// <summary>
+    /// Realises the next page of the filtered list. Called from the view whenever the
+    /// scroll position nears the bottom — including right after a page lands that was
+    /// not enough to fill the viewport, since growing the extent fires ScrollChanged
+    /// again and the check re-runs until the list is ahead of the reader.
+    /// </summary>
+    public void LoadMore()
+    {
+        if (Items.Count >= _filtered.Count) return;
+        for (int i = Items.Count, end = Math.Min(i + PageSize, _filtered.Count); i < end; i++)
+            Items.Add(_filtered[i]);
     }
 
     public static bool MatchesSource(Models.GameSource source, string filter)
