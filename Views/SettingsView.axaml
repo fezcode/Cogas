@@ -184,6 +184,9 @@
               </Button>
             </StackPanel>
 
+            <TextBlock Text="Stored only on this PC, in Cogas's local database, encrypted with your Windows account (DPAPI). It is sent nowhere except to IsThereAnyDeal itself."
+                       FontSize="11" Classes="dim" TextWrapping="Wrap"/>
+
             <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,2,0,0">
               <TextBlock Text="Store Region &amp; Currency" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold"/>
               <ComboBox Width="260" ItemsSource="{Binding CountryOptions}" SelectedItem="{Binding SelectedCountry}"
@@ -213,6 +216,9 @@
                 </StackPanel>
               </Button>
             </StackPanel>
+
+            <TextBlock Text="Stored only on this PC, in Cogas's local database, encrypted with your Windows account (DPAPI). It is sent nowhere except to RAWG itself."
+                       FontSize="11" Classes="dim" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
 
@@ -290,6 +296,9 @@
                 </StackPanel>
               </Button>
             </StackPanel>
+
+            <TextBlock Text="Your key is stored only on this PC, in Cogas's local database, encrypted with your Windows account (DPAPI). It is sent nowhere except to Steam's own API."
+                       FontSize="11" Classes="dim" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
 

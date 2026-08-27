@@ -153,7 +153,10 @@ public sealed class MainWindowViewModel : ViewModelBase
     }
 
     public ReactiveCommand<Unit, Unit> ToggleRecentCommand { get; }
-    public ReactiveCommand<GameItemViewModel, Unit> LaunchRecentCommand { get; }
+
+    /// <summary>Opens the game's details in the library — deliberately not a launch:
+    /// one stray click on a sidebar row must never start a game.</summary>
+    public ReactiveCommand<GameItemViewModel, Unit> OpenRecentCommand { get; }
 
     public ReactiveCommand<CollectionViewModel, Unit> OpenCollectionCommand { get; }
     public ReactiveCommand<Unit, Unit> ImportSteamCategoriesCommand { get; }
@@ -298,7 +301,11 @@ public sealed class MainWindowViewModel : ViewModelBase
 
         _recentExpanded = services.Settings.RecentExpanded;
         ToggleRecentCommand = ReactiveCommand.Create(() => { RecentExpanded = !RecentExpanded; });
-        LaunchRecentCommand = ReactiveCommand.Create<GameItemViewModel>(game => Library.Launch(game));
+        OpenRecentCommand = ReactiveCommand.Create<GameItemViewModel>(game =>
+        {
+            SelectedNav = NavItems.First(n => n.Vm == Library);
+            Library.Selected = game;
+        });
 
         _collectionsExpanded = services.Settings.CollectionsExpanded;
         ToggleCollectionsCommand = ReactiveCommand.Create(() =>

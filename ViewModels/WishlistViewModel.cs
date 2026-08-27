@@ -148,8 +148,9 @@ public sealed class WishlistViewModel : ViewModelBase
         else if (string.IsNullOrEmpty(Status))
             Status = $"{Items.Count} wished games.";
 
-        // Once per session: each row costs a throttled storefront request the first
-        // time, and the SQLite cache makes every later session free.
+        // Loaded once per success, but a failed attempt may retry on the next visit:
+        // each row costs a throttled storefront request only the first time, and the
+        // SQLite cache makes every later session free.
         if (!_steamLoadStarted)
         {
             _steamLoadStarted = true;
@@ -169,8 +170,24 @@ public sealed class WishlistViewModel : ViewModelBase
 
         try
         {
+            // The setting can hold a vanity name; the wishlist service answers 400
+            // for anything that is not a real SteamID64, so resolve first — the
+            // same dance the sidebar's player card does.
+            if (!id.All(char.IsDigit))
+                id = await _services.Steam.ResolveVanityAsync(key, id);
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                Status = "Steam wishlist: could not resolve that Steam ID — check Settings → Steam.";
+                return;
+            }
+
             var wished = await _services.Steam.GetWishlistAsync(key, id);
-            if (wished.Count == 0) return;
+            if (wished.Count == 0)
+            {
+                Status = "Steam reports an empty wishlist — if yours has games, " +
+                         "set your Steam privacy for 'Game details' to Public.";
+                return;
+            }
 
             SteamWishlistNote = wished.Count > SteamWishlistCap
                 ? $"first {SteamWishlistCap} of {wished.Count}"
@@ -192,10 +209,12 @@ public sealed class WishlistViewModel : ViewModelBase
                 _ = row.LoadThumbAsync(_services.Covers);
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // A private wishlist, a bad key or a Steam outage all just leave the
-            // section hidden; the price-watch list above is unaffected.
+            // The price-watch list above is unaffected; say why the section is
+            // missing rather than hiding in silence, and let the next visit retry.
+            Status = "Steam wishlist could not be loaded: " + ex.Message;
+            _steamLoadStarted = false;
         }
     }
 

@@ -94,8 +94,9 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:GameItemViewModel">
                       <Button Classes="Collection" HorizontalAlignment="Stretch"
-                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LaunchRecentCommand}"
-                              CommandParameter="{Binding}">
+                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenRecentCommand}"
+                              CommandParameter="{Binding}"
+                              ToolTip.Tip="Open this game's details">
                         <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
                           <Border Width="20" Height="28" CornerRadius="3" Background="{Binding TileBrush}">
                             <Border CornerRadius="3" IsVisible="{Binding HasCover}">

@@ -166,7 +166,9 @@
             <StackPanel Width="170" Margin="6,6,6,16">
               
               <!-- 2:3 Aspect Ratio Card Poster (170x255) with ContextMenu -->
-              <Border Classes="tile" ClipToBounds="True" Height="255"
+              <Border Classes="tile" Classes.ready="{Binding Installed}"
+                      Classes.faded="{Binding !Installed}"
+                      ClipToBounds="True" Height="255"
                       Background="{Binding TileBrush}">
                 <Border.ContextMenu>
                   <ContextMenu>
@@ -261,42 +263,69 @@
                 </Border.ContextMenu>
 
                 <Panel>
-                  <!-- Fallback Typographic Poster -->
-                  <Border IsVisible="{Binding !HasCover}" Background="{Binding TileBrush}">
-                    <Border Margin="8" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="4" Padding="10">
-                      <Grid RowDefinitions="Auto,*,Auto">
-                        <!-- Top Monogram & Platform Tag -->
-                        <StackPanel Spacing="4" HorizontalAlignment="Center">
-                          <Border Width="34" Height="34" CornerRadius="17" Background="#26FFFFFF"
-                                  BorderBrush="#4DFFFFFF" BorderThickness="1" HorizontalAlignment="Center">
-                            <TextBlock Text="{Binding Initials}" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                          </Border>
-                          <TextBlock Text="{Binding PrimarySourceName}" FontSize="8" FontWeight="Bold"
-                                     LetterSpacing="2" Foreground="#99FFFFFF" HorizontalAlignment="Center"/>
-                        </StackPanel>
-
-                        <!-- Centered Luxury Serif Title in Playfair Display -->
-                        <TextBlock Grid.Row="1" Text="{Binding Title}"
-                                   FontFamily="{StaticResource BrandFontFamily}"
-                                   FontSize="15" FontWeight="Bold" Foreground="#FAF7EE"
-                                   TextWrapping="Wrap" MaxLines="4" TextAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-
-                        <!-- Bottom Vault Emblem Tag -->
-                        <Border Grid.Row="2" Background="#26FFFFFF" CornerRadius="3" Padding="6,2" HorizontalAlignment="Center">
-                          <TextBlock Text="COGAS VAULT" FontSize="8" FontWeight="Bold" LetterSpacing="2" Foreground="#B3FFFFFF"/>
-                        </Border>
-                      </Grid>
+                  <!-- Sparkle ring for installed games: a conic gradient square that
+                       spins while hovered, visible only through the 2px frame the
+                       art's margin leaves open. -->
+                  <Border Classes="sparkleHost" IsVisible="{Binding Installed}">
+                    <Border Classes="sparkleSpin" Width="420" Height="420"
+                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                      <Border.Background>
+                        <ConicGradientBrush>
+                          <GradientStop Offset="0.00" Color="#0022C55E"/>
+                          <GradientStop Offset="0.05" Color="#FFFDE68A"/>
+                          <GradientStop Offset="0.10" Color="#CC22C55E"/>
+                          <GradientStop Offset="0.20" Color="#0022C55E"/>
+                          <GradientStop Offset="0.50" Color="#0022C55E"/>
+                          <GradientStop Offset="0.56" Color="#99FDE68A"/>
+                          <GradientStop Offset="0.63" Color="#6622C55E"/>
+                          <GradientStop Offset="0.72" Color="#0022C55E"/>
+                          <GradientStop Offset="1.00" Color="#0022C55E"/>
+                        </ConicGradientBrush>
+                      </Border.Background>
                     </Border>
                   </Border>
 
-                  <!-- Cover Image -->
-                  <Border IsVisible="{Binding HasCover}" CornerRadius="{Binding $parent[Border].CornerRadius}">
-                    <Border.Background>
-                      <ImageBrush Source="{Binding Cover}" Stretch="UniformToFill"/>
-                    </Border.Background>
-                  </Border>
+                  <Panel Classes="art" Margin="2">
+                    <!-- Fallback Typographic Poster -->
+                    <Border IsVisible="{Binding !HasCover}" Background="{Binding TileBrush}" CornerRadius="8">
+                      <Border Margin="8" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="4" Padding="10">
+                        <Grid RowDefinitions="Auto,*,Auto">
+                          <!-- Top Monogram & Platform Tag -->
+                          <StackPanel Spacing="4" HorizontalAlignment="Center">
+                            <Border Width="34" Height="34" CornerRadius="17" Background="#26FFFFFF"
+                                    BorderBrush="#4DFFFFFF" BorderThickness="1" HorizontalAlignment="Center">
+                              <TextBlock Text="{Binding Initials}" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Text="{Binding PrimarySourceName}" FontSize="8" FontWeight="Bold"
+                                       LetterSpacing="2" Foreground="#99FFFFFF" HorizontalAlignment="Center"/>
+                          </StackPanel>
+
+                          <!-- Centered Luxury Serif Title in Playfair Display -->
+                          <TextBlock Grid.Row="1" Text="{Binding Title}"
+                                     FontFamily="{StaticResource BrandFontFamily}"
+                                     FontSize="15" FontWeight="Bold" Foreground="#FAF7EE"
+                                     TextWrapping="Wrap" MaxLines="4" TextAlignment="Center"
+                                     TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+
+                          <!-- Bottom Vault Emblem Tag -->
+                          <Border Grid.Row="2" Background="#26FFFFFF" CornerRadius="3" Padding="6,2" HorizontalAlignment="Center">
+                            <TextBlock Text="COGAS VAULT" FontSize="8" FontWeight="Bold" LetterSpacing="2" Foreground="#B3FFFFFF"/>
+                          </Border>
+                        </Grid>
+                      </Border>
+                    </Border>
+
+                    <!-- Cover Image -->
+                    <Border IsVisible="{Binding HasCover}" CornerRadius="8">
+                      <Border.Background>
+                        <ImageBrush Source="{Binding Cover}" Stretch="UniformToFill"/>
+                      </Border.Background>
+                    </Border>
+
+                    <!-- Gray veil over games not on disk; lifts on hover -->
+                    <Border Classes="scrim" CornerRadius="8" IsVisible="{Binding !Installed}"/>
+                  </Panel>
 
                   <!-- Critic / player score badge (Top-Left) -->
                   <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6"
@@ -384,7 +413,9 @@
             <StackPanel Width="116" Margin="4,4,4,12">
               
               <!-- 2:3 Compact Poster (116x174) with ContextMenu -->
-              <Border Classes="tile" ClipToBounds="True" Height="174"
+              <Border Classes="tile" Classes.ready="{Binding Installed}"
+                      Classes.faded="{Binding !Installed}"
+                      ClipToBounds="True" Height="174"
                       Background="{Binding TileBrush}">
                 <Border.ContextMenu>
                   <ContextMenu>
@@ -479,37 +510,62 @@
                 </Border.ContextMenu>
 
                 <Panel>
-                  <!-- Fallback Typographic Poster -->
-                  <Border IsVisible="{Binding !HasCover}" Background="{Binding TileBrush}">
-                    <Border Margin="5" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="3" Padding="6">
-                      <Grid RowDefinitions="Auto,*,Auto">
-                        <!-- Top Monogram -->
-                        <Border Width="26" Height="26" CornerRadius="13" Background="#26FFFFFF"
-                                BorderBrush="#4DFFFFFF" BorderThickness="1" HorizontalAlignment="Center">
-                          <TextBlock Text="{Binding Initials}" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF"
-                                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-
-                        <!-- Center Title in Playfair Display -->
-                        <TextBlock Grid.Row="1" Text="{Binding Title}"
-                                   FontFamily="{StaticResource BrandFontFamily}"
-                                   FontSize="12" FontWeight="Bold" Foreground="#FAF7EE"
-                                   TextWrapping="Wrap" MaxLines="3" TextAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-
-                        <!-- Bottom Micro Label -->
-                        <TextBlock Grid.Row="2" Text="{Binding PrimarySourceName}" FontSize="7" FontWeight="Bold"
-                                   LetterSpacing="1" Foreground="#99FFFFFF" HorizontalAlignment="Center"/>
-                      </Grid>
+                  <!-- Sparkle ring for installed games — see the standard grid -->
+                  <Border Classes="sparkleHost" IsVisible="{Binding Installed}">
+                    <Border Classes="sparkleSpin" Width="300" Height="300"
+                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                      <Border.Background>
+                        <ConicGradientBrush>
+                          <GradientStop Offset="0.00" Color="#0022C55E"/>
+                          <GradientStop Offset="0.05" Color="#FFFDE68A"/>
+                          <GradientStop Offset="0.10" Color="#CC22C55E"/>
+                          <GradientStop Offset="0.20" Color="#0022C55E"/>
+                          <GradientStop Offset="0.50" Color="#0022C55E"/>
+                          <GradientStop Offset="0.56" Color="#99FDE68A"/>
+                          <GradientStop Offset="0.63" Color="#6622C55E"/>
+                          <GradientStop Offset="0.72" Color="#0022C55E"/>
+                          <GradientStop Offset="1.00" Color="#0022C55E"/>
+                        </ConicGradientBrush>
+                      </Border.Background>
                     </Border>
                   </Border>
 
-                  <!-- Cover Image -->
-                  <Border IsVisible="{Binding HasCover}" CornerRadius="{Binding $parent[Border].CornerRadius}">
-                    <Border.Background>
-                      <ImageBrush Source="{Binding Cover}" Stretch="UniformToFill"/>
-                    </Border.Background>
-                  </Border>
+                  <Panel Classes="art" Margin="2">
+                    <!-- Fallback Typographic Poster -->
+                    <Border IsVisible="{Binding !HasCover}" Background="{Binding TileBrush}" CornerRadius="8">
+                      <Border Margin="5" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="3" Padding="6">
+                        <Grid RowDefinitions="Auto,*,Auto">
+                          <!-- Top Monogram -->
+                          <Border Width="26" Height="26" CornerRadius="13" Background="#26FFFFFF"
+                                  BorderBrush="#4DFFFFFF" BorderThickness="1" HorizontalAlignment="Center">
+                            <TextBlock Text="{Binding Initials}" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          </Border>
+
+                          <!-- Center Title in Playfair Display -->
+                          <TextBlock Grid.Row="1" Text="{Binding Title}"
+                                     FontFamily="{StaticResource BrandFontFamily}"
+                                     FontSize="12" FontWeight="Bold" Foreground="#FAF7EE"
+                                     TextWrapping="Wrap" MaxLines="3" TextAlignment="Center"
+                                     TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+
+                          <!-- Bottom Micro Label -->
+                          <TextBlock Grid.Row="2" Text="{Binding PrimarySourceName}" FontSize="7" FontWeight="Bold"
+                                     LetterSpacing="1" Foreground="#99FFFFFF" HorizontalAlignment="Center"/>
+                        </Grid>
+                      </Border>
+                    </Border>
+
+                    <!-- Cover Image -->
+                    <Border IsVisible="{Binding HasCover}" CornerRadius="8">
+                      <Border.Background>
+                        <ImageBrush Source="{Binding Cover}" Stretch="UniformToFill"/>
+                      </Border.Background>
+                    </Border>
+
+                    <!-- Gray veil over games not on disk; lifts on hover -->
+                    <Border Classes="scrim" CornerRadius="8" IsVisible="{Binding !Installed}"/>
+                  </Panel>
 
                   <!-- Critic / player score badge (Top-Left) -->
                   <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4"

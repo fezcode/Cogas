@@ -703,5 +703,86 @@
             <Setter Property="BorderBrush" Value="{DynamicResource Cyan}"/>
             <Setter Property="BorderThickness" Value="2"/>
         </Style>
+
+        <!-- ========================================================= -->
+        <!-- INSTALLED vs NOT, ON THE COVER GRIDS                      -->
+        <!--                                                           -->
+        <!-- Not installed: the art sits muted under a gray scrim and  -->
+        <!-- blooms back to full color on hover. Installed: a quiet    -->
+        <!-- green edge at rest, and on hover a sparkle that travels   -->
+        <!-- the frame — motion as feedback, never as ambient noise:   -->
+        <!-- the spin animation only runs while the tile is hovered.   -->
+        <!-- ========================================================= -->
+
+        <Style Selector="Panel.art">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.18"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.tile.faded Panel.art">
+            <Setter Property="Opacity" Value="0.8"/>
+        </Style>
+        <Style Selector="ListBoxItem:pointerover Border.tile.faded Panel.art">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+
+        <!-- A translucent neutral gray reads as desaturation without per-pixel work. -->
+        <Style Selector="Border.scrim">
+            <Setter Property="Background" Value="#8C888D86"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.18"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="ListBoxItem:pointerover Border.scrim">
+            <Setter Property="Opacity" Value="0"/>
+        </Style>
+
+        <Style Selector="Border.tile.ready">
+            <Setter Property="BorderBrush" Value="#8022C55E"/>
+            <Setter Property="BoxShadow" Value="0 0 14 0 #3822C55E"/>
+        </Style>
+        <!-- Declared after the cyan hover styles so this later trigger wins: a green
+             card flashing cyan under a green-gold sparkle would clash. -->
+        <Style Selector="ListBoxItem:pointerover Border.tile.ready">
+            <Setter Property="BorderBrush" Value="#B322C55E"/>
+        </Style>
+        <Style Selector="ListBoxItem:selected Border.tile.ready">
+            <Setter Property="BorderBrush" Value="#CC22C55E"/>
+        </Style>
+
+        <!-- The ring only exists while hovered; the rotating square behind the art
+             shows through the 2px frame the art's margin leaves open. -->
+        <Style Selector="Border.sparkleHost">
+            <Setter Property="Opacity" Value="0"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.25"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="ListBoxItem:pointerover Border.sparkleHost">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+        <Style Selector="Border.sparkleSpin">
+            <Setter Property="IsHitTestVisible" Value="False"/>
+        </Style>
+        <Style Selector="ListBoxItem:pointerover Border.sparkleSpin">
+            <Style.Animations>
+                <Animation Duration="0:0:2.4" IterationCount="INFINITE">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="RotateTransform.Angle" Value="0.0"/>
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="RotateTransform.Angle" Value="360.0"/>
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
     </Application.Styles>
 </Application>
