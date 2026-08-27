@@ -29,6 +29,29 @@ public sealed class SteamSearchRowViewModel : ViewModelBase
     public string TagText { get; }
     public bool HasTag => TagText.Length > 0;
 
+    SteamOwnership _ownership;
+    /// <summary>Stamped from the library when the row is made, so search results say
+    /// at a glance which games are already yours.</summary>
+    public SteamOwnership Ownership
+    {
+        get => _ownership;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _ownership, value);
+            this.RaisePropertyChanged(nameof(OwnershipText));
+            this.RaisePropertyChanged(nameof(HasOwnershipBadge));
+        }
+    }
+
+    public bool HasOwnershipBadge => Ownership != SteamOwnership.NotOwned;
+
+    public string OwnershipText => Ownership switch
+    {
+        SteamOwnership.Installed => "INSTALLED",
+        SteamOwnership.Owned => "IN LIBRARY",
+        _ => "",
+    };
+
     /// <param name="priceText">Overrides the formatted price — the tag browser gets
     /// Steam's own display string, which carries no machine-readable currency.</param>
     public SteamSearchRowViewModel(SteamSearchResult r, string tag = "", string? priceText = null)
@@ -90,13 +113,24 @@ public sealed class ScreenshotViewModel : ViewModelBase
 public sealed class SteamStoreViewModel : ViewModelBase
 {
     readonly AppServices _services;
+    readonly Func<string, SteamOwnership> _ownership;
 
-    public SteamStoreViewModel(AppServices services)
+    public SteamStoreViewModel(AppServices services, Func<string, SteamOwnership> ownership)
     {
         _services = services;
+        _ownership = ownership;
         SearchCommand = ReactiveCommand.CreateFromTask(SearchAsync);
         AcceptTagSuggestionCommand = ReactiveCommand.Create<string>(AcceptTagSuggestion);
         RemoveTagCommand = ReactiveCommand.Create<string>(RemoveTag);
+        PlayCommand = ReactiveCommand.Create(() =>
+        {
+            if (Selected != null) Launcher.OpenUrl($"steam://rungameid/{Selected.AppId}");
+        });
+        InstallCommand = ReactiveCommand.Create(() =>
+        {
+            // Cogas only asks; Steam owns the dialog, the disk choice, the download.
+            if (Selected != null) Launcher.OpenUrl($"steam://install/{Selected.AppId}");
+        });
         OpenOnSteamCommand = ReactiveCommand.Create(() =>
         {
             if (Selected != null) Launcher.OpenUrl($"steam://store/{Selected.AppId}");
@@ -162,6 +196,29 @@ public sealed class SteamStoreViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> SearchCommand { get; }
     public ReactiveCommand<Unit, Unit> OpenOnSteamCommand { get; }
     public ReactiveCommand<Unit, Unit> OpenInBrowserCommand { get; }
+    public ReactiveCommand<Unit, Unit> PlayCommand { get; }
+    public ReactiveCommand<Unit, Unit> InstallCommand { get; }
+
+    /// <summary>All result rows go through here so each carries its library standing.</summary>
+    SteamSearchRowViewModel Row(SteamSearchResult r, string tag = "", string? priceText = null) =>
+        new(r, tag, priceText) { Ownership = _ownership(r.AppId) };
+
+    // ---- the open page's standing in the library ----
+
+    SteamOwnership _pageOwnership;
+    public SteamOwnership PageOwnership
+    {
+        get => _pageOwnership;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _pageOwnership, value);
+            this.RaisePropertyChanged(nameof(IsPageInstalled));
+            this.RaisePropertyChanged(nameof(IsPageOwned));
+        }
+    }
+
+    public bool IsPageInstalled => PageOwnership == SteamOwnership.Installed;
+    public bool IsPageOwned => PageOwnership == SteamOwnership.Owned;
 
     // ---- the front page ----
     //
@@ -329,7 +386,7 @@ public sealed class SteamStoreViewModel : ViewModelBase
             Selected = null;
             ClearPage();
             foreach (var row in rows)
-                Results.Add(new SteamSearchRowViewModel(
+                Results.Add(Row(
                     new SteamSearchResult(row.AppId, row.Name, row.Thumbnail, null, null, row.DiscountPercent, null),
                     priceText: row.PriceText));
 
@@ -386,7 +443,7 @@ public sealed class SteamStoreViewModel : ViewModelBase
                 foreach (var item in shelf)
                 {
                     if (!seen.Add(item.AppId)) continue;
-                    Results.Add(new SteamSearchRowViewModel(new SteamSearchResult(
+                    Results.Add(Row(new SteamSearchResult(
                         item.AppId, item.Name, item.Capsule,
                         item.Price, item.Currency, item.DiscountPercent, null), tag));
                 }
@@ -417,7 +474,7 @@ public sealed class SteamStoreViewModel : ViewModelBase
         var row = Results.FirstOrDefault(r => r.AppId == appId);
         if (row == null)
         {
-            row = new SteamSearchRowViewModel(new SteamSearchResult(appId, name, null, null, null, 0, null));
+            row = Row(new SteamSearchResult(appId, name, null, null, null, 0, null));
             Results.Insert(0, row);
             _ = row.LoadThumbnailAsync(_services.Covers);
         }
@@ -460,7 +517,7 @@ public sealed class SteamStoreViewModel : ViewModelBase
             Results.Clear();
             Selected = null;
             ClearPage();
-            foreach (var r in found) Results.Add(new SteamSearchRowViewModel(r));
+            foreach (var r in found) Results.Add(Row(r));
 
             Status = found.Count == 0
                 ? $"Nothing on Steam for '{term}'."
@@ -583,6 +640,7 @@ public sealed class SteamStoreViewModel : ViewModelBase
         CategoriesText = string.Join(" · ", page.Categories.Take(8));
         ReviewsText = page.RecommendationCount is { } n ? $"{n:N0} reviews" : "";
         RequirementsText = page.RequirementsMinimum;
+        PageOwnership = row.Ownership;
         HasPage = true;
         Status = Title;
 
@@ -624,6 +682,7 @@ public sealed class SteamStoreViewModel : ViewModelBase
     void ClearPage()
     {
         HasPage = false;
+        PageOwnership = SteamOwnership.NotOwned;
         Header = null;
         Description = PriceText = DiscountText = DeveloperText = "";
         ReleaseText = GenresText = CategoriesText = ReviewsText = RequirementsText = "";

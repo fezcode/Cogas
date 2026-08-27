@@ -275,7 +275,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     {
         _services = services;
         Library = new LibraryViewModel(services);
-        Store = new StoreViewModel(services, GoToSettings);
+        Store = new StoreViewModel(services, GoToSettings, CheckSteamOwnership);
         Deals = new DealsViewModel(services, GoToSettings, ViewSteamApp);
         Wishlist = new WishlistViewModel(services, ViewSteamApp);
         Settings = new SettingsViewModel(services, () => Library.RescanAsync());
@@ -429,6 +429,21 @@ public sealed class MainWindowViewModel : ViewModelBase
         }
         if (vm == Wishlist) Wishlist.Load();
         if (vm == Settings) Settings.RefreshStorageSummary();
+    }
+
+    /// <summary>
+    /// What the library knows about one Steam appid — the store's buttons hang off
+    /// this. Reads the live scan, so cloud-synced owned games count as owned and a
+    /// game installed mid-session is right after the next rescan.
+    /// </summary>
+    SteamOwnership CheckSteamOwnership(string appId)
+    {
+        foreach (var game in Library.AllGames)
+            foreach (var entry in game.Item.Entries)
+                if (entry.Source == GameSource.Steam &&
+                    string.Equals(entry.SourceId, appId, StringComparison.Ordinal))
+                    return entry.Installed ? SteamOwnership.Installed : SteamOwnership.Owned;
+        return SteamOwnership.NotOwned;
     }
 
     /// <summary>Jumps to one app's page on the Store's Steam tab — handed to the

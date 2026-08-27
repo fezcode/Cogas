@@ -113,11 +113,12 @@ public sealed class StoreViewModel : ViewModelBase
     /// </summary>
     public SteamStoreViewModel Steam { get; }
 
-    public StoreViewModel(AppServices services, Action goToSettings)
+    public StoreViewModel(AppServices services, Action goToSettings,
+        Func<string, Models.SteamOwnership> steamOwnership)
     {
         _services = services;
         _goToSettings = goToSettings;
-        Steam = new SteamStoreViewModel(services);
+        Steam = new SteamStoreViewModel(services, steamOwnership);
         ShowDealsCommand = ReactiveCommand.Create(() => { SelectedTab = 0; });
         ShowSteamCommand = ReactiveCommand.Create(() =>
         {

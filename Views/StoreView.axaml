@@ -341,6 +341,10 @@
                       <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
                                  TextTrimming="CharacterEllipsis"/>
                       <StackPanel Orientation="Horizontal" Spacing="6">
+                        <!-- Already yours? Says so before you click. -->
+                        <TextBlock Text="{Binding OwnershipText}" FontSize="9" FontWeight="Bold"
+                                   Classes="green" VerticalAlignment="Center"
+                                   IsVisible="{Binding HasOwnershipBadge}"/>
                         <!-- Which front-page shelf this came from; search rows have none -->
                         <TextBlock Text="{Binding TagText}" FontSize="9" FontWeight="Bold"
                                    Classes="gold" VerticalAlignment="Center"
@@ -375,6 +379,17 @@
               <TextBlock Text="{Binding Steam.Title}" Classes="h1" TextWrapping="Wrap"/>
 
               <WrapPanel>
+                <!-- The library's verdict on this game, before the price says anything -->
+                <Border Background="{DynamicResource GreenMuted}" CornerRadius="4" Padding="7,3"
+                        Margin="0,0,6,6" BorderBrush="{DynamicResource Green}" BorderThickness="1"
+                        IsVisible="{Binding Steam.IsPageInstalled}">
+                  <TextBlock Text="INSTALLED" FontSize="11" FontWeight="Bold" Classes="green"/>
+                </Border>
+                <Border Background="{DynamicResource GreenMuted}" CornerRadius="4" Padding="7,3"
+                        Margin="0,0,6,6" BorderBrush="{DynamicResource Green}" BorderThickness="1"
+                        IsVisible="{Binding Steam.IsPageOwned}">
+                  <TextBlock Text="IN YOUR LIBRARY" FontSize="11" FontWeight="Bold" Classes="green"/>
+                </Border>
                 <Border Background="{DynamicResource SurfaceHover}" CornerRadius="4" Padding="7,3"
                         Margin="0,0,6,6" BorderBrush="{DynamicResource Line}" BorderThickness="1">
                   <TextBlock Text="{Binding Steam.PriceText}" FontSize="11" Classes="muted"/>
@@ -447,9 +462,27 @@
                            TextWrapping="Wrap" LineHeight="18"/>
               </StackPanel>
 
-              <!-- Cogas cannot sell anything; both of these hand off to Steam. -->
+              <!-- Cogas cannot sell anything; everything here hands off to Steam.
+                   The first slot is contextual: play it, install it, or nothing
+                   extra when the game simply is not yours yet. -->
               <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
-                <Button Classes="Accent" Command="{Binding Steam.OpenOnSteamCommand}">
+                <Button Classes="Accent" Command="{Binding Steam.PlayCommand}"
+                        IsVisible="{Binding Steam.IsPageInstalled}"
+                        ToolTip.Tip="Installed on this PC — launches through Steam">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Data="{StaticResource IconPlay}" Width="11" Height="11" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                    <TextBlock Text="Play" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+                <Button Classes="Accent" Command="{Binding Steam.InstallCommand}"
+                        IsVisible="{Binding Steam.IsPageOwned}"
+                        ToolTip.Tip="You own this — asks Steam to install it; Steam owns the dialog and the download">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Data="{StaticResource IconDownload}" Width="11" Height="11" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                    <TextBlock Text="Install" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+                <Button Classes="Modern" Command="{Binding Steam.OpenOnSteamCommand}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <TextBlock Text="Open on Steam" VerticalAlignment="Center"/>
                   </StackPanel>
