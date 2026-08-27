@@ -135,7 +135,32 @@ public sealed class LibraryViewModel : ViewModelBase
     public List<string> Filters { get; } = new()
     {
         "All Platforms", "Steam", "Xbox", "EA App", "Epic Games", "GOG", "Ubisoft", "Battle.net", "Custom",
+        // Not a platform, but it lives in the platform dropdown because it slices the
+        // same axis: which store(s) a game came from.
+        "Owned on 2+ Stores",
     };
+
+    /// <summary>"All Genres" plus every genre the store metadata knows, rebuilt after
+    /// each metadata load — genres arrive with the scores, not with the scan.</summary>
+    public ObservableCollection<string> GenreOptions { get; } = new() { "All Genres" };
+
+    string _selectedGenre = "All Genres";
+    public string SelectedGenre { get => _selectedGenre; set => this.RaiseAndSetIfChanged(ref _selectedGenre, value); }
+
+    void RefreshGenreOptions()
+    {
+        var current = SelectedGenre;
+        var genres = _all
+            .SelectMany(g => g.StoreMeta?.Genres ?? (IReadOnlyList<string>)Array.Empty<string>())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(g => g, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        GenreOptions.Clear();
+        GenreOptions.Add("All Genres");
+        foreach (var g in genres) GenreOptions.Add(g);
+        SelectedGenre = GenreOptions.Contains(current) ? current : "All Genres";
+    }
 
     public List<string> SortOptions { get; } = new()
     {
@@ -224,6 +249,8 @@ public sealed class LibraryViewModel : ViewModelBase
     {
         try { await game.LoadSteamPageAsync(_services.SteamStore); }
         catch { }
+        try { await game.LoadSteamTagsAsync(_services.SteamStore); }
+        catch { }
     }
 
     bool _busy;
@@ -294,7 +321,8 @@ public sealed class LibraryViewModel : ViewModelBase
         ConfirmDeleteCollectionCommand = ReactiveCommand.Create(ConfirmDeleteCollection);
         CancelDeleteCollectionCommand = ReactiveCommand.Create(() => { ShowDeleteCollection = false; });
 
-        this.WhenAnyValue(x => x.SearchText, x => x.SelectedFilter, x => x.InstalledOnly, x => x.SelectedSort)
+        this.WhenAnyValue(x => x.SearchText, x => x.SelectedFilter, x => x.InstalledOnly,
+                x => x.SelectedSort, x => x.SelectedGenre)
             .Throttle(TimeSpan.FromMilliseconds(80), RxApp.MainThreadScheduler)
             .Subscribe(_ => ApplyFilter());
     }
@@ -325,9 +353,15 @@ public sealed class LibraryViewModel : ViewModelBase
             _services.Settings.LastLibraryScanUtc = DateTime.UtcNow;
 
             var lastPlayed = _services.PlayHistory.LastPlayedByTitle();
+            var tracked = _services.Db.SessionTotals();
             foreach (var game in _all)
-                if (lastPlayed.TryGetValue(TitleNormalizer.Normalize(game.Title), out var played))
+            {
+                var key = TitleNormalizer.Normalize(game.Title);
+                if (lastPlayed.TryGetValue(key, out var played))
                     game.LastPlayedUtc = played;
+                if (tracked.TryGetValue(key, out var time))
+                    game.Tracked = time;
+            }
 
             ReloadCollections();
             RefreshRecentlyPlayed();
@@ -427,6 +461,7 @@ public sealed class LibraryViewModel : ViewModelBase
         // Scores finish well after the scan does, so they carry their own stamp.
         _services.Settings.LastScoreSyncUtc = DateTime.UtcNow;
         RefreshBacklogValue();
+        RefreshGenreOptions();
         MetadataCompleted?.Invoke();
     }
 
@@ -441,10 +476,21 @@ public sealed class LibraryViewModel : ViewModelBase
             q = q.Where(i => i.CollectionIds.Contains(collection.Id));
 
         // Platform Filter
-        if (!string.Equals(SelectedFilter, "All", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(SelectedFilter, "All Platforms", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(SelectedFilter, "Owned on 2+ Stores", StringComparison.OrdinalIgnoreCase))
+        {
+            q = q.Where(item => item.Item.Sources.Skip(1).Any());
+        }
+        else if (!string.Equals(SelectedFilter, "All", StringComparison.OrdinalIgnoreCase) &&
+                 !string.Equals(SelectedFilter, "All Platforms", StringComparison.OrdinalIgnoreCase))
         {
             q = q.Where(item => item.Item.Sources.Any(s => MatchesSource(s, SelectedFilter)));
+        }
+
+        // Genre Filter (from the cached store metadata)
+        if (!string.Equals(SelectedGenre, "All Genres", StringComparison.OrdinalIgnoreCase))
+        {
+            q = q.Where(item => item.StoreMeta?.Genres
+                .Any(g => string.Equals(g, SelectedGenre, StringComparison.OrdinalIgnoreCase)) == true);
         }
 
         // Installed Filter
@@ -531,6 +577,9 @@ public sealed class LibraryViewModel : ViewModelBase
         {
             Launcher.Launch(entry);
             _services.PlayHistory.Record(game.Title);
+            // Time the session by watching the game's own process; only games with a
+            // known install folder can be measured — see SessionTracker.
+            _services.Sessions.Watch(game.Title, game.InstallDirectory);
             // Stamp the game in place as well as the log, so the sidebar reorders and
             // the Last Played sort is right without waiting for a rescan.
             game.LastPlayedUtc = DateTime.UtcNow;

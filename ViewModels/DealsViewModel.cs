@@ -74,6 +74,44 @@ public sealed class DealViewModel
     }
 }
 
+/// <summary>One card in the Epic giveaway strip: free this week, or announced next.</summary>
+public sealed class EpicFreeViewModel : ViewModelBase
+{
+    public string Name { get; }
+    public bool FreeNow { get; }
+    /// <summary>"Free until 4 Sep" or "Free from 4 Sep".</summary>
+    public string WindowText { get; }
+
+    readonly string? _imageUrl;
+
+    Bitmap? _image;
+    public Bitmap? Image { get => _image; private set => this.RaiseAndSetIfChanged(ref _image, value); }
+
+    public ReactiveCommand<Unit, Unit> OpenCommand { get; }
+
+    public EpicFreeViewModel(EpicFreeGame game)
+    {
+        Name = game.Title;
+        FreeNow = game.FreeNow;
+        _imageUrl = game.ImageUrl;
+        WindowText = game.FreeNow
+            ? game.EndUtc is { } end ? $"Free until {end.ToLocalTime():d MMM}" : "Free this week"
+            : game.StartUtc is { } start ? $"Free from {start.ToLocalTime():d MMM}" : "Coming up";
+        // Epic pages have no native render in Cogas, so this one opens the browser.
+        OpenCommand = ReactiveCommand.Create(() =>
+        {
+            if (game.Url != null) Launcher.OpenUrl(game.Url);
+        });
+    }
+
+    public async Task LoadImageAsync(CoverCache covers)
+    {
+        if (_image != null || _imageUrl == null) return;
+        var bmp = await covers.GetAsync(_imageUrl).ConfigureAwait(false);
+        if (bmp != null) await Dispatcher.UIThread.InvokeAsync(() => Image = bmp);
+    }
+}
+
 public sealed class DealsViewModel : ViewModelBase
 {
     readonly AppServices _services;
@@ -90,6 +128,12 @@ public sealed class DealsViewModel : ViewModelBase
 
     bool _hasSteamDeals;
     public bool HasSteamDeals { get => _hasSteamDeals; private set => this.RaiseAndSetIfChanged(ref _hasSteamDeals, value); }
+
+    /// <summary>Epic's weekly giveaway — also keyless and account-free.</summary>
+    public ObservableCollection<EpicFreeViewModel> EpicFree { get; } = new();
+
+    bool _hasEpicFree;
+    public bool HasEpicFree { get => _hasEpicFree; private set => this.RaiseAndSetIfChanged(ref _hasEpicFree, value); }
 
     string _status = "";
     public string Status { get => _status; set => this.RaiseAndSetIfChanged(ref _status, value); }
@@ -129,6 +173,7 @@ public sealed class DealsViewModel : ViewModelBase
         {
             _steamLoadedOnce = true;
             _ = LoadSteamSpecialsAsync();
+            _ = LoadEpicFreeAsync();
         }
         if (!_loadedOnce && !NeedsKey) await RefreshAsync();
     }
@@ -137,6 +182,7 @@ public sealed class DealsViewModel : ViewModelBase
     {
         RefreshKeyState();
         _ = LoadSteamSpecialsAsync();
+        _ = LoadEpicFreeAsync();
         if (NeedsKey) return;
         Deals.Clear();
         _offset = 0;
@@ -168,6 +214,27 @@ public sealed class DealsViewModel : ViewModelBase
         {
             // The strip is a bonus on top of the ITAD feed; a fetch that fails
             // just leaves it hidden.
+        }
+    }
+
+    async Task LoadEpicFreeAsync()
+    {
+        try
+        {
+            var games = await _services.Epic.FreeGamesAsync(_services.Settings.Country);
+            if (games.Count == 0) return;
+
+            EpicFree.Clear();
+            foreach (var game in games)
+                EpicFree.Add(new EpicFreeViewModel(game));
+            HasEpicFree = EpicFree.Count > 0;
+
+            foreach (var vm in EpicFree.ToList())
+                _ = vm.LoadImageAsync(_services.Covers);
+        }
+        catch
+        {
+            // Same as the Steam strip: absent, not broken.
         }
     }
 

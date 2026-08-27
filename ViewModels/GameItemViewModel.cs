@@ -305,6 +305,36 @@ public ReactiveCommand<Unit, Unit> OpenSteamDbCommand { get; }
 
     public bool HasBeenPlayed => LastPlayedUtc != null;
 
+    // ---- Cogas-measured playtime ----
+    //
+    // A third figure, kept apart from both of the above: sessions Cogas itself timed
+    // by watching the game's process. It only counts launches made from Cogas, but it
+    // works on every store — including the ones that report no playtime at all.
+
+    (int Minutes, int Sessions) _tracked;
+    /// <summary>Set from the sessions table after each scan.</summary>
+    public (int Minutes, int Sessions) Tracked
+    {
+        get => _tracked;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _tracked, value);
+            this.RaisePropertyChanged(nameof(HasTrackedTime));
+            this.RaisePropertyChanged(nameof(TrackedText));
+            this.RaisePropertyChanged(nameof(TrackedTooltip));
+        }
+    }
+
+    public bool HasTrackedTime => Tracked.Minutes > 0;
+
+    /// <summary>e.g. "3.5 h in Cogas".</summary>
+    public string TrackedText => HasTrackedTime ? $"{Playtime.Text(Tracked.Minutes)} in Cogas" : "";
+
+    public string TrackedTooltip => HasTrackedTime
+        ? $"Measured by Cogas across {Tracked.Sessions} {(Tracked.Sessions == 1 ? "session" : "sessions")} it launched and timed itself.\n" +
+          "Counts every store, but only launches made from Cogas."
+        : "";
+
     // ---- store-reported playtime ----
     //
     // Kept apart from LastPlayedUtc above on purpose. That one spans every platform but
@@ -629,6 +659,36 @@ public ReactiveCommand<Unit, Unit> OpenSteamDbCommand { get; }
         var page = await store.PageAsync(appId).ConfigureAwait(false);
         if (page != null && page != SteamAppDetails.Empty)
             await Dispatcher.UIThread.InvokeAsync(() => SteamPage = page);
+    }
+
+    // ---- Steam user tags ----
+    //
+    // Separate fetch from the page: appdetails does not carry the user tags, only
+    // genres and categories. Same on-open discipline, and SteamStore caches per app.
+
+    IReadOnlyList<string> _steamTags = Array.Empty<string>();
+    /// <summary>"Roguelike", "Souls-like"… — clicking one browses the tag in the store.</summary>
+    public IReadOnlyList<string> SteamTags
+    {
+        get => _steamTags;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _steamTags, value);
+            this.RaisePropertyChanged(nameof(HasSteamTags));
+        }
+    }
+
+    public bool HasSteamTags => SteamTags.Count > 0;
+
+    bool _steamTagsRequested;
+
+    public async Task LoadSteamTagsAsync(SteamStore store)
+    {
+        if (_steamTagsRequested || SteamAppId is not { } appId) return;
+        _steamTagsRequested = true;
+        var tags = await store.AppTagNamesAsync(appId).ConfigureAwait(false);
+        if (tags.Count > 0)
+            await Dispatcher.UIThread.InvokeAsync(() => SteamTags = tags);
     }
 
     public async Task LoadReviewAsync(ReviewService reviews)

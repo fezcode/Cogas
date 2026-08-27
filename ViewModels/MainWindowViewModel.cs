@@ -438,5 +438,16 @@ public sealed class MainWindowViewModel : ViewModelBase
         SelectedNav = NavItems.First(n => n.Vm == Store);
         Store.ShowSteamApp(appId, name);
     }
+
+    /// <summary>A tag clicked in the library drawer: browse that tag on the Store's
+    /// Steam tab. Bound from LibraryView, which has no store of its own.</summary>
+    public ReactiveCommand<string, Unit> SearchSteamTagCommand => _searchSteamTagCommand ??=
+        ReactiveCommand.Create<string>(tag =>
+        {
+            SelectedNav = NavItems.First(n => n.Vm == Store);
+            Store.ShowSteamTagSearch(tag);
+        });
+
+    ReactiveCommand<string, Unit>? _searchSteamTagCommand;
 }
 

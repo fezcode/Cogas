@@ -165,6 +165,14 @@ public sealed class StoreViewModel : ViewModelBase
         Steam.ShowApp(appId, name);
     }
 
+    /// <summary>Lands on the Steam tab browsing one tag — how a tag clicked in the
+    /// library drawer arrives here.</summary>
+    public void ShowSteamTagSearch(string tagName)
+    {
+        SelectedTab = 1;
+        _ = Steam.SearchByTagNameAsync(tagName);
+    }
+
     async Task SearchAsync()
     {
         var q = Query.Trim();

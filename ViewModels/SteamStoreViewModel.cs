@@ -29,13 +29,15 @@ public sealed class SteamSearchRowViewModel : ViewModelBase
     public string TagText { get; }
     public bool HasTag => TagText.Length > 0;
 
-    public SteamSearchRowViewModel(SteamSearchResult r, string tag = "")
+    /// <param name="priceText">Overrides the formatted price — the tag browser gets
+    /// Steam's own display string, which carries no machine-readable currency.</param>
+    public SteamSearchRowViewModel(SteamSearchResult r, string tag = "", string? priceText = null)
     {
         AppId = r.AppId;
         Name = r.Name;
         TagText = tag;
         _thumbnailUrl = r.Thumbnail;
-        PriceText = Money.Format(r.Price, r.Currency, freeWhenNull: false);
+        PriceText = priceText ?? Money.Format(r.Price, r.Currency, freeWhenNull: false);
         DiscountText = r.DiscountPercent > 0 ? $"-{r.DiscountPercent}%" : "";
         MetascoreText = r.Metascore is { } m ? m.ToString() : "";
     }
@@ -45,6 +47,19 @@ public sealed class SteamSearchRowViewModel : ViewModelBase
         if (_thumbnail != null || _thumbnailUrl == null) return;
         var bmp = await covers.GetAsync(_thumbnailUrl).ConfigureAwait(false);
         if (bmp != null) await Dispatcher.UIThread.InvokeAsync(() => Thumbnail = bmp);
+    }
+}
+
+/// <summary>One clickable tag chip on the store page pane.</summary>
+public sealed class TagChipViewModel
+{
+    public string Name { get; }
+    public ReactiveCommand<Unit, Unit> SearchCommand { get; }
+
+    public TagChipViewModel(string name, Func<string, Task> search)
+    {
+        Name = name;
+        SearchCommand = ReactiveCommand.CreateFromTask(() => search(name));
     }
 }
 
@@ -80,6 +95,8 @@ public sealed class SteamStoreViewModel : ViewModelBase
     {
         _services = services;
         SearchCommand = ReactiveCommand.CreateFromTask(SearchAsync);
+        AcceptTagSuggestionCommand = ReactiveCommand.Create<string>(AcceptTagSuggestion);
+        RemoveTagCommand = ReactiveCommand.Create<string>(RemoveTag);
         OpenOnSteamCommand = ReactiveCommand.Create(() =>
         {
             if (Selected != null) Launcher.OpenUrl($"steam://store/{Selected.AppId}");
@@ -97,7 +114,15 @@ public sealed class SteamStoreViewModel : ViewModelBase
     }
 
     string _query = "";
-    public string Query { get => _query; set => this.RaiseAndSetIfChanged(ref _query, value); }
+    public string Query
+    {
+        get => _query;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _query, value);
+            UpdateTagSuggestions();
+        }
+    }
 
     string _status = "Search Steam to see any game's store page here.";
     public string Status { get => _status; private set => this.RaiseAndSetIfChanged(ref _status, value); }
@@ -128,6 +153,12 @@ public sealed class SteamStoreViewModel : ViewModelBase
 
     public ObservableCollection<ScreenshotViewModel> Screenshots { get; } = new();
 
+    /// <summary>The open page's user tags, strongest first; each chip browses the tag.</summary>
+    public ObservableCollection<TagChipViewModel> PageTags { get; } = new();
+
+    bool _hasPageTags;
+    public bool HasPageTags { get => _hasPageTags; private set => this.RaiseAndSetIfChanged(ref _hasPageTags, value); }
+
     public ReactiveCommand<Unit, Unit> SearchCommand { get; }
     public ReactiveCommand<Unit, Unit> OpenOnSteamCommand { get; }
     public ReactiveCommand<Unit, Unit> OpenInBrowserCommand { get; }
@@ -138,8 +169,194 @@ public sealed class SteamStoreViewModel : ViewModelBase
     // shows something to browse rather than an empty column. A search replaces them;
     // they come back the next time the tab opens with the search cleared.
 
+    // ---- browsing by tag ----
+    //
+    // One box speaks both languages: plain words search titles, "tag:" tokens narrow
+    // by tag, and both together browse the catalogue — see StoreQuery for the grammar.
+
+    List<string> _tagNames = new();
+    /// <summary>Popular tag names, backing the tag: completions and the grammar.</summary>
+    public List<string> TagNames { get => _tagNames; private set => this.RaiseAndSetIfChanged(ref _tagNames, value); }
+
+    /// <summary>Completions for the tag: token being typed.</summary>
+    public ObservableCollection<string> TagSuggestions { get; } = new();
+
+    bool _showTagSuggestions;
+    public bool ShowTagSuggestions
+    {
+        get => _showTagSuggestions;
+        private set => this.RaiseAndSetIfChanged(ref _showTagSuggestions, value);
+    }
+
+    public ReactiveCommand<string, Unit> AcceptTagSuggestionCommand { get; }
+
+    async Task LoadTagNamesAsync()
+    {
+        if (TagNames.Count > 0) return;
+        var tags = await _services.SteamStore.TagsAsync();
+        if (tags.Count > 0)
+            TagNames = tags.Select(t => t.Name).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    void UpdateTagSuggestions()
+    {
+        var text = Query;
+        var idx = text.LastIndexOf("tag:", StringComparison.OrdinalIgnoreCase);
+        if (idx < 0 || TagNames.Count == 0)
+        {
+            ShowTagSuggestions = false;
+            return;
+        }
+
+        var fragment = text[(idx + 4)..].Trim();
+        var matches = (fragment.Length == 0
+                ? TagNames
+                : TagNames.Where(n => n.Contains(fragment, StringComparison.OrdinalIgnoreCase)))
+            .Take(8)
+            .ToList();
+
+        // The fragment already IS the tag — nothing left to complete.
+        if (matches.Count == 1 && string.Equals(matches[0], fragment, StringComparison.OrdinalIgnoreCase))
+            matches.Clear();
+
+        TagSuggestions.Clear();
+        foreach (var m in matches) TagSuggestions.Add(m);
+        ShowTagSuggestions = TagSuggestions.Count > 0;
+    }
+
+    // ---- tag pills ----
+    //
+    // Tags live as pills inside the search bar, not as text: a completed or searched
+    // tag: token turns into a chip beside the input, with an × to take it off and
+    // backspace-on-empty eating the most recent one.
+
+    /// <summary>The active tag filters, shown as pills in the search bar.</summary>
+    public ObservableCollection<string> ActiveTags { get; } = new();
+
+    public ReactiveCommand<string, Unit> RemoveTagCommand { get; }
+
+    void RemoveTag(string name)
+    {
+        if (!ActiveTags.Remove(name)) return;
+        ReSearchAfterPillChange();
+    }
+
+    /// <summary>Backspace in an empty input eats the most recent pill.</summary>
+    public void RemoveLastTag()
+    {
+        if (ActiveTags.Count == 0) return;
+        ActiveTags.RemoveAt(ActiveTags.Count - 1);
+        ReSearchAfterPillChange();
+    }
+
+    void ReSearchAfterPillChange()
+    {
+        // Removing a filter refreshes a search already on screen; with nothing left
+        // to search for, the results simply stay until the user asks again.
+        if (HasSearched && (ActiveTags.Count > 0 || Query.Trim().Length > 0))
+            _ = SearchAsync();
+    }
+
+    /// <summary>Adds a pill for the tag name, resolved against Steam's list.</summary>
+    bool TryAddTagPill(string wanted)
+    {
+        var match = TagNames.FirstOrDefault(n => string.Equals(n, wanted, StringComparison.OrdinalIgnoreCase))
+                    ?? TagNames.FirstOrDefault(n => n.Contains(wanted, StringComparison.OrdinalIgnoreCase));
+        if (match == null)
+        {
+            Status = $"Steam has no browseable tag called '{wanted}'.";
+            return false;
+        }
+        if (!ActiveTags.Contains(match)) ActiveTags.Add(match);
+        return true;
+    }
+
+    /// <summary>Turns the tag: token being typed into a pill.</summary>
+    public void AcceptTagSuggestion(string name)
+    {
+        var text = Query;
+        var idx = text.LastIndexOf("tag:", StringComparison.OrdinalIgnoreCase);
+        Query = idx < 0 ? text : text[..idx].TrimEnd();
+        if (!ActiveTags.Contains(name)) ActiveTags.Add(name);
+        ShowTagSuggestions = false;
+    }
+
+    /// <summary>Browse one tag — from a chip on a page or the library drawer. The tag
+    /// arrives as a pill in the search bar, replacing whatever was there.</summary>
+    public Task SearchByTagNameAsync(string name)
+    {
+        ActiveTags.Clear();
+        ActiveTags.Add(name);
+        Query = "";
+        ShowTagSuggestions = false;
+        return SearchAsync();
+    }
+
+    /// <summary>The tag:-token half of a search: resolve names, browse the catalogue.</summary>
+    async Task BrowseCatalogAsync(StoreQuery query)
+    {
+        var tags = await _services.SteamStore.TagsAsync();
+        var ids = new List<int>();
+        var names = new List<string>();
+        foreach (var wanted in query.Tags)
+        {
+            // Exact name first; otherwise the first tag containing what was typed,
+            // so "rogue" finds Roguelike without Steam's exact capitalisation.
+            var tag = tags.FirstOrDefault(t => string.Equals(t.Name, wanted, StringComparison.OrdinalIgnoreCase))
+                      ?? tags.FirstOrDefault(t => t.Name.Contains(wanted, StringComparison.OrdinalIgnoreCase));
+            if (tag == null)
+            {
+                Status = $"Steam has no browseable tag called '{wanted}'.";
+                return;
+            }
+            if (!ids.Contains(tag.Id))
+            {
+                ids.Add(tag.Id);
+                names.Add(tag.Name);
+            }
+        }
+
+        HasSearched = true;
+        Busy = true;
+        var what = (query.Term.Length > 0 ? $"'{query.Term}' " : "") +
+                   $"tagged {string.Join(" + ", names)}";
+        Status = $"Browsing {what}...";
+        try
+        {
+            var (rows, total) = await _services.SteamStore.BrowseAsync(query.Term, ids);
+
+            Results.Clear();
+            Selected = null;
+            ClearPage();
+            foreach (var row in rows)
+                Results.Add(new SteamSearchRowViewModel(
+                    new SteamSearchResult(row.AppId, row.Name, row.Thumbnail, null, null, row.DiscountPercent, null),
+                    priceText: row.PriceText));
+
+            Status = rows.Count == 0
+                ? $"Nothing on Steam {what}."
+                : total > rows.Count
+                    ? $"{total:N0} games {what} — showing the top {rows.Count}."
+                    : $"{rows.Count} games {what}.";
+
+            foreach (var row in Results.ToList())
+                _ = row.LoadThumbnailAsync(_services.Covers);
+        }
+        catch (Exception ex)
+        {
+            Status = "Browsing Steam failed: " + ex.Message;
+        }
+        finally
+        {
+            Busy = false;
+        }
+    }
+
     public async Task EnsureFeaturedAsync()
     {
+        // The tag box's autocomplete is independent of the shelves and cheap.
+        _ = LoadTagNamesAsync();
+
         // Never stomp a search the user has running, and don't re-fetch what is
         // already on screen — FeaturedAsync caches for an hour anyway.
         if (HasSearched || Busy) return;
@@ -209,7 +426,28 @@ public sealed class SteamStoreViewModel : ViewModelBase
 
     async Task SearchAsync()
     {
-        var term = Query.Trim();
+        if (Busy) return;
+        ShowTagSuggestions = false;
+
+        // The grammar needs the tag list to tell a multi-word tag from title words;
+        // cached after the first fetch, so this is normally instant.
+        await LoadTagNamesAsync();
+
+        // Any tag: tokens still sitting in the text become pills before the search
+        // runs, so typed and clicked tags end up in the same place.
+        var parsed = StoreQuery.Parse(Query.Trim(),
+            fragment => TagNames.Any(n => n.Contains(fragment, StringComparison.OrdinalIgnoreCase)));
+        foreach (var wanted in parsed.Tags)
+            if (!TryAddTagPill(wanted))
+                return;
+        if (parsed.Tags.Count > 0) Query = parsed.Term;
+
+        var term = parsed.Term;
+        if (ActiveTags.Count > 0)
+        {
+            await BrowseCatalogAsync(new StoreQuery(term, ActiveTags.ToList()));
+            return;
+        }
         if (term.Length == 0) return;
 
         HasSearched = true;
@@ -348,6 +586,8 @@ public sealed class SteamStoreViewModel : ViewModelBase
         HasPage = true;
         Status = Title;
 
+        _ = LoadPageTagsAsync(row);
+
         if (page.HeaderImage != null)
         {
             var bmp = await _services.Covers.GetAsync(page.HeaderImage).ConfigureAwait(false);
@@ -364,6 +604,23 @@ public sealed class SteamStoreViewModel : ViewModelBase
         }
     }
 
+    async Task LoadPageTagsAsync(SteamSearchRowViewModel row)
+    {
+        try
+        {
+            var names = await _services.SteamStore.AppTagNamesAsync(row.AppId);
+            if (!ReferenceEquals(Selected, row)) return;
+            PageTags.Clear();
+            foreach (var name in names)
+                PageTags.Add(new TagChipViewModel(name, SearchByTagNameAsync));
+            HasPageTags = PageTags.Count > 0;
+        }
+        catch
+        {
+            // Tags are trim on the page; a failed fetch just leaves them off.
+        }
+    }
+
     void ClearPage()
     {
         HasPage = false;
@@ -371,6 +628,8 @@ public sealed class SteamStoreViewModel : ViewModelBase
         Description = PriceText = DiscountText = DeveloperText = "";
         ReleaseText = GenresText = CategoriesText = ReviewsText = RequirementsText = "";
         Screenshots.Clear();
+        PageTags.Clear();
+        HasPageTags = false;
     }
 
     /// <summary>"Valve" when they match, "Studio · Publisher" when they do not.</summary>

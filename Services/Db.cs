@@ -157,6 +157,14 @@ public sealed class Db
                 source TEXT,
                 url TEXT,
                 updated_utc TEXT);
+            -- Sessions Cogas measured itself, by watching the game's process after a
+            -- launch. Complements launch_log (which only knows THAT a launch happened)
+            -- and store playtimes (which only cover the store that reported them).
+            CREATE TABLE IF NOT EXISTS play_sessions(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title_norm TEXT NOT NULL,
+                started_utc TEXT NOT NULL,
+                minutes INTEGER NOT NULL);
             """);
 
         // Columns added after the first release. SQLite has no "ADD COLUMN IF NOT
@@ -227,6 +235,18 @@ public sealed class Db
             System.Globalization.DateTimeStyles.RoundtripKind, out var v)
             ? v.ToUniversalTime()
             : null;
+
+    // ---- measured play sessions ----
+
+    public void SessionAdd(string titleNorm, DateTime startedUtc, int minutes) =>
+        Exec("INSERT INTO play_sessions(title_norm, started_utc, minutes) VALUES ($t, $s, $m)",
+            ("$t", titleNorm), ("$s", startedUtc.ToString("o")), ("$m", minutes));
+
+    /// <summary>Total measured minutes and session count per normalized title.</summary>
+    public Dictionary<string, (int Minutes, int Sessions)> SessionTotals() =>
+        Query("SELECT title_norm, SUM(minutes), COUNT(*) FROM play_sessions GROUP BY title_norm",
+                r => (Key: r.GetString(0), Minutes: r.GetInt32(1), Sessions: r.GetInt32(2)))
+            .ToDictionary(x => x.Key, x => (x.Minutes, x.Sessions), StringComparer.Ordinal);
 
     // ---- settings ----
 

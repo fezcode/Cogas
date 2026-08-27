@@ -11,6 +11,15 @@ namespace Cogas.Services;
 /// </summary>
 public sealed class EpicApi
 {
+    /// <summary>The weekly giveaway feed. Unauthenticated and account-free, unlike
+    /// everything else in this class — it is the store's public promotions banner.</summary>
+    public async Task<List<Cogas.Models.EpicFreeGame>> FreeGamesAsync(string country)
+    {
+        var url = "https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions" +
+                  $"?locale=en-US&country={Uri.EscapeDataString(country)}&allowCountries={Uri.EscapeDataString(country)}";
+        return Cogas.Models.EpicFreeGames.Parse(await Http.Client.GetStringAsync(url).ConfigureAwait(false));
+    }
+
     const string ClientId = "34a02cf8f4414e29b15921876da36f9a"; // launcherAppClient2 (public knowledge)
     const string ClientSecret = "daafbccc737745039dffe53d94fc76cf";
     const string TokenUrl = "https://account-public-service-prod03.ol.epicgames.com/account/api/oauth/token";

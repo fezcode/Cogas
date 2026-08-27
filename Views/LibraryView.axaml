@@ -73,7 +73,7 @@
         <!-- Row 2: Unified Pill Command Bar (Search + Platform Filter + Sort Order + Installed Toggle + View Switcher) -->
         <Border Grid.Row="1" Background="{DynamicResource Surface}" CornerRadius="8"
                 BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="4,2">
-          <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto" VerticalAlignment="Center">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" VerticalAlignment="Center">
             
             <!-- Search Game Input. Its placeholder is drawn here rather than by the
                  built-in watermark, which is locked to 50% opacity and reads faint. -->
@@ -105,21 +105,31 @@
             <!-- Hairline Vertical Divider -->
             <Rectangle Grid.Column="3" Width="1" Height="20" Fill="{DynamicResource Line}" Margin="4,0"/>
 
-            <!-- Sort Order Dropdown -->
-            <ComboBox Grid.Column="4" Width="180" ItemsSource="{Binding SortOptions}"
-                      SelectedItem="{Binding SelectedSort}"
+            <!-- Genre Dropdown Filter, filled once store metadata has loaded -->
+            <ComboBox Grid.Column="4" Width="130" ItemsSource="{Binding GenreOptions}"
+                      SelectedItem="{Binding SelectedGenre}"
+                      MaxDropDownHeight="360"
                       Background="Transparent" BorderThickness="0"
                       FontSize="12" VerticalAlignment="Center"/>
 
             <!-- Hairline Vertical Divider -->
             <Rectangle Grid.Column="5" Width="1" Height="20" Fill="{DynamicResource Line}" Margin="4,0"/>
 
+            <!-- Sort Order Dropdown -->
+            <ComboBox Grid.Column="6" Width="180" ItemsSource="{Binding SortOptions}"
+                      SelectedItem="{Binding SelectedSort}"
+                      Background="Transparent" BorderThickness="0"
+                      FontSize="12" VerticalAlignment="Center"/>
+
+            <!-- Hairline Vertical Divider -->
+            <Rectangle Grid.Column="7" Width="1" Height="20" Fill="{DynamicResource Line}" Margin="4,0"/>
+
             <!-- Installed Only Checkbox -->
-            <CheckBox Grid.Column="6" Content="Installed only" IsChecked="{Binding InstalledOnly}"
+            <CheckBox Grid.Column="8" Content="Installed only" IsChecked="{Binding InstalledOnly}"
                       Margin="8,0,8,0" VerticalAlignment="Center"/>
 
             <!-- View Mode Switcher Segment -->
-            <Border Grid.Column="7" Background="{DynamicResource SurfaceHover}" CornerRadius="6" Padding="2"
+            <Border Grid.Column="9" Background="{DynamicResource SurfaceHover}" CornerRadius="6" Padding="2"
                     BorderBrush="{DynamicResource Line}" BorderThickness="1" Margin="4,0,4,0">
               <StackPanel Orientation="Horizontal" Spacing="1">
                 <Button Classes="ViewToggle" Classes.active="{Binding IsGridView}"
@@ -884,6 +894,16 @@
                 </StackPanel>
               </Border>
 
+              <!-- Time Cogas measured itself, by watching the game's process. A
+                   separate figure from the store's — see GameItemViewModel. -->
+              <Border Background="{DynamicResource CyanMuted}" CornerRadius="4" Padding="6,3" Margin="0,0,6,6"
+                      BorderBrush="{DynamicResource Cyan}" BorderThickness="1"
+                      IsVisible="{Binding Selected.HasTrackedTime, FallbackValue=False}"
+                      ToolTip.Tip="{Binding Selected.TrackedTooltip, FallbackValue=''}">
+                <TextBlock Text="{Binding Selected.TrackedText, FallbackValue=''}"
+                           FontSize="11" Classes="cyan" VerticalAlignment="Center"/>
+              </Border>
+
             </WrapPanel>
 
             <!-- Genres and release date, straight from the store listing -->
@@ -1009,6 +1029,33 @@
               <TextBlock Text="{Binding Selected.SteamCategoriesText, FallbackValue=''}"
                          FontSize="10" Classes="dim" TextWrapping="Wrap"
                          IsVisible="{Binding Selected.HasSteamCategories, FallbackValue=False}"/>
+            </StackPanel>
+
+            <!-- Steam's user tags. Clicking one browses that tag on the Store's
+                 Steam tab — the command lives on the window, which owns navigation. -->
+            <StackPanel Spacing="8" Margin="0,10,0,0"
+                        IsVisible="{Binding Selected.HasSteamTags, FallbackValue=False}">
+              <TextBlock Text="TAGS" Classes="eyebrow"/>
+              <ItemsControl ItemsSource="{Binding Selected.SteamTags, FallbackValue={x:Null}}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel/>
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Button Classes="Ghost" Padding="0" Margin="0,0,6,6"
+                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SearchSteamTagCommand}"
+                            CommandParameter="{Binding}"
+                            ToolTip.Tip="Browse Steam for this tag">
+                      <Border Background="{DynamicResource SurfaceHover}" CornerRadius="4" Padding="7,3"
+                              BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                        <TextBlock Text="{Binding}" FontSize="11" Classes="muted"/>
+                      </Border>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
             </StackPanel>
           </StackPanel>
 

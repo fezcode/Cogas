@@ -137,6 +137,112 @@ public sealed class SteamStore
         }
     }
 
+    // ---- tags ----
+    //
+    // Three keyless endpoints cooperate here: the popular-tag list gives ids and
+    // names, GetItems gives one app's weight-ordered tagids, and the infinite-search
+    // endpoint browses the catalogue by tag. All are per-session caches: tags move
+    // slowly, and nothing here is worth a database table.
+
+    List<SteamTag>? _tags;
+    DateTime _tagsAtUtc;
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<string>> _appTags = new();
+    static readonly TimeSpan TagsCacheFor = TimeSpan.FromHours(24);
+
+    /// <summary>Steam's popular-tag list (~450 entries), cached for the session.</summary>
+    public async Task<IReadOnlyList<SteamTag>> TagsAsync(CancellationToken ct = default)
+    {
+        if (_tags is { } cached && DateTime.UtcNow - _tagsAtUtc < TagsCacheFor) return cached;
+
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_tags is { } afterWait && DateTime.UtcNow - _tagsAtUtc < TagsCacheFor) return afterWait;
+
+            var json = await Http.Client
+                .GetStringAsync("https://store.steampowered.com/tagdata/populartags/english", ct)
+                .ConfigureAwait(false);
+            var tags = SteamTag.ParsePopular(json);
+            if (tags.Count > 0)
+            {
+                _tags = tags;
+                _tagsAtUtc = DateTime.UtcNow;
+            }
+            return tags;
+        }
+        catch
+        {
+            return _tags ?? new List<SteamTag>();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// One app's tags as names, strongest first, capped at ten. Ids the popular list
+    /// does not know are skipped — an obscure tag nobody can browse is not worth a
+    /// chip. Empty when Steam cannot be reached.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> AppTagNamesAsync(string appId, CancellationToken ct = default)
+    {
+        if (_appTags.TryGetValue(appId, out var cached)) return cached;
+
+        var byId = (await TagsAsync(ct).ConfigureAwait(false)).ToDictionary(t => t.Id, t => t.Name);
+        if (byId.Count == 0) return Array.Empty<string>();
+
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var input = $"{{\"ids\":[{{\"appid\":{appId}}}]," +
+                        $"\"context\":{{\"language\":\"english\",\"country_code\":\"{Country}\"}}," +
+                        "\"data_request\":{\"include_tag_count\":20}}";
+            var url = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=" +
+                      Uri.EscapeDataString(input);
+            var ids = SteamTag.ParseAppTagIds(await Http.Client.GetStringAsync(url, ct).ConfigureAwait(false));
+
+            var names = ids
+                .Where(byId.ContainsKey)
+                .Select(id => byId[id])
+                .Take(10)
+                .ToList();
+            _appTags[appId] = names;
+            return names;
+        }
+        catch
+        {
+            return Array.Empty<string>();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Browses the storefront: a title term, tag filters, or both at once — the
+    /// infinite-scroll endpoint accepts any combination. Returns the top rows and the
+    /// catalogue's total for that query.
+    /// </summary>
+    public async Task<(List<SteamTagRow> Rows, int TotalCount)> BrowseAsync(
+        string term, IReadOnlyList<int> tagIds, int count = 50, CancellationToken ct = default)
+    {
+        var url = "https://store.steampowered.com/search/results/" +
+                  $"?term={Uri.EscapeDataString(term)}&tags={string.Join(',', tagIds)}&count={count}&start=0" +
+                  $"&cc={Uri.EscapeDataString(Country)}&l=english&infinite=1&json=1";
+
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return SteamTagSearch.Parse(await Http.Client.GetStringAsync(url, ct).ConfigureAwait(false));
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     SteamAppDetails? ReadCache(string appId, bool ignoreAge = false)
     {
         var row = _db.StorePageGet(appId, Country);

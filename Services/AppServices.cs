@@ -20,6 +20,7 @@ public sealed class AppServices
     public CollectionService Collections { get; }
     public AchievementService Achievements { get; }
     public PlayHistoryService PlayHistory { get; }
+    public SessionTracker Sessions { get; }
     public IReadOnlyList<IGameProvider> Providers { get; }
 
     /// <summary>Folder holding the SQLite database and the cover-art cache.</summary>
@@ -46,6 +47,7 @@ public sealed class AppServices
         SteamStore = new SteamStore(Db, Settings);
         Collections = new CollectionService(Db);
         PlayHistory = new PlayHistoryService(Db);
+        Sessions = new SessionTracker(Db);
 
         var reg = new WindowsRegistryReader();
         var steam = Steam = new SteamWebApi();
