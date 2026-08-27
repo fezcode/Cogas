@@ -106,8 +106,14 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
 
+                  <!-- Avalonia centres the 2px caret bar ON the insertion point, so
+                       flush against a thin glyph ('l') it swallows it. The letter
+                       spacing gives it room and the accent colour makes it never
+                       mistakable for a letter. -->
                   <TextBox Grid.Column="2" Background="Transparent" BorderThickness="0"
-                           Padding="6,4" MinWidth="100" VerticalAlignment="Center"
+                           Padding="6,0" MinWidth="100" VerticalAlignment="Stretch"
+                           VerticalContentAlignment="Center" LetterSpacing="1"
+                           CaretBrush="{DynamicResource Cyan}"
                            Watermark="Search Steam — or narrow with  tag:fps"
                            Text="{Binding Steam.Query}"
                            KeyDown="OnSteamSearchKeyDown">
