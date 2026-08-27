@@ -10,6 +10,7 @@ public sealed class AppServices
     public CoverCache Covers { get; }
     public LibraryService Library { get; }
     public SteamWebApi Steam { get; }
+    public SteamStore SteamStore { get; }
     public ItadClient Itad { get; }
     public GogApi Gog { get; }
     public EpicApi Epic { get; }
@@ -42,6 +43,7 @@ public sealed class AppServices
         Reviews = new ReviewService(Db, Settings, new WikidataScores());
         MsStore = new MsStoreCatalog(Db, Settings);
         CoverArt = new CoverArtService(Db, DataDir);
+        SteamStore = new SteamStore(Db, Settings);
         Collections = new CollectionService(Db);
         PlayHistory = new PlayHistoryService(Db);
 

@@ -65,6 +65,72 @@ public class SteamAppDetailsTests
         Assert.Equal(0, d.DiscountPercent);
     }
 
+    const string Page = """
+        {"620":{"success":true,"data":{
+            "name":"Portal 2",
+            "header_image":"https://cdn/apps/620/header.jpg",
+            "short_description":"The &quot;Perpetual Testing Initiative&quot; expands co-op.",
+            "developers":["Valve"],
+            "publishers":["Valve","Electronic Arts"],
+            "categories":[{"id":2,"description":"Single-player"},{"id":9,"description":"Co-op"}],
+            "screenshots":[
+                {"id":0,"path_thumbnail":"https://cdn/ss0.600x338.jpg","path_full":"https://cdn/ss0.jpg"},
+                {"id":1,"path_thumbnail":"https://cdn/ss1.600x338.jpg","path_full":"https://cdn/ss1.jpg"}],
+            "pc_requirements":{"minimum":"<strong>Minimum:</strong><br><ul><li><strong>OS:</strong> Windows 7</li></ul>"},
+            "recommendations":{"total":389540}
+        }}}
+        """;
+
+    [Fact]
+    public void ParsesThePageFields()
+    {
+        var d = SteamAppDetails.Parse(Page, "620");
+
+        Assert.Equal("Portal 2", d.Name);
+        Assert.Equal("https://cdn/apps/620/header.jpg", d.HeaderImage);
+        Assert.Equal(new[] { "Valve" }, d.Developers);
+        Assert.Equal(new[] { "Valve", "Electronic Arts" }, d.Publishers);
+        Assert.Equal(new[] { "Single-player", "Co-op" }, d.Categories);
+        Assert.Equal(389540, d.RecommendationCount);
+    }
+
+    [Fact]
+    public void ShortDescriptionComesBackAsPlainText()
+    {
+        // Steam encodes entities in this field; showing them raw looks broken.
+        Assert.Equal("The \"Perpetual Testing Initiative\" expands co-op.",
+            SteamAppDetails.Parse(Page, "620").ShortDescription);
+    }
+
+    [Fact]
+    public void RequirementsAreFlattenedToReadableLines()
+    {
+        var lines = SteamAppDetails.Parse(Page, "620").RequirementsMinimum.Split((char)10);
+        Assert.Equal(new[] { "Minimum:", "OS: Windows 7" }, lines);
+    }
+
+    [Fact]
+    public void ScreenshotsKeepThumbnailAndFullSize()
+    {
+        var shots = SteamAppDetails.Parse(Page, "620").Screenshots;
+
+        Assert.Equal(2, shots.Count);
+        Assert.Equal("https://cdn/ss0.600x338.jpg", shots[0].Thumbnail);
+        Assert.Equal("https://cdn/ss0.jpg", shots[0].Full);
+    }
+
+    [Fact]
+    public void PageFieldsDegradeToEmptyWhenAbsent()
+    {
+        var d = SteamAppDetails.Parse("""{"620":{"success":true,"data":{"is_free":true}}}""", "620");
+
+        Assert.Null(d.HeaderImage);
+        Assert.Equal("", d.ShortDescription);
+        Assert.Empty(d.Developers);
+        Assert.Empty(d.Screenshots);
+        Assert.Null(d.RecommendationCount);
+    }
+
     [Fact]
     public void ZeroMetacriticScoreCountsAsNone()
     {

@@ -123,6 +123,15 @@ public sealed class Db
             -- What the storefront says about a game beyond its score: price, genres,
             -- release date. Filled from the same appdetails response the review lookup
             -- already fetches, so it costs no extra request.
+            -- One Steam store page, cached whole as the raw appdetails response so a
+            -- richer render later needs no schema change. Keyed by appid + country
+            -- because price and availability are regional.
+            CREATE TABLE IF NOT EXISTS steam_store_page(
+                app_id TEXT NOT NULL,
+                country TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                updated_utc TEXT NOT NULL,
+                PRIMARY KEY(app_id, country));
             -- Achievement standing per Steam appid. Fetched only when a game's details
             -- are opened, never in bulk: it is one keyed request per game.
             CREATE TABLE IF NOT EXISTS achievements(
@@ -275,6 +284,18 @@ public sealed class Db
     /// <summary>Convenience for stores that report ownership but no playtime.</summary>
     public void OwnedReplace(GameSource source, IEnumerable<(string Id, string Title, string? Cover)> items) =>
         OwnedReplace(source, items.Select(i => new OwnedRow(source, i.Id, i.Title, i.Cover, null, null, null)));
+
+    // ---- Steam store pages ----
+
+    public (string Payload, DateTime? UpdatedUtc)? StorePageGet(string appId, string country) => Query(
+        "SELECT payload,updated_utc FROM steam_store_page WHERE app_id=@a AND country=@c",
+        r => (r.GetString(0), Utc(r, 1)),
+        ("@a", appId), ("@c", country)).Cast<(string, DateTime?)?>().FirstOrDefault();
+
+    public void StorePageSet(string appId, string country, string payload) => Exec(
+        "INSERT INTO steam_store_page(app_id,country,payload,updated_utc) VALUES(@a,@c,@p,@d) " +
+        "ON CONFLICT(app_id,country) DO UPDATE SET payload=@p,updated_utc=@d",
+        ("@a", appId), ("@c", country), ("@p", payload), ("@d", DateTime.UtcNow.ToString("o")));
 
     // ---- achievements ----
 

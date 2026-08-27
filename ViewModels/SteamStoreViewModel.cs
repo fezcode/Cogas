@@ -1,0 +1,305 @@
+using System.Collections.ObjectModel;
+using System.Reactive;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using Cogas.Models;
+using Cogas.Services;
+using ReactiveUI;
+
+namespace Cogas.ViewModels;
+
+/// <summary>One row in the Steam search results — everything shown comes from the
+/// search response itself, so a list costs one request rather than one per row.</summary>
+public sealed class SteamSearchRowViewModel : ViewModelBase
+{
+    public string AppId { get; }
+    public string Name { get; }
+    public string PriceText { get; }
+    public string DiscountText { get; }
+    public bool IsDiscounted => DiscountText.Length > 0;
+    public string MetascoreText { get; }
+    public bool HasMetascore => MetascoreText.Length > 0;
+
+    readonly string? _thumbnailUrl;
+
+    Bitmap? _thumbnail;
+    public Bitmap? Thumbnail { get => _thumbnail; private set => this.RaiseAndSetIfChanged(ref _thumbnail, value); }
+
+    public SteamSearchRowViewModel(SteamSearchResult r)
+    {
+        AppId = r.AppId;
+        Name = r.Name;
+        _thumbnailUrl = r.Thumbnail;
+        PriceText = Money.Format(r.Price, r.Currency, freeWhenNull: false);
+        DiscountText = r.DiscountPercent > 0 ? $"-{r.DiscountPercent}%" : "";
+        MetascoreText = r.Metascore is { } m ? m.ToString() : "";
+    }
+
+    public async Task LoadThumbnailAsync(CoverCache covers)
+    {
+        if (_thumbnail != null || _thumbnailUrl == null) return;
+        var bmp = await covers.GetAsync(_thumbnailUrl).ConfigureAwait(false);
+        if (bmp != null) await Dispatcher.UIThread.InvokeAsync(() => Thumbnail = bmp);
+    }
+}
+
+/// <summary>One screenshot on the store page.</summary>
+public sealed class ScreenshotViewModel : ViewModelBase
+{
+    readonly string _url;
+
+    Bitmap? _image;
+    public Bitmap? Image { get => _image; private set => this.RaiseAndSetIfChanged(ref _image, value); }
+
+    public ScreenshotViewModel(SteamScreenshot s) => _url = s.Thumbnail;
+
+    public async Task LoadAsync(CoverCache covers)
+    {
+        var bmp = await covers.GetAsync(_url).ConfigureAwait(false);
+        if (bmp != null) await Dispatcher.UIThread.InvokeAsync(() => Image = bmp);
+    }
+}
+
+/// <summary>
+/// The Steam tab of the Store page: search the storefront, and render the selected
+/// game's page natively rather than embedding a browser.
+///
+/// Needs no API key — these are the storefront endpoints, not the Web API — so this
+/// tab works on a fresh install where the Deals tab is still asking for one.
+/// </summary>
+public sealed class SteamStoreViewModel : ViewModelBase
+{
+    readonly AppServices _services;
+
+    public SteamStoreViewModel(AppServices services)
+    {
+        _services = services;
+        SearchCommand = ReactiveCommand.CreateFromTask(SearchAsync);
+        OpenOnSteamCommand = ReactiveCommand.Create(() =>
+        {
+            if (Selected != null) Launcher.OpenUrl($"steam://store/{Selected.AppId}");
+        });
+        OpenInBrowserCommand = ReactiveCommand.Create(() =>
+        {
+            if (Selected != null)
+                Launcher.OpenUrl($"https://store.steampowered.com/app/{Selected.AppId}/");
+        });
+
+        this.WhenAnyValue(x => x.Selected).Subscribe(row =>
+        {
+            if (row != null) _ = LoadPageAsync(row);
+        });
+    }
+
+    string _query = "";
+    public string Query { get => _query; set => this.RaiseAndSetIfChanged(ref _query, value); }
+
+    string _status = "Search Steam to see any game's store page here.";
+    public string Status { get => _status; private set => this.RaiseAndSetIfChanged(ref _status, value); }
+
+    bool _busy;
+    public bool Busy { get => _busy; private set => this.RaiseAndSetIfChanged(ref _busy, value); }
+
+    bool _hasSearched;
+    /// <summary>False until the first search: the pane shows an invitation, not an
+    /// empty results column and a floating status line.</summary>
+    public bool HasSearched
+    {
+        get => _hasSearched;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _hasSearched, value);
+            this.RaisePropertyChanged(nameof(ShowPaneStatus));
+        }
+    }
+
+    /// <summary>The between-states message: searched, but no page on screen yet.</summary>
+    public bool ShowPaneStatus => HasSearched && !HasPage;
+
+    public ObservableCollection<SteamSearchRowViewModel> Results { get; } = new();
+
+    SteamSearchRowViewModel? _selected;
+    public SteamSearchRowViewModel? Selected { get => _selected; set => this.RaiseAndSetIfChanged(ref _selected, value); }
+
+    public ObservableCollection<ScreenshotViewModel> Screenshots { get; } = new();
+
+    public ReactiveCommand<Unit, Unit> SearchCommand { get; }
+    public ReactiveCommand<Unit, Unit> OpenOnSteamCommand { get; }
+    public ReactiveCommand<Unit, Unit> OpenInBrowserCommand { get; }
+
+    async Task SearchAsync()
+    {
+        var term = Query.Trim();
+        if (term.Length == 0) return;
+
+        HasSearched = true;
+        Busy = true;
+        Status = $"Searching Steam for '{term}'...";
+        try
+        {
+            var found = await _services.SteamStore.SearchAsync(term);
+
+            Results.Clear();
+            Selected = null;
+            ClearPage();
+            foreach (var r in found) Results.Add(new SteamSearchRowViewModel(r));
+
+            Status = found.Count == 0
+                ? $"Nothing on Steam for '{term}'."
+                : $"{found.Count} on Steam — pick one to see its page.";
+
+            foreach (var row in Results.ToList())
+                _ = row.LoadThumbnailAsync(_services.Covers);
+        }
+        catch (Exception ex)
+        {
+            Status = "Steam search failed: " + ex.Message;
+        }
+        finally
+        {
+            Busy = false;
+        }
+    }
+
+    // ---- the page itself ----
+
+    bool _hasPage;
+    public bool HasPage
+    {
+        get => _hasPage;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _hasPage, value);
+            this.RaisePropertyChanged(nameof(ShowPaneStatus));
+        }
+    }
+
+    string _title = "";
+    public string Title { get => _title; private set => this.RaiseAndSetIfChanged(ref _title, value); }
+
+    Bitmap? _header;
+    public Bitmap? Header { get => _header; private set => this.RaiseAndSetIfChanged(ref _header, value); }
+
+    string _description = "";
+    public string Description { get => _description; private set => this.RaiseAndSetIfChanged(ref _description, value); }
+
+    string _priceText = "";
+    public string PriceText { get => _priceText; private set => this.RaiseAndSetIfChanged(ref _priceText, value); }
+
+    string _discountText = "";
+    public string DiscountText
+    {
+        get => _discountText;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _discountText, value);
+            this.RaisePropertyChanged(nameof(IsDiscounted));
+        }
+    }
+
+    public bool IsDiscounted => DiscountText.Length > 0;
+
+    string _developerText = "";
+    public string DeveloperText { get => _developerText; private set => this.RaiseAndSetIfChanged(ref _developerText, value); }
+
+    string _releaseText = "";
+    public string ReleaseText { get => _releaseText; private set => this.RaiseAndSetIfChanged(ref _releaseText, value); }
+
+    string _genresText = "";
+    public string GenresText { get => _genresText; private set => this.RaiseAndSetIfChanged(ref _genresText, value); }
+
+    string _categoriesText = "";
+    public string CategoriesText { get => _categoriesText; private set => this.RaiseAndSetIfChanged(ref _categoriesText, value); }
+
+    string _reviewsText = "";
+    public string ReviewsText
+    {
+        get => _reviewsText;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _reviewsText, value);
+            this.RaisePropertyChanged(nameof(HasReviews));
+        }
+    }
+
+    public bool HasReviews => ReviewsText.Length > 0;
+
+    string _requirementsText = "";
+    public string RequirementsText
+    {
+        get => _requirementsText;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _requirementsText, value);
+            this.RaisePropertyChanged(nameof(HasRequirements));
+        }
+    }
+
+    public bool HasRequirements => RequirementsText.Length > 0;
+
+    async Task LoadPageAsync(SteamSearchRowViewModel row)
+    {
+        // Show what the search row already told us straight away; the rest fills in.
+        Title = row.Name;
+        Status = $"Loading {row.Name}...";
+        ClearPage();
+
+        var page = await _services.SteamStore.PageAsync(row.AppId);
+        if (page == null || page == SteamAppDetails.Empty)
+        {
+            Status = $"Steam did not return a page for {row.Name}.";
+            return;
+        }
+
+        // The selection can move while a page is in flight; a late arrival must not
+        // overwrite the page the user is now looking at.
+        if (!ReferenceEquals(Selected, row)) return;
+
+        Title = page.Name ?? row.Name;
+        Description = page.ShortDescription;
+        PriceText = Money.Format(page.Price, page.Currency, page.IsFree);
+        DiscountText = page.DiscountPercent > 0 ? $"-{page.DiscountPercent}%" : "";
+        DeveloperText = Join(page.Developers, page.Publishers);
+        ReleaseText = page.ReleaseDate ?? "";
+        GenresText = string.Join(" · ", page.Genres);
+        CategoriesText = string.Join(" · ", page.Categories.Take(8));
+        ReviewsText = page.RecommendationCount is { } n ? $"{n:N0} reviews" : "";
+        RequirementsText = page.RequirementsMinimum;
+        HasPage = true;
+        Status = Title;
+
+        if (page.HeaderImage != null)
+        {
+            var bmp = await _services.Covers.GetAsync(page.HeaderImage).ConfigureAwait(false);
+            if (bmp != null && ReferenceEquals(Selected, row))
+                await Dispatcher.UIThread.InvokeAsync(() => Header = bmp);
+        }
+
+        foreach (var shot in page.Screenshots.Take(6))
+        {
+            if (!ReferenceEquals(Selected, row)) return;
+            var vm = new ScreenshotViewModel(shot);
+            Screenshots.Add(vm);
+            _ = vm.LoadAsync(_services.Covers);
+        }
+    }
+
+    void ClearPage()
+    {
+        HasPage = false;
+        Header = null;
+        Description = PriceText = DiscountText = DeveloperText = "";
+        ReleaseText = GenresText = CategoriesText = ReviewsText = RequirementsText = "";
+        Screenshots.Clear();
+    }
+
+    /// <summary>"Valve" when they match, "Studio · Publisher" when they do not.</summary>
+    static string Join(IReadOnlyList<string> developers, IReadOnlyList<string> publishers)
+    {
+        var dev = string.Join(", ", developers);
+        var pub = string.Join(", ", publishers);
+        if (dev.Length == 0) return pub;
+        if (pub.Length == 0 || string.Equals(dev, pub, StringComparison.OrdinalIgnoreCase)) return dev;
+        return $"{dev} · {pub}";
+    }
+}

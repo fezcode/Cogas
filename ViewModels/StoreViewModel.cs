@@ -72,6 +72,30 @@ public sealed class StoreViewModel : ViewModelBase
     bool _needsKey;
     public bool NeedsKey { get => _needsKey; private set => this.RaiseAndSetIfChanged(ref _needsKey, value); }
 
+    int _selectedTab;
+    /// <summary>0 = Deals (IsThereAnyDeal), 1 = Steam.</summary>
+    public int SelectedTab
+    {
+        get => _selectedTab;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _selectedTab, value);
+            this.RaisePropertyChanged(nameof(ActiveStatus));
+            this.RaisePropertyChanged(nameof(IsDealsTab));
+            this.RaisePropertyChanged(nameof(IsSteamTab));
+        }
+    }
+
+    // The segmented switcher binds these rather than comparing SelectedTab in XAML,
+    // which compiled bindings cannot do.
+    public bool IsDealsTab => SelectedTab == 0;
+    public bool IsSteamTab => SelectedTab == 1;
+
+    public ReactiveCommand<Unit, Unit> ShowDealsCommand { get; }
+    public ReactiveCommand<Unit, Unit> ShowSteamCommand { get; }
+
+    public string ActiveStatus => SelectedTab == 1 ? Steam.Status : Status;
+
     public ObservableCollection<StoreResultViewModel> Results { get; } = new();
 
     StoreResultViewModel? _selected;
@@ -82,10 +106,24 @@ public sealed class StoreViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> GetKeyCommand { get; }
     public ReactiveCommand<Unit, Unit> GoToSettingsCommand { get; }
 
+    /// <summary>
+    /// The Steam tab. Separate view model because it shares nothing with the deals
+    /// search but the screen it sits on — different source, different shape, and it
+    /// needs no API key.
+    /// </summary>
+    public SteamStoreViewModel Steam { get; }
+
     public StoreViewModel(AppServices services, Action goToSettings)
     {
         _services = services;
         _goToSettings = goToSettings;
+        Steam = new SteamStoreViewModel(services);
+        ShowDealsCommand = ReactiveCommand.Create(() => { SelectedTab = 0; });
+        ShowSteamCommand = ReactiveCommand.Create(() => { SelectedTab = 1; });
+
+        // One status bar serves both tabs, so it follows whichever is in front.
+        this.WhenAnyValue(x => x.Status).Subscribe(_ => this.RaisePropertyChanged(nameof(ActiveStatus)));
+        Steam.WhenAnyValue(x => x.Status).Subscribe(_ => this.RaisePropertyChanged(nameof(ActiveStatus)));
         SearchCommand = ReactiveCommand.CreateFromTask(SearchAsync);
         AddToWishlistCommand = ReactiveCommand.Create(AddToWishlist);
         GetKeyCommand = ReactiveCommand.Create(() => Launcher.OpenUrl("https://isthereanydeal.com/apps/"));

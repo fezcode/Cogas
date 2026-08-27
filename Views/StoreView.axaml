@@ -10,86 +10,270 @@
 
     <!-- ========================================================= -->
     <!-- FLUENT COMMAND BAR                                        -->
+    <!-- Title, the source switcher, and the active source's       -->
+    <!-- search — the same top-bar anatomy as every other page.    -->
     <!-- ========================================================= -->
     <Border Grid.Row="0"
             Background="{DynamicResource BgTopBar}"
             BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,0,0,1"
             Padding="24,14,24,14">
-      <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+      <Grid ColumnDefinitions="Auto,Auto,*" VerticalAlignment="Center">
         <TextBlock Text="Store" Classes="h1" VerticalAlignment="Center"/>
 
-        <!-- Search Bar -->
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="24,0,0,0"
-                    VerticalAlignment="Center" IsVisible="{Binding !NeedsKey}">
-          <TextBox Width="380" Watermark="Search games to compare prices across stores..." Text="{Binding Query}">
-            <TextBox.InnerLeftContent>
-              <PathIcon Data="{StaticResource IconSearch}" Width="13" Height="13" Margin="10,0,4,0"
-                        Foreground="{DynamicResource Dim}" VerticalAlignment="Center"/>
-            </TextBox.InnerLeftContent>
-          </TextBox>
-          <Button Classes="Accent" Command="{Binding SearchCommand}" IsDefault="True">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource IconSearch}" Width="12" Height="12" Foreground="#FFFFFF" VerticalAlignment="Center"/>
-              <TextBlock Text="Search" VerticalAlignment="Center"/>
+        <!-- Deals | Steam. Not tabs: the app's segmented-pill switcher, the same
+             control the library uses for its view modes. -->
+        <Border Grid.Column="1" Background="{DynamicResource SurfaceHover}" CornerRadius="6" Padding="2"
+                BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                Margin="16,0,0,0" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="1">
+            <Button Classes="SegText" Classes.active="{Binding IsDealsTab}"
+                    Command="{Binding ShowDealsCommand}"
+                    ToolTip.Tip="Compare prices across every store">
+              <TextBlock Text="Deals"/>
+            </Button>
+            <Button Classes="SegText" Classes.active="{Binding IsSteamTab}"
+                    Command="{Binding ShowSteamCommand}"
+                    ToolTip.Tip="Browse Steam's store pages inside Cogas">
+              <TextBlock Text="Steam"/>
+            </Button>
+          </StackPanel>
+        </Border>
+
+        <!-- One search box per source; the active one shows. -->
+        <Panel Grid.Column="2" Margin="24,0,0,0" HorizontalAlignment="Left">
+          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
+                      IsVisible="{Binding IsDealsTab}">
+            <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding !NeedsKey}">
+              <TextBox Width="380" Watermark="Search games to compare prices across stores..."
+                       Text="{Binding Query}">
+                <TextBox.KeyBindings>
+                  <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}"/>
+                </TextBox.KeyBindings>
+                <TextBox.InnerLeftContent>
+                  <PathIcon Data="{StaticResource IconSearch}" Width="13" Height="13" Margin="10,0,4,0"
+                            Foreground="{DynamicResource Dim}" VerticalAlignment="Center"/>
+                </TextBox.InnerLeftContent>
+              </TextBox>
+              <Button Classes="Accent" Command="{Binding SearchCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Data="{StaticResource IconSearch}" Width="12" Height="12" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                  <TextBlock Text="Search" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
             </StackPanel>
-          </Button>
-        </StackPanel>
+          </StackPanel>
+
+          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
+                      IsVisible="{Binding IsSteamTab}">
+            <TextBox Width="380" Watermark="Search Steam..." Text="{Binding Steam.Query}">
+              <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding Steam.SearchCommand}"/>
+              </TextBox.KeyBindings>
+              <TextBox.InnerLeftContent>
+                <PathIcon Data="{StaticResource IconSearch}" Width="13" Height="13" Margin="10,0,4,0"
+                          Foreground="{DynamicResource Dim}" VerticalAlignment="Center"/>
+              </TextBox.InnerLeftContent>
+            </TextBox>
+            <Button Classes="Accent" Command="{Binding Steam.SearchCommand}"
+                    IsEnabled="{Binding !Steam.Busy}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource IconSearch}" Width="12" Height="12" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                <TextBlock Text="Search" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Panel>
       </Grid>
     </Border>
 
     <!-- ========================================================= -->
-    <!-- NO-KEY HERO ONBOARDING CARD                               -->
+    <!-- DEALS — IsThereAnyDeal price comparison                   -->
     <!-- ========================================================= -->
-    <Border Grid.Row="1" IsVisible="{Binding NeedsKey}" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24">
-      <Border Classes="heroCard" MaxWidth="500">
-        <StackPanel Spacing="16">
-          <TextBlock Text="PRICE COMPARISON" Classes="eyebrow"/>
-          <TextBlock Text="Connect IsThereAnyDeal API" Classes="h2"/>
-          
-          <TextBlock TextWrapping="Wrap" FontSize="13" Classes="muted" LineHeight="20"
-                     Text="Search every digital PC storefront simultaneously, check historical low pricing, and compare deals. Powered by the free IsThereAnyDeal API."/>
-          
-          <Border Background="{DynamicResource SurfaceHover}" CornerRadius="6" BorderBrush="{DynamicResource LineSubtle}" BorderThickness="1" Padding="14,10">
-            <StackPanel Spacing="6">
-              <TextBlock Text="1. Create a free account at isthereanydeal.com" FontSize="12" Classes="muted"/>
-              <TextBlock Text="2. Register an application key under Apps" FontSize="12" Classes="muted"/>
-              <TextBlock Text="3. Paste the API key into Settings" FontSize="12" Classes="muted"/>
-            </StackPanel>
-          </Border>
+    <Grid Grid.Row="1" IsVisible="{Binding IsDealsTab}">
 
-          <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
-            <Button Classes="Accent" Command="{Binding GetKeyCommand}">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBlock Text="Get Free Key" VerticalAlignment="Center"/>
-                <PathIcon Data="{StaticResource IconExternalLink}" Width="11" Height="11" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+      <!-- No-key hero onboarding card -->
+      <Border IsVisible="{Binding NeedsKey}" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24">
+        <Border Classes="heroCard" MaxWidth="500">
+          <StackPanel Spacing="16">
+            <TextBlock Text="PRICE COMPARISON" Classes="eyebrow"/>
+            <TextBlock Text="Connect IsThereAnyDeal API" Classes="h2"/>
+
+            <TextBlock TextWrapping="Wrap" FontSize="13" Classes="muted" LineHeight="20"
+                       Text="Search every digital PC storefront simultaneously, check historical low pricing, and compare deals. Powered by the free IsThereAnyDeal API."/>
+
+            <Border Background="{DynamicResource SurfaceHover}" CornerRadius="6" BorderBrush="{DynamicResource LineSubtle}" BorderThickness="1" Padding="14,10">
+              <StackPanel Spacing="6">
+                <TextBlock Text="1. Create a free account at isthereanydeal.com" FontSize="12" Classes="muted"/>
+                <TextBlock Text="2. Register an application key under Apps" FontSize="12" Classes="muted"/>
+                <TextBlock Text="3. Paste the API key into Settings" FontSize="12" Classes="muted"/>
               </StackPanel>
-            </Button>
-            <Button Classes="Modern" Content="Open Settings" Command="{Binding GoToSettingsCommand}"/>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
+              <Button Classes="Accent" Command="{Binding GetKeyCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Text="Get Free Key" VerticalAlignment="Center"/>
+                  <PathIcon Data="{StaticResource IconExternalLink}" Width="11" Height="11" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+              <Button Classes="Modern" Content="Open Settings" Command="{Binding GoToSettingsCommand}"/>
+            </StackPanel>
           </StackPanel>
-        </StackPanel>
+        </Border>
       </Border>
-    </Border>
+
+      <!-- Two-column store comparison matrix -->
+      <Grid ColumnDefinitions="360,*" IsVisible="{Binding !NeedsKey}">
+
+        <!-- Left: search results -->
+        <Border Grid.Column="0" Background="{DynamicResource SurfaceHover}"
+                BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,0,1,0">
+          <ScrollViewer Margin="12,12,6,12">
+            <ListBox ItemsSource="{Binding Results}"
+                     SelectedItem="{Binding Selected}"
+                     Background="Transparent">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:StoreResultViewModel">
+                  <Border Classes="row" Margin="0,0,0,4">
+                    <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13"
+                                 TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                      <PathIcon Grid.Column="1" Data="{StaticResource IconChevronRight}" Width="11" Height="11"
+                                Foreground="{DynamicResource Cyan}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </ScrollViewer>
+        </Border>
+
+        <!-- Right: price matrix -->
+        <Border Grid.Column="1" Background="{DynamicResource BgElevated}">
+          <ScrollViewer IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <StackPanel Margin="28,20" Spacing="16">
+
+              <StackPanel Spacing="8">
+                <TextBlock Text="{Binding Selected.Title, FallbackValue=''}" Classes="h1" TextWrapping="Wrap"/>
+
+                <Border Background="{DynamicResource GoldMuted}" CornerRadius="6" BorderBrush="{DynamicResource Gold}" BorderThickness="1"
+                        Padding="10,6" HorizontalAlignment="Left"
+                        IsVisible="{Binding Selected.HistoryLowText, FallbackValue='', Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                  <TextBlock Classes="mono gold" FontSize="12" FontWeight="Bold"
+                             Text="{Binding Selected.HistoryLowText, FallbackValue=''}" VerticalAlignment="Center"/>
+                </Border>
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Classes="Accent" Command="{Binding AddToWishlistCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                    <TextBlock Text="Add to Wishlist" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+                <Button Classes="Modern"
+                        Command="{Binding Selected.OpenItadPageCommand, FallbackValue={x:Null}}"
+                        IsVisible="{Binding Selected.HasItadPage, FallbackValue=False}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="IsThereAnyDeal" VerticalAlignment="Center"/>
+                    <PathIcon Data="{StaticResource IconExternalLink}" Width="10" Height="10" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+
+              <StackPanel Spacing="6" Margin="0,8,0,0">
+                <TextBlock Text="AVAILABLE STORE DEALS" Classes="eyebrow"/>
+
+                <ItemsControl ItemsSource="{Binding Selected.Prices, FallbackValue={x:Null}}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PriceRowViewModel">
+                      <Border Classes="row" Margin="0,0,0,4">
+                        <Grid ColumnDefinitions="*,120,90,80,Auto" VerticalAlignment="Center">
+
+                          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Shop}" FontWeight="SemiBold" FontSize="13"/>
+                            <Border Background="{DynamicResource GoldMuted}" CornerRadius="4" BorderBrush="{DynamicResource Gold}" BorderThickness="1"
+                                    Padding="6,2" IsVisible="{Binding IsBest}">
+                              <TextBlock Text="BEST" FontSize="9" FontWeight="Bold" Classes="gold"/>
+                            </Border>
+                          </StackPanel>
+
+                          <TextBlock Grid.Column="1" Text="{Binding PriceText}" Classes="mono"
+                                     FontSize="14" FontWeight="Bold" Foreground="{DynamicResource Text}" VerticalAlignment="Center"/>
+
+                          <TextBlock Grid.Column="2" Text="{Binding RegularText}" Classes="mono muted"
+                                     FontSize="12" TextDecorations="Strikethrough" VerticalAlignment="Center"/>
+
+                          <Border Grid.Column="3" Background="{DynamicResource GreenMuted}" CornerRadius="4"
+                                  Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                  BorderBrush="{DynamicResource Green}" BorderThickness="1"
+                                  IsVisible="{Binding CutText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                            <TextBlock Text="{Binding CutText}" Classes="mono green"
+                                       FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
+                          </Border>
+
+                          <Button Grid.Column="4" Classes="Modern" Command="{Binding BuyCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                              <TextBlock Text="Buy" VerticalAlignment="Center"/>
+                              <PathIcon Data="{StaticResource IconExternalLink}" Width="10" Height="10" VerticalAlignment="Center"/>
+                            </StackPanel>
+                          </Button>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+      </Grid>
+    </Grid>
 
     <!-- ========================================================= -->
-    <!-- TWO-COLUMN STORE COMPARISON MATRIX                        -->
+    <!-- STEAM — the store page rendered natively, no browser      -->
     <!-- ========================================================= -->
-    <Grid Grid.Row="1" ColumnDefinitions="360,*" IsVisible="{Binding !NeedsKey}">
-      
-      <!-- Left: Search Results List -->
+    <Grid Grid.Row="1" ColumnDefinitions="360,*" IsVisible="{Binding IsSteamTab}">
+
+      <!-- Before the first search, one quiet invitation owns the whole pane;
+           the empty results column would otherwise sit there as a beige void. -->
+      <StackPanel Grid.ColumnSpan="2" Spacing="8" MaxWidth="420"
+                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                  IsVisible="{Binding !Steam.HasSearched}">
+        <TextBlock Text="STEAM STOREFRONT" Classes="eyebrow" HorizontalAlignment="Center"/>
+        <TextBlock Text="Any game's store page, right here" Classes="h3" HorizontalAlignment="Center"/>
+        <TextBlock Text="Search Steam above to browse screenshots, prices and requirements without leaving Cogas."
+                   FontSize="12" Classes="muted" TextWrapping="Wrap" TextAlignment="Center"/>
+      </StackPanel>
+
+      <!-- Left: search results -->
       <Border Grid.Column="0" Background="{DynamicResource SurfaceHover}"
-              BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,0,1,0">
+              BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,0,1,0"
+              IsVisible="{Binding Steam.HasSearched}">
         <ScrollViewer Margin="12,12,6,12">
-          <ListBox ItemsSource="{Binding Results}"
-                   SelectedItem="{Binding Selected}"
+          <ListBox ItemsSource="{Binding Steam.Results}"
+                   SelectedItem="{Binding Steam.Selected}"
                    Background="Transparent">
             <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:StoreResultViewModel">
+              <DataTemplate x:DataType="vm:SteamSearchRowViewModel">
                 <Border Classes="row" Margin="0,0,0,4">
-                  <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13"
-                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                    <PathIcon Grid.Column="1" Data="{StaticResource IconChevronRight}" Width="11" Height="11"
-                              Foreground="{DynamicResource Cyan}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                  <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
+                    <Border Width="66" Height="31" CornerRadius="4" ClipToBounds="True"
+                            Background="{DynamicResource SurfaceHover}" Margin="0,0,10,0">
+                      <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
+                                 TextTrimming="CharacterEllipsis"/>
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{Binding PriceText}" FontSize="11" Classes="muted"/>
+                        <TextBlock Text="{Binding DiscountText}" FontSize="11" Classes="green"
+                                   FontWeight="Bold" IsVisible="{Binding IsDiscounted}"/>
+                        <TextBlock Text="{Binding MetascoreText}" FontSize="10" Classes="dim"
+                                   IsVisible="{Binding HasMetascore}"/>
+                      </StackPanel>
+                    </StackPanel>
                   </Grid>
                 </Border>
               </DataTemplate>
@@ -98,95 +282,93 @@
         </ScrollViewer>
       </Border>
 
-      <!-- Right: Price Matrix Details Pane -->
-      <Border Grid.Column="1" Background="{DynamicResource BgElevated}">
-        <ScrollViewer Margin="0,0,0,0"
-                      IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <StackPanel Margin="28,20" Spacing="16">
-            
-            <!-- Game Title & Historical Low -->
-            <StackPanel Spacing="8">
-              <TextBlock Text="{Binding Selected.Title, FallbackValue=''}" Classes="h1" TextWrapping="Wrap"/>
-              
-              <!-- Historical Low Box -->
-              <Border Background="{DynamicResource GoldMuted}" CornerRadius="6" BorderBrush="{DynamicResource Gold}" BorderThickness="1"
-                      Padding="10,6" HorizontalAlignment="Left"
-                      IsVisible="{Binding Selected.HistoryLowText, FallbackValue='', Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                <TextBlock Classes="mono gold" FontSize="12" FontWeight="Bold"
-                           Text="{Binding Selected.HistoryLowText, FallbackValue=''}" VerticalAlignment="Center"/>
+      <!-- Right: the page, on the same elevated ground as the deals matrix -->
+      <Border Grid.Column="1" Background="{DynamicResource BgElevated}"
+              IsVisible="{Binding Steam.HasSearched}">
+        <Panel>
+          <ScrollViewer IsVisible="{Binding Steam.HasPage}">
+            <StackPanel Margin="28,20" Spacing="14">
+
+              <Border CornerRadius="8" ClipToBounds="True" HorizontalAlignment="Left"
+                      Background="{DynamicResource SurfaceHover}">
+                <Image Source="{Binding Steam.Header}" Width="460" Stretch="Uniform"/>
               </Border>
+
+              <TextBlock Text="{Binding Steam.Title}" Classes="h1" TextWrapping="Wrap"/>
+
+              <WrapPanel>
+                <Border Background="{DynamicResource SurfaceHover}" CornerRadius="4" Padding="7,3"
+                        Margin="0,0,6,6" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                  <TextBlock Text="{Binding Steam.PriceText}" FontSize="11" Classes="muted"/>
+                </Border>
+                <Border Background="{DynamicResource GreenMuted}" CornerRadius="4" Padding="7,3"
+                        Margin="0,0,6,6" BorderBrush="{DynamicResource Green}" BorderThickness="1"
+                        IsVisible="{Binding Steam.IsDiscounted}">
+                  <TextBlock Text="{Binding Steam.DiscountText}" FontSize="11" FontWeight="Bold" Classes="green"/>
+                </Border>
+                <Border Background="{DynamicResource SurfaceHover}" CornerRadius="4" Padding="7,3"
+                        Margin="0,0,6,6" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                        IsVisible="{Binding Steam.HasReviews}">
+                  <TextBlock Text="{Binding Steam.ReviewsText}" FontSize="11" Classes="muted"/>
+                </Border>
+              </WrapPanel>
+
+              <TextBlock Text="{Binding Steam.Description}" FontSize="12" TextWrapping="Wrap" LineHeight="19"/>
+
+              <StackPanel Spacing="3">
+                <TextBlock Text="{Binding Steam.DeveloperText}" FontSize="11" Classes="muted"/>
+                <TextBlock Text="{Binding Steam.ReleaseText}" FontSize="11" Classes="dim"/>
+                <TextBlock Text="{Binding Steam.GenresText}" FontSize="11" Classes="muted" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Steam.CategoriesText}" FontSize="11" Classes="dim" TextWrapping="Wrap"/>
+              </StackPanel>
+
+              <!-- Screenshots scroll sideways so a wide strip never widens the page. -->
+              <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Steam.Screenshots}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Orientation="Horizontal" Spacing="8"/>
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ScreenshotViewModel">
+                      <Border CornerRadius="6" ClipToBounds="True" Width="260" Height="146"
+                              Background="{DynamicResource SurfaceHover}">
+                        <Image Source="{Binding Image}" Stretch="UniformToFill"/>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+
+              <StackPanel Spacing="4" IsVisible="{Binding Steam.HasRequirements}">
+                <TextBlock Text="SYSTEM REQUIREMENTS" Classes="eyebrow"/>
+                <TextBlock Text="{Binding Steam.RequirementsText}" FontSize="11" Classes="dim"
+                           TextWrapping="Wrap" LineHeight="18"/>
+              </StackPanel>
+
+              <!-- Cogas cannot sell anything; both of these hand off to Steam. -->
+              <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
+                <Button Classes="Accent" Command="{Binding Steam.OpenOnSteamCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="Open on Steam" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+                <Button Classes="Modern" Command="{Binding Steam.OpenInBrowserCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="Open in browser" VerticalAlignment="Center"/>
+                    <PathIcon Data="{StaticResource IconExternalLink}" Width="10" Height="10" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+
             </StackPanel>
+          </ScrollViewer>
 
-            <!-- Actions Bar -->
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <Button Classes="Accent" Command="{Binding AddToWishlistCommand}">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12" Foreground="#FFFFFF" VerticalAlignment="Center"/>
-                  <TextBlock Text="Add to Wishlist" VerticalAlignment="Center"/>
-                </StackPanel>
-              </Button>
-              <Button Classes="Modern"
-                      Command="{Binding Selected.OpenItadPageCommand, FallbackValue={x:Null}}"
-                      IsVisible="{Binding Selected.HasItadPage, FallbackValue=False}">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <TextBlock Text="IsThereAnyDeal" VerticalAlignment="Center"/>
-                  <PathIcon Data="{StaticResource IconExternalLink}" Width="10" Height="10" VerticalAlignment="Center"/>
-                </StackPanel>
-              </Button>
-            </StackPanel>
-
-            <!-- Live Deals Matrix Table -->
-            <StackPanel Spacing="6" Margin="0,8,0,0">
-              <TextBlock Text="AVAILABLE STORE DEALS" Classes="eyebrow"/>
-
-              <ItemsControl ItemsSource="{Binding Selected.Prices, FallbackValue={x:Null}}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:PriceRowViewModel">
-                    <Border Classes="row" Margin="0,0,0,4">
-                      <Grid ColumnDefinitions="*,120,90,80,Auto" VerticalAlignment="Center">
-                        
-                        <!-- Store Name & Best Badge -->
-                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                          <TextBlock Text="{Binding Shop}" FontWeight="SemiBold" FontSize="13"/>
-                          <Border Background="{DynamicResource GoldMuted}" CornerRadius="4" BorderBrush="{DynamicResource Gold}" BorderThickness="1"
-                                  Padding="6,2" IsVisible="{Binding IsBest}">
-                            <TextBlock Text="BEST" FontSize="9" FontWeight="Bold" Classes="gold"/>
-                          </Border>
-                        </StackPanel>
-
-                        <!-- Discounted Price -->
-                        <TextBlock Grid.Column="1" Text="{Binding PriceText}" Classes="mono"
-                                   FontSize="14" FontWeight="Bold" Foreground="{DynamicResource Text}" VerticalAlignment="Center"/>
-
-                        <!-- Original Price -->
-                        <TextBlock Grid.Column="2" Text="{Binding RegularText}" Classes="mono muted"
-                                   FontSize="12" TextDecorations="Strikethrough" VerticalAlignment="Center"/>
-
-                        <!-- Discount Cut Tag -->
-                        <Border Grid.Column="3" Background="{DynamicResource GreenMuted}" CornerRadius="4"
-                                Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center"
-                                BorderBrush="{DynamicResource Green}" BorderThickness="1"
-                                IsVisible="{Binding CutText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                          <TextBlock Text="{Binding CutText}" Classes="mono green"
-                                     FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
-                        </Border>
-
-                        <!-- Buy Action Button -->
-                        <Button Grid.Column="4" Classes="Modern" Command="{Binding BuyCommand}">
-                          <StackPanel Orientation="Horizontal" Spacing="4">
-                            <TextBlock Text="Buy" VerticalAlignment="Center"/>
-                            <PathIcon Data="{StaticResource IconExternalLink}" Width="10" Height="10" VerticalAlignment="Center"/>
-                          </StackPanel>
-                        </Button>
-                      </Grid>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-
-          </StackPanel>
-        </ScrollViewer>
+          <TextBlock Text="{Binding Steam.Status}" FontSize="12" Classes="muted"
+                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                     IsVisible="{Binding Steam.ShowPaneStatus}"/>
+        </Panel>
       </Border>
     </Grid>
 
@@ -195,7 +377,7 @@
     <!-- ========================================================= -->
     <Border Grid.Row="2" Background="{DynamicResource BgTopBar}"
             BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,1,0,0" Padding="24,6">
-      <TextBlock Text="{Binding Status}" FontSize="11" Classes="muted"/>
+      <TextBlock Text="{Binding ActiveStatus}" FontSize="11" Classes="muted"/>
     </Border>
   </Grid>
 </UserControl>

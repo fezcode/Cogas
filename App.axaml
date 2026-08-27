@@ -375,6 +375,34 @@
             <Setter Property="Foreground" Value="{DynamicResource Dim}"/>
         </Style>
 
+        <!-- Text sibling of ViewToggle, for segmented switchers whose options are
+             words rather than icons (the Store's Deals | Steam source switch). Same
+             anatomy: flat buttons inside a SurfaceHover pill, the active one lifted
+             onto the card colour with the accent doing the talking. -->
+        <Style Selector="Button.SegText">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="14,0"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.SegText TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource Dim}"/>
+        </Style>
+        <Style Selector="Button.SegText:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BgElevated}"/>
+        </Style>
+        <Style Selector="Button.SegText.active /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BgElevated}"/>
+        </Style>
+        <Style Selector="Button.SegText.active TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Cyan}"/>
+        </Style>
+
         <!-- Sidebar About Button -->
         <!-- Sidebar collections header: a twisty that points down when expanded -->
         <Style Selector="Button.CollectionHeader">

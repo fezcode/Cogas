@@ -454,13 +454,9 @@ public ReactiveCommand<Unit, Unit> OpenSteamDbCommand { get; }
 
     public bool HasPrice => StoreMeta?.Price != null || StoreMeta?.IsFree == true;
 
-    public string PriceText => StoreMeta switch
-    {
-        { IsFree: true } => "Free",
-        { Price: { } p, Currency: { } c } => $"{CurrencySymbol(c)}{p:0.00}",
-        { Price: { } p } => p.ToString("0.00"),
-        _ => "",
-    };
+    public string PriceText => StoreMeta is { } m
+        ? Money.Format(m.Price, m.Currency, m.IsFree)
+        : "";
 
     public bool IsDiscounted => StoreMeta?.DiscountPercent > 0;
 
@@ -473,15 +469,6 @@ public ReactiveCommand<Unit, Unit> OpenSteamDbCommand { get; }
     public bool HasReleaseDate => !string.IsNullOrEmpty(StoreMeta?.ReleaseDate);
 
     public string ReleaseDateText => StoreMeta?.ReleaseDate ?? "";
-
-    static string CurrencySymbol(string code) => code.ToUpperInvariant() switch
-    {
-        "GBP" => "£",
-        "USD" => "$",
-        "EUR" => "€",
-        "JPY" => "¥",
-        _ => code + " ",
-    };
 
     public bool HasReview => ReviewData != null &&
         (ReviewData.CriticScore != null || ReviewData.PositivePercent != null || ReviewData.ReviewDesc != null);
