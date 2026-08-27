@@ -27,6 +27,10 @@ public sealed class LibraryViewModel : ViewModelBase
     /// <summary>Games in the library after the last scan, before any filtering.</summary>
     public int TotalGames => _all.Count;
 
+    /// <summary>Everything the last scan found, unfiltered — the profile page reads
+    /// its statistics from here.</summary>
+    public IReadOnlyList<GameItemViewModel> AllGames => _all;
+
     // ---- recently played ----
 
     /// <summary>Games Cogas has launched, most recent first, resolved to library entries.</summary>

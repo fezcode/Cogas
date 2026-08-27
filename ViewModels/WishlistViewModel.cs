@@ -1,10 +1,50 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Reactive;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using Cogas.Models;
 using Cogas.Services;
 using ReactiveUI;
 
 namespace Cogas.ViewModels;
+
+/// <summary>One game from the account's Steam wishlist, resolved to a name and a
+/// live price through the storefront cache.</summary>
+public sealed class SteamWishRowViewModel : ViewModelBase
+{
+    public string AppId { get; }
+    public string Name { get; }
+    public string PriceText { get; }
+    public string DiscountText { get; }
+    public bool IsDiscounted => DiscountText.Length > 0;
+    public string ReleaseText { get; }
+
+    readonly string? _thumbUrl;
+
+    Bitmap? _thumb;
+    public Bitmap? Thumb { get => _thumb; private set => this.RaiseAndSetIfChanged(ref _thumb, value); }
+
+    public ReactiveCommand<Unit, Unit> ViewCommand { get; }
+
+    public SteamWishRowViewModel(string appId, SteamAppDetails page, Action<string, string> viewInApp)
+    {
+        AppId = appId;
+        Name = page.Name ?? $"App {appId}";
+        PriceText = Money.Format(page.Price, page.Currency, page.IsFree);
+        DiscountText = page.DiscountPercent > 0 ? $"-{page.DiscountPercent}%" : "";
+        ReleaseText = page.ReleaseDate ?? "";
+        _thumbUrl = page.HeaderImage;
+        ViewCommand = ReactiveCommand.Create(() => viewInApp(AppId, Name));
+    }
+
+    public async Task LoadThumbAsync(CoverCache covers)
+    {
+        if (_thumb != null || _thumbUrl == null) return;
+        var bmp = await covers.GetAsync(_thumbUrl).ConfigureAwait(false);
+        if (bmp != null) await Dispatcher.UIThread.InvokeAsync(() => Thumb = bmp);
+    }
+}
 
 public sealed class WishlistItemViewModel : ViewModelBase
 {
@@ -60,8 +100,29 @@ public sealed class WishlistItemViewModel : ViewModelBase
 public sealed class WishlistViewModel : ViewModelBase
 {
     readonly AppServices _services;
+    readonly Action<string, string> _viewSteamApp;
+    bool _steamLoadStarted;
 
     public ObservableCollection<WishlistItemViewModel> Items { get; } = new();
+
+    /// <summary>The account's wishlist on Steam itself, read-only here — editing it
+    /// stays on Steam. Separate from Items, which is Cogas's own price-watch list.</summary>
+    public ObservableCollection<SteamWishRowViewModel> SteamItems { get; } = new();
+
+    bool _hasSteamWishlist;
+    public bool HasSteamWishlist
+    {
+        get => _hasSteamWishlist;
+        private set => this.RaiseAndSetIfChanged(ref _hasSteamWishlist, value);
+    }
+
+    string _steamWishlistNote = "";
+    /// <summary>e.g. "12 games" or "first 40 of 212" — honest about any cap.</summary>
+    public string SteamWishlistNote
+    {
+        get => _steamWishlistNote;
+        private set => this.RaiseAndSetIfChanged(ref _steamWishlistNote, value);
+    }
 
     string _status = "";
     public string Status { get => _status; set => this.RaiseAndSetIfChanged(ref _status, value); }
@@ -69,9 +130,10 @@ public sealed class WishlistViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> RefreshCommand { get; }
     public ReactiveCommand<WishlistItemViewModel, Unit> RemoveCommand { get; }
 
-    public WishlistViewModel(AppServices services)
+    public WishlistViewModel(AppServices services, Action<string, string> viewSteamApp)
     {
         _services = services;
+        _viewSteamApp = viewSteamApp;
         RefreshCommand = ReactiveCommand.CreateFromTask(RefreshPricesAsync);
         RemoveCommand = ReactiveCommand.Create<WishlistItemViewModel>(Remove);
     }
@@ -85,6 +147,56 @@ public sealed class WishlistViewModel : ViewModelBase
             Status = "Wishlist is empty — add games from Store or Deals.";
         else if (string.IsNullOrEmpty(Status))
             Status = $"{Items.Count} wished games.";
+
+        // Once per session: each row costs a throttled storefront request the first
+        // time, and the SQLite cache makes every later session free.
+        if (!_steamLoadStarted)
+        {
+            _steamLoadStarted = true;
+            _ = LoadSteamWishlistAsync();
+        }
+    }
+
+    // Enough for any realistic browse, few enough to stay under the storefront's
+    // limiter even on a completely cold cache.
+    const int SteamWishlistCap = 40;
+
+    async Task LoadSteamWishlistAsync()
+    {
+        var key = _services.Settings.SteamApiKey;
+        var id = _services.Settings.SteamId;
+        if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(id)) return;
+
+        try
+        {
+            var wished = await _services.Steam.GetWishlistAsync(key, id);
+            if (wished.Count == 0) return;
+
+            SteamWishlistNote = wished.Count > SteamWishlistCap
+                ? $"first {SteamWishlistCap} of {wished.Count}"
+                : $"{wished.Count} {(wished.Count == 1 ? "game" : "games")}";
+
+            // Rows land one by one as their pages resolve, so the section fills in
+            // front of the user instead of appearing all at once after a long wait.
+            foreach (var item in wished.Take(SteamWishlistCap))
+            {
+                var page = await _services.SteamStore.PageAsync(item.AppId);
+                if (page == null || page == SteamAppDetails.Empty) continue;
+
+                var row = new SteamWishRowViewModel(item.AppId, page, _viewSteamApp);
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    SteamItems.Add(row);
+                    HasSteamWishlist = true;
+                });
+                _ = row.LoadThumbAsync(_services.Covers);
+            }
+        }
+        catch
+        {
+            // A private wishlist, a bad key or a Steam outage all just leave the
+            // section hidden; the price-watch list above is unaffected.
+        }
     }
 
     async Task RefreshPricesAsync()

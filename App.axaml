@@ -413,7 +413,11 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="HorizontalContentAlignment" Value="Left"/>
         </Style>
-        <Style Selector="Button.CollectionHeader:pointerover /template/ ContentPresenter">
+        <!-- The sidebar hover styles name the presenter: most palettes pair a dark
+             sidebar with the Light theme variant, and Fluent's own pointerover style
+             targets ContentPresenter#PART_ContentPresenter — an unnamed selector let
+             its light-gray hover through, washing out the sidebar's pale ink. -->
+        <Style Selector="Button.CollectionHeader:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SidebarHover}"/>
         </Style>
         <Style Selector="PathIcon.twisty">
@@ -438,7 +442,7 @@
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Foreground" Value="#D0E3DA"/>
         </Style>
-        <Style Selector="Button.Collection:pointerover /template/ ContentPresenter">
+        <Style Selector="Button.Collection:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SidebarHover}"/>
         </Style>
         <Style Selector="Button.Collection TextBlock">
@@ -452,16 +456,8 @@
             <Setter Property="CornerRadius" Value="6"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
-        <Style Selector="Button.SidebarAbout:pointerover /template/ ContentPresenter">
+        <Style Selector="Button.SidebarAbout:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SidebarHover}"/>
-        </Style>
-        <!-- The sidebar is dark under every palette, so its ink stays white and does
-             not follow OnAccent (which a bright accent flips to dark). -->
-        <Style Selector="Button.SidebarAbout:pointerover TextBlock">
-            <Setter Property="Foreground" Value="#FFFFFF"/>
-        </Style>
-        <Style Selector="Button.SidebarAbout:pointerover PathIcon">
-            <Setter Property="Foreground" Value="#FFFFFF"/>
         </Style>
 
         <!-- ========================================================= -->

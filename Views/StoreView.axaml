@@ -267,6 +267,10 @@
                       <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
                                  TextTrimming="CharacterEllipsis"/>
                       <StackPanel Orientation="Horizontal" Spacing="6">
+                        <!-- Which front-page shelf this came from; search rows have none -->
+                        <TextBlock Text="{Binding TagText}" FontSize="9" FontWeight="Bold"
+                                   Classes="gold" VerticalAlignment="Center"
+                                   IsVisible="{Binding HasTag}"/>
                         <TextBlock Text="{Binding PriceText}" FontSize="11" Classes="muted"/>
                         <TextBlock Text="{Binding DiscountText}" FontSize="11" Classes="green"
                                    FontWeight="Bold" IsVisible="{Binding IsDiscounted}"/>

@@ -1,0 +1,160 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cogas.ViewModels"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="1060" d:DesignHeight="800"
+             x:Class="Cogas.Views.ProfileView"
+             x:DataType="vm:ProfileViewModel">
+  <Grid RowDefinitions="Auto,*">
+
+    <!-- ========================================================= -->
+    <!-- COMMAND BAR                                               -->
+    <!-- ========================================================= -->
+    <Border Grid.Row="0"
+            Background="{DynamicResource BgTopBar}"
+            BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,0,0,1"
+            Padding="24,14,24,14">
+      <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <TextBlock Text="My Profile" Classes="h1" VerticalAlignment="Center"/>
+          <Border Background="{DynamicResource CyanMuted}" CornerRadius="4" Padding="6,2"
+                  BorderBrush="{DynamicResource Cyan}" BorderThickness="1" VerticalAlignment="Center">
+            <TextBlock Text="STEAM" FontSize="10" FontWeight="Bold" Classes="cyan" LetterSpacing="1"/>
+          </Border>
+        </StackPanel>
+
+        <Button Grid.Column="1" Classes="Modern" Command="{Binding OpenOnSteamCommand}"
+                IsVisible="{Binding HasProfileUrl}" VerticalAlignment="Center"
+                ToolTip.Tip="Open this profile on steamcommunity.com">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="Open on Steam" VerticalAlignment="Center"/>
+            <PathIcon Data="{StaticResource IconExternalLink}" Width="10" Height="10" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+      </Grid>
+    </Border>
+
+    <!-- ========================================================= -->
+    <!-- PROFILE BODY                                              -->
+    <!-- ========================================================= -->
+    <ScrollViewer Grid.Row="1">
+      <StackPanel Margin="24,20,24,24" Spacing="18" MaxWidth="980" HorizontalAlignment="Stretch">
+
+        <!-- Who: avatar, name, level -->
+        <Border Classes="heroCard">
+          <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
+            <Border Width="84" Height="84" CornerRadius="42" ClipToBounds="True"
+                    Background="{DynamicResource SurfaceHover}"
+                    BorderBrush="{DynamicResource LineBright}" BorderThickness="1">
+              <Image Source="{Binding Avatar}" Stretch="UniformToFill"/>
+            </Border>
+            <StackPanel Grid.Column="1" Margin="18,0,0,0" VerticalAlignment="Center" Spacing="6">
+              <TextBlock Text="{Binding PlayerName}" Classes="h1"/>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Border Background="{DynamicResource GoldMuted}" CornerRadius="4" Padding="6,2"
+                        BorderBrush="{DynamicResource Gold}" BorderThickness="1"
+                        IsVisible="{Binding HasLevel}">
+                  <TextBlock Text="{Binding LevelText}" FontSize="10" FontWeight="Bold"
+                             Classes="gold" LetterSpacing="1"/>
+                </Border>
+                <TextBlock Text="What Steam knows about this account, shown the Cogas way."
+                           FontSize="12" Classes="muted" VerticalAlignment="Center"/>
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- The numbers, from the last library scan -->
+        <Grid ColumnDefinitions="*,*,*,*">
+          <Border Grid.Column="0" Classes="row" Margin="0,0,6,0">
+            <StackPanel Spacing="3">
+              <TextBlock Text="{Binding GamesText}" Classes="h2"/>
+              <TextBlock Text="GAMES ON STEAM" Classes="eyebrow"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="1" Classes="row" Margin="6,0">
+            <StackPanel Spacing="3">
+              <TextBlock Text="{Binding InstalledText}" Classes="h2"/>
+              <TextBlock Text="INSTALLED HERE" Classes="eyebrow"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="2" Classes="row" Margin="6,0">
+            <StackPanel Spacing="3">
+              <TextBlock Text="{Binding HoursText}" Classes="h2"/>
+              <TextBlock Text="HOURS PLAYED" Classes="eyebrow"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="3" Classes="row" Margin="6,0,0,0">
+            <StackPanel Spacing="3">
+              <TextBlock Text="{Binding UnplayedText}" Classes="h2"/>
+              <TextBlock Text="NEVER STARTED" Classes="eyebrow"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <!-- The games behind the numbers -->
+        <Grid ColumnDefinitions="*,*">
+
+          <StackPanel Grid.Column="0" Spacing="8" Margin="0,0,9,0"
+                      IsVisible="{Binding HasMostPlayed}">
+            <TextBlock Text="MOST PLAYED" Classes="eyebrow"/>
+            <ItemsControl ItemsSource="{Binding MostPlayed}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ProfileGameRowViewModel">
+                  <Border Classes="row" Margin="0,0,0,4">
+                    <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+                      <Border Width="26" Height="36" CornerRadius="3" ClipToBounds="True"
+                              Background="{Binding Game.TileBrush}" Margin="0,0,10,0">
+                        <Border CornerRadius="3" IsVisible="{Binding Game.HasCover}">
+                          <Border.Background>
+                            <ImageBrush Source="{Binding Game.Cover}" Stretch="UniformToFill"/>
+                          </Border.Background>
+                        </Border>
+                      </Border>
+                      <TextBlock Grid.Column="1" Text="{Binding Game.Title}" FontSize="12"
+                                 FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                 VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="2" Text="{Binding SubText}" FontSize="11"
+                                 Classes="mono muted" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <StackPanel Grid.Column="1" Spacing="8" Margin="9,0,0,0"
+                      IsVisible="{Binding HasRecentOnSteam}">
+            <TextBlock Text="RECENTLY PLAYED ON STEAM" Classes="eyebrow"/>
+            <ItemsControl ItemsSource="{Binding RecentOnSteam}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ProfileGameRowViewModel">
+                  <Border Classes="row" Margin="0,0,0,4">
+                    <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+                      <Border Width="26" Height="36" CornerRadius="3" ClipToBounds="True"
+                              Background="{Binding Game.TileBrush}" Margin="0,0,10,0">
+                        <Border CornerRadius="3" IsVisible="{Binding Game.HasCover}">
+                          <Border.Background>
+                            <ImageBrush Source="{Binding Game.Cover}" Stretch="UniformToFill"/>
+                          </Border.Background>
+                        </Border>
+                      </Border>
+                      <TextBlock Grid.Column="1" Text="{Binding Game.Title}" FontSize="12"
+                                 FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                 VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="2" Text="{Binding SubText}" FontSize="11"
+                                 Classes="muted" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+        </Grid>
+
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

@@ -25,10 +25,15 @@ public sealed class SteamSearchRowViewModel : ViewModelBase
     Bitmap? _thumbnail;
     public Bitmap? Thumbnail { get => _thumbnail; private set => this.RaiseAndSetIfChanged(ref _thumbnail, value); }
 
-    public SteamSearchRowViewModel(SteamSearchResult r)
+    /// <summary>Which front-page shelf the row came from; empty for search results.</summary>
+    public string TagText { get; }
+    public bool HasTag => TagText.Length > 0;
+
+    public SteamSearchRowViewModel(SteamSearchResult r, string tag = "")
     {
         AppId = r.AppId;
         Name = r.Name;
+        TagText = tag;
         _thumbnailUrl = r.Thumbnail;
         PriceText = Money.Format(r.Price, r.Currency, freeWhenNull: false);
         DiscountText = r.DiscountPercent > 0 ? $"-{r.DiscountPercent}%" : "";
@@ -126,6 +131,81 @@ public sealed class SteamStoreViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> SearchCommand { get; }
     public ReactiveCommand<Unit, Unit> OpenOnSteamCommand { get; }
     public ReactiveCommand<Unit, Unit> OpenInBrowserCommand { get; }
+
+    // ---- the front page ----
+    //
+    // Steam's own shelves fill the pane before the first search, so opening the tab
+    // shows something to browse rather than an empty column. A search replaces them;
+    // they come back the next time the tab opens with the search cleared.
+
+    public async Task EnsureFeaturedAsync()
+    {
+        // Never stomp a search the user has running, and don't re-fetch what is
+        // already on screen — FeaturedAsync caches for an hour anyway.
+        if (HasSearched || Busy) return;
+
+        Busy = true;
+        Status = "Loading Steam's front page...";
+        try
+        {
+            var featured = await _services.SteamStore.FeaturedAsync();
+            if (!featured.Any || HasSearched)
+            {
+                if (!HasSearched) Status = "Search Steam to see any game's store page here.";
+                return;
+            }
+
+            Results.Clear();
+            Selected = null;
+            ClearPage();
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var (shelf, tag) in new[]
+                     {
+                         (featured.TopSellers, "TOP SELLER"),
+                         (featured.Specials, "SPECIAL"),
+                         (featured.NewReleases, "NEW"),
+                     })
+                foreach (var item in shelf)
+                {
+                    if (!seen.Add(item.AppId)) continue;
+                    Results.Add(new SteamSearchRowViewModel(new SteamSearchResult(
+                        item.AppId, item.Name, item.Capsule,
+                        item.Price, item.Currency, item.DiscountPercent, null), tag));
+                }
+
+            HasSearched = true;
+            Status = "Featured on Steam right now — pick one, or search for anything else.";
+
+            foreach (var row in Results.ToList())
+                _ = row.LoadThumbnailAsync(_services.Covers);
+        }
+        catch (Exception ex)
+        {
+            Status = "Could not load Steam's front page: " + ex.Message;
+        }
+        finally
+        {
+            Busy = false;
+        }
+    }
+
+    /// <summary>
+    /// Jumps straight to one app's page — how the Deals and Wishlist tabs land here.
+    /// The row joins the top of whatever list is showing so the selection has a home.
+    /// </summary>
+    public void ShowApp(string appId, string name)
+    {
+        HasSearched = true;
+        var row = Results.FirstOrDefault(r => r.AppId == appId);
+        if (row == null)
+        {
+            row = new SteamSearchRowViewModel(new SteamSearchResult(appId, name, null, null, null, 0, null));
+            Results.Insert(0, row);
+            _ = row.LoadThumbnailAsync(_services.Covers);
+        }
+        Selected = row;
+    }
 
     async Task SearchAsync()
     {

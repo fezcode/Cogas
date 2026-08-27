@@ -326,15 +326,12 @@
                     </StackPanel>
                   </Border>
 
-                  <!-- Storefront Badge (Bottom-Left) -->
+                  <!-- Storefront Badge (Bottom-Left), in the platform's own color -->
                   <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6"
-                          Background="#E618221D" CornerRadius="4" Padding="7,3"
-                          BorderBrush="#33FFFFFF" BorderThickness="1">
-                    <StackPanel Orientation="Horizontal" Spacing="5">
-                      <Ellipse Width="6" Height="6" Fill="{Binding PrimarySourceBrush}" VerticalAlignment="Center"/>
-                      <TextBlock Text="{Binding PrimarySourceName}" FontSize="10" FontWeight="Bold"
-                                 Foreground="#E6FFFFFF" VerticalAlignment="Center"/>
-                    </StackPanel>
+                          Background="{Binding PrimarySourceBrush}" CornerRadius="4" Padding="7,3"
+                          BorderBrush="#4D000000" BorderThickness="1">
+                    <TextBlock Text="{Binding PrimarySourceName}" FontSize="10" FontWeight="Bold"
+                               Foreground="{Binding PrimarySourceInk}" VerticalAlignment="Center"/>
                   </Border>
                 </Panel>
               </Border>
@@ -531,15 +528,12 @@
                     <Ellipse Width="4" Height="4" Fill="#22C55E"/>
                   </Border>
 
-                  <!-- Storefront Badge (Bottom-Left) -->
+                  <!-- Storefront Badge (Bottom-Left), in the platform's own color -->
                   <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4"
-                          Background="#E618221D" CornerRadius="3" Padding="5,2"
-                          BorderBrush="#33FFFFFF" BorderThickness="1">
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                      <Ellipse Width="5" Height="5" Fill="{Binding PrimarySourceBrush}" VerticalAlignment="Center"/>
-                      <TextBlock Text="{Binding PrimarySourceName}" FontSize="8" FontWeight="Bold"
-                                 Foreground="#E6FFFFFF" VerticalAlignment="Center"/>
-                    </StackPanel>
+                          Background="{Binding PrimarySourceBrush}" CornerRadius="3" Padding="5,2"
+                          BorderBrush="#4D000000" BorderThickness="1">
+                    <TextBlock Text="{Binding PrimarySourceName}" FontSize="8" FontWeight="Bold"
+                               Foreground="{Binding PrimarySourceInk}" VerticalAlignment="Center"/>
                   </Border>
                 </Panel>
               </Border>

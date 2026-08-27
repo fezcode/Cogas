@@ -94,6 +94,56 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+
+        <!-- The wishlist kept on Steam itself, read straight from the account.
+             Read-only here — ranking and removing stay on Steam. -->
+        <StackPanel Spacing="8" Margin="0,18,0,0" IsVisible="{Binding HasSteamWishlist}">
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <TextBlock Text="ON YOUR STEAM WISHLIST" Classes="eyebrow" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding SteamWishlistNote}" FontSize="10" Classes="dim" VerticalAlignment="Center"/>
+          </StackPanel>
+
+          <ItemsControl ItemsSource="{Binding SteamItems}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SteamWishRowViewModel">
+                <Border Classes="row" Margin="0,0,0,4">
+                  <Grid ColumnDefinitions="Auto,*,Auto,130,Auto" VerticalAlignment="Center">
+
+                    <Border Width="66" Height="31" CornerRadius="4" ClipToBounds="True"
+                            Background="{DynamicResource SurfaceHover}" Margin="0,0,12,0">
+                      <Image Source="{Binding Thumb}" Stretch="UniformToFill"/>
+                    </Border>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13"
+                                 TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Text="{Binding ReleaseText}" FontSize="10" Classes="dim"
+                                 IsVisible="{Binding ReleaseText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    </StackPanel>
+
+                    <Border Grid.Column="2" Background="{DynamicResource GreenMuted}" CornerRadius="4"
+                            Padding="6,2" Margin="10,0" VerticalAlignment="Center"
+                            BorderBrush="{DynamicResource Green}" BorderThickness="1"
+                            IsVisible="{Binding IsDiscounted}">
+                      <TextBlock Text="{Binding DiscountText}" Classes="mono green"
+                                 FontSize="11" FontWeight="Bold"/>
+                    </Border>
+
+                    <TextBlock Grid.Column="3" Text="{Binding PriceText}" Classes="mono"
+                               FontSize="13" FontWeight="Bold" Foreground="{DynamicResource Text}"
+                               VerticalAlignment="Center"/>
+
+                    <Button Grid.Column="4" Classes="Modern" Command="{Binding ViewCommand}"
+                            ToolTip.Tip="Open this game's page on the Store's Steam tab">
+                      <TextBlock Text="View" FontSize="12" VerticalAlignment="Center"/>
+                    </Button>
+
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
 

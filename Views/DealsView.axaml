@@ -36,30 +36,73 @@
     </Border>
 
     <!-- ========================================================= -->
-    <!-- NO-KEY HERO ONBOARDING CARD                               -->
+    <!-- DEALS FEED                                                -->
     <!-- ========================================================= -->
-    <Border Grid.Row="1" IsVisible="{Binding NeedsKey}" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24">
-      <Border Classes="heroCard" MaxWidth="500">
-        <StackPanel Spacing="16">
-          <TextBlock Text="PRICE COMPARISON" Classes="eyebrow"/>
-          <TextBlock Text="Connect Free Key for Live Deals" Classes="h2"/>
-          
-          <TextBlock TextWrapping="Wrap" FontSize="13" Classes="muted" LineHeight="20"
-                     Text="Browse live discounted titles across Steam, Epic, GOG, Humble, Fanatical and other verified digital game stores."/>
-          
-          <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
-            <Button Classes="Accent" Content="Get Free Key ↗" Command="{Binding GetKeyCommand}"/>
-            <Button Classes="Modern" Content="Open Settings" Command="{Binding GoToSettingsCommand}"/>
-          </StackPanel>
-        </StackPanel>
-      </Border>
-    </Border>
-
-    <!-- ========================================================= -->
-    <!-- DEALS FEED LIST                                           -->
-    <!-- ========================================================= -->
-    <ScrollViewer Grid.Row="1" IsVisible="{Binding !NeedsKey}">
+    <ScrollViewer Grid.Row="1">
       <StackPanel Margin="24,16,24,20" Spacing="6">
+
+        <!-- Steam's own specials shelf. Needs no key at all, so it shows whether or
+             not IsThereAnyDeal is connected; clicking a capsule opens the game's
+             page on the Store's Steam tab. -->
+        <StackPanel Spacing="8" Margin="0,0,0,14" IsVisible="{Binding HasSteamDeals}">
+          <TextBlock Text="STEAM SPECIALS" Classes="eyebrow"/>
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding SteamDeals}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="10"/>
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SteamDealViewModel">
+                  <Button Classes="Ghost" Padding="0" Command="{Binding ViewCommand}"
+                          ToolTip.Tip="{Binding Name}">
+                    <Border Classes="row" Width="216" Padding="10" Margin="0,0,0,6">
+                      <StackPanel Spacing="8">
+                        <Border CornerRadius="4" ClipToBounds="True" Height="90"
+                                Background="{DynamicResource SurfaceHover}">
+                          <Image Source="{Binding Capsule}" Stretch="UniformToFill"/>
+                        </Border>
+                        <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <Border Background="{DynamicResource GreenMuted}" CornerRadius="4" Padding="5,1"
+                                  BorderBrush="{DynamicResource Green}" BorderThickness="1"
+                                  IsVisible="{Binding CutText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                            <TextBlock Text="{Binding CutText}" Classes="mono green" FontSize="10" FontWeight="Bold"/>
+                          </Border>
+                          <TextBlock Text="{Binding PriceText}" Classes="mono" FontSize="12"
+                                     FontWeight="Bold" Foreground="{DynamicResource Text}" VerticalAlignment="Center"/>
+                          <TextBlock Text="{Binding OriginalText}" Classes="mono muted" FontSize="10"
+                                     TextDecorations="Strikethrough" VerticalAlignment="Center"/>
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </StackPanel>
+
+        <!-- No-key onboarding card, inline under the Steam strip -->
+        <Border IsVisible="{Binding NeedsKey}" HorizontalAlignment="Center" Margin="0,24,0,0">
+          <Border Classes="heroCard" MaxWidth="500">
+            <StackPanel Spacing="16">
+              <TextBlock Text="PRICE COMPARISON" Classes="eyebrow"/>
+              <TextBlock Text="Connect Free Key for Live Deals" Classes="h2"/>
+
+              <TextBlock TextWrapping="Wrap" FontSize="13" Classes="muted" LineHeight="20"
+                         Text="Browse live discounted titles across Steam, Epic, GOG, Humble, Fanatical and other verified digital game stores."/>
+
+              <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
+                <Button Classes="Accent" Content="Get Free Key ↗" Command="{Binding GetKeyCommand}"/>
+                <Button Classes="Modern" Content="Open Settings" Command="{Binding GoToSettingsCommand}"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Border>
+
         <ItemsControl ItemsSource="{Binding Deals}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:DealViewModel">

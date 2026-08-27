@@ -24,6 +24,10 @@ public sealed class MainWindowViewModel : ViewModelBase
     public WishlistViewModel Wishlist { get; }
     public SettingsViewModel Settings { get; }
 
+    /// <summary>The native profile page behind the sidebar's player card. Not a nav
+    /// item: it has exactly one way in, the card itself.</summary>
+    public ProfileViewModel Profile { get; }
+
     public List<NavItem> NavItems { get; }
 
     /// <summary>
@@ -214,6 +218,7 @@ public sealed class MainWindowViewModel : ViewModelBase
             {
                 Player = player;
                 PlayerAvatar = avatar;
+                Profile.SetPlayer(player, avatar);
             });
         }
         catch
@@ -268,9 +273,10 @@ public sealed class MainWindowViewModel : ViewModelBase
         _services = services;
         Library = new LibraryViewModel(services);
         Store = new StoreViewModel(services, GoToSettings);
-        Deals = new DealsViewModel(services, GoToSettings);
-        Wishlist = new WishlistViewModel(services);
+        Deals = new DealsViewModel(services, GoToSettings, ViewSteamApp);
+        Wishlist = new WishlistViewModel(services, ViewSteamApp);
         Settings = new SettingsViewModel(services, () => Library.RescanAsync());
+        Profile = new ProfileViewModel(Library);
 
         Library.ScanCompleted += counts =>
         {
@@ -348,9 +354,14 @@ public sealed class MainWindowViewModel : ViewModelBase
         CloseAboutCommand = ReactiveCommand.Create(() => { ShowAbout = false; });
         OpenProjectCommand = ReactiveCommand.Create(() =>
             Launcher.OpenUrl("https://github.com/fezcode/Cogas"));
+        // The card opens Cogas's own profile page rather than the website; the page
+        // keeps an "Open on Steam" button for whoever wants the real thing. Clearing
+        // the nav selection is deliberate — the page belongs to the card, not the nav.
         OpenPlayerProfileCommand = ReactiveCommand.Create(() =>
         {
-            if (Player?.ProfileUrl is { } u) Launcher.OpenUrl(u);
+            Profile.Refresh();
+            Current = Profile;
+            this.RaiseAndSetIfChanged(ref _selectedNav, null!, nameof(SelectedNav));
         });
 
         // Fire and forget: the card is decoration, and nothing else waits on it.
@@ -403,7 +414,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     void Navigate(ViewModelBase vm)
     {
         Current = vm;
-        if (vm == Store) Store.RefreshKeyState();
+        if (vm == Store) Store.OnOpened();
         if (vm == Deals)
         {
             Deals.RefreshKeyState();
@@ -411,6 +422,14 @@ public sealed class MainWindowViewModel : ViewModelBase
         }
         if (vm == Wishlist) Wishlist.Load();
         if (vm == Settings) Settings.RefreshStorageSummary();
+    }
+
+    /// <summary>Jumps to one app's page on the Store's Steam tab — handed to the
+    /// Deals and Wishlist tabs so their Steam rows open inside Cogas.</summary>
+    void ViewSteamApp(string appId, string name)
+    {
+        SelectedNav = NavItems.First(n => n.Vm == Store);
+        Store.ShowSteamApp(appId, name);
     }
 }
 

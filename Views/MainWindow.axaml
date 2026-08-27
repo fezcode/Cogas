@@ -119,7 +119,7 @@
               <Button Classes="SidebarAbout" Margin="12,16,18,0" HorizontalAlignment="Stretch"
                       IsVisible="{Binding HasPlayer}"
                       Command="{Binding OpenPlayerProfileCommand}"
-                      ToolTip.Tip="Open your Steam profile">
+                      ToolTip.Tip="Open your profile">
                 <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
                   <Border Width="28" Height="28" CornerRadius="14" ClipToBounds="True"
                           Background="{DynamicResource SidebarHover}" Margin="0,0,9,0">

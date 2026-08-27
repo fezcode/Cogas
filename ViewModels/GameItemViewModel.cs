@@ -192,6 +192,18 @@ public ReactiveCommand<Unit, Unit> OpenSteamDbCommand { get; }
     public string Badges => string.Join("  ·  ", Item.Sources.Select(s => s.DisplayName()));
     public string PrimarySourceName => Item.Sources.Any() ? Item.Sources.First().DisplayName() : "Custom";
     public IBrush PrimarySourceBrush => DotBrushes.Count > 0 ? DotBrushes[0] : new SolidColorBrush(Color.Parse("#15803D"));
+
+    /// <summary>Ink for text sitting on the platform color: most identity colors are
+    /// bright and want dark ink, but a deep one (Xbox green) needs light ink.</summary>
+    public IBrush PrimarySourceInk
+    {
+        get
+        {
+            var c = (PrimarySourceBrush as SolidColorBrush)?.Color ?? Colors.White;
+            var brightness = (c.R * 299 + c.G * 587 + c.B * 114) / 1000;
+            return new SolidColorBrush(Color.Parse(brightness > 128 ? "#0E1A14" : "#F5F9F7"));
+        }
+    }
     public string Subtitle => Installed ? (string.IsNullOrEmpty(SizeText) ? "Ready to play" : SizeText) : "Cloud library";
     public string Initials { get; }
     public IBrush TileBrush { get; }

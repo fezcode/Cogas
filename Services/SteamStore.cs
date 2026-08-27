@@ -92,6 +92,51 @@ public sealed class SteamStore
         }
     }
 
+    // ---- featured / specials ----
+    //
+    // Cached in memory rather than SQLite: the front page rotates on Steam's side,
+    // so a stale copy is only worth keeping for the session, not across restarts.
+    SteamFeatured? _featured;
+    DateTime _featuredAtUtc;
+    static readonly TimeSpan FeaturedCacheFor = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// What Steam's front page is showing right now — top sellers, specials, new
+    /// releases. Returns <see cref="SteamFeatured.Empty"/> when Steam cannot be
+    /// reached and nothing is cached.
+    /// </summary>
+    public async Task<SteamFeatured> FeaturedAsync(CancellationToken ct = default)
+    {
+        if (_featured is { } fresh && DateTime.UtcNow - _featuredAtUtc < FeaturedCacheFor)
+            return fresh;
+
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_featured is { } afterWait && DateTime.UtcNow - _featuredAtUtc < FeaturedCacheFor)
+                return afterWait;
+
+            var url = "https://store.steampowered.com/api/featuredcategories" +
+                      $"?l=english&cc={Uri.EscapeDataString(Country)}";
+            var page = SteamFeatured.Parse(await Http.Client.GetStringAsync(url, ct).ConfigureAwait(false));
+            if (page.Any)
+            {
+                _featured = page;
+                _featuredAtUtc = DateTime.UtcNow;
+            }
+            return page;
+        }
+        catch
+        {
+            // A stale front page beats an empty one.
+            return _featured ?? SteamFeatured.Empty;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     SteamAppDetails? ReadCache(string appId, bool ignoreAge = false)
     {
         var row = _db.StorePageGet(appId, Country);

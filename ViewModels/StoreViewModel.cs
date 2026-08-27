@@ -119,7 +119,11 @@ public sealed class StoreViewModel : ViewModelBase
         _goToSettings = goToSettings;
         Steam = new SteamStoreViewModel(services);
         ShowDealsCommand = ReactiveCommand.Create(() => { SelectedTab = 0; });
-        ShowSteamCommand = ReactiveCommand.Create(() => { SelectedTab = 1; });
+        ShowSteamCommand = ReactiveCommand.Create(() =>
+        {
+            SelectedTab = 1;
+            _ = Steam.EnsureFeaturedAsync();
+        });
 
         // One status bar serves both tabs, so it follows whichever is in front.
         this.WhenAnyValue(x => x.Status).Subscribe(_ => this.RaisePropertyChanged(nameof(ActiveStatus)));
@@ -143,6 +147,22 @@ public sealed class StoreViewModel : ViewModelBase
             Status = "Store search needs a free IsThereAnyDeal API key.";
         else if (Results.Count == 0)
             Status = "Search any game to compare its price in every store.";
+    }
+
+    /// <summary>Called when the page comes to the front, so an already-active Steam
+    /// tab fills with the front page without another click.</summary>
+    public void OnOpened()
+    {
+        RefreshKeyState();
+        if (IsSteamTab) _ = Steam.EnsureFeaturedAsync();
+    }
+
+    /// <summary>Lands on the Steam tab showing one app's page — the jump the Deals
+    /// and Wishlist tabs use.</summary>
+    public void ShowSteamApp(string appId, string name)
+    {
+        SelectedTab = 1;
+        Steam.ShowApp(appId, name);
     }
 
     async Task SearchAsync()
