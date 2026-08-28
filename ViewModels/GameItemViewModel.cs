@@ -273,19 +273,20 @@ public ReactiveCommand<Unit, Unit> OpenSteamDbCommand { get; }
 
     public bool HasCover => Cover != null;
 
-    string? _customCoverPath;
-    /// <summary>A user-chosen image, which takes precedence over the store's art.</summary>
-    public string? CustomCoverPath
+    string? _customCover;
+    /// <summary>A user-chosen image — a <see cref="CoverRef"/> into the database —
+    /// which takes precedence over the store's art.</summary>
+    public string? CustomCover
     {
-        get => _customCoverPath;
+        get => _customCover;
         set
         {
-            this.RaiseAndSetIfChanged(ref _customCoverPath, value);
+            this.RaiseAndSetIfChanged(ref _customCover, value);
             this.RaisePropertyChanged(nameof(HasCustomCover));
         }
     }
 
-    public bool HasCustomCover => !string.IsNullOrEmpty(CustomCoverPath);
+    public bool HasCustomCover => !string.IsNullOrEmpty(CustomCover);
 
     /// <summary>Ids of the collections this game belongs to, as of the last scan.</summary>
     public HashSet<long> CollectionIds { get; } = new();
@@ -395,7 +396,7 @@ public ReactiveCommand<Unit, Unit> OpenSteamDbCommand { get; }
     public IEnumerable<string> CollectionNames => CollectionNameLookup?.Invoke() ?? Enumerable.Empty<string>();
 
     /// <summary>What to actually draw: the override if there is one, else the store's art.</summary>
-    public string? EffectiveCoverUrl => CustomCoverPath ?? Item.CoverUrl;
+    public string? EffectiveCoverUrl => CustomCover ?? Item.CoverUrl;
 
     public async Task LoadCoverAsync(CoverCache cache)
     {

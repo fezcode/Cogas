@@ -69,6 +69,8 @@ public sealed class Db
             CREATE TABLE IF NOT EXISTS settings(
                 key TEXT PRIMARY KEY,
                 value TEXT);
+            -- cover_path holds a cover reference (see cover_overrides below); rows
+            -- from before 0.14 hold the path the user picked, which was never copied.
             CREATE TABLE IF NOT EXISTS custom_games(
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 title TEXT NOT NULL,
@@ -109,10 +111,21 @@ public sealed class Db
                 title_norm TEXT NOT NULL,
                 added_utc TEXT NOT NULL,
                 PRIMARY KEY(collection_id, title_norm));
+            -- cover_path is a cover reference: a cogas-cover:// id into cover_images
+            -- for anything set since 0.14, or the path of a copied file before that
+            -- (moved into cover_images on the next start if the file still exists).
             CREATE TABLE IF NOT EXISTS cover_overrides(
                 title_norm TEXT PRIMARY KEY,
                 cover_path TEXT NOT NULL,
                 set_utc TEXT NOT NULL);
+            -- User-chosen cover art, bytes and all. Living in the database means a
+            -- cover survives its original file being moved or deleted, and travels
+            -- with cogas.db. Referenced from cover_overrides and custom_games.
+            CREATE TABLE IF NOT EXISTS cover_images(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ext TEXT NOT NULL,
+                bytes BLOB NOT NULL,
+                added_utc TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS msstore_catalog(
                 pfn TEXT PRIMARY KEY,
                 product_id TEXT,
@@ -274,7 +287,17 @@ public sealed class Db
         "INSERT INTO custom_games(title,exe_path,args,cover_path) VALUES(@t,@e,@a,@c)",
         ("@t", g.Title), ("@e", g.ExePath), ("@a", g.Args), ("@c", g.CoverPath));
 
-    public void CustomRemove(long id) => Exec("DELETE FROM custom_games WHERE id=@i", ("@i", id));
+    public void CustomSetCover(long id, string? cover) => Exec(
+        "UPDATE custom_games SET cover_path=@c WHERE id=@i", ("@c", cover), ("@i", id));
+
+    /// <summary>Deletes the game and, if its cover lived in the database, the cover too.</summary>
+    public void CustomRemove(long id)
+    {
+        var cover = Query("SELECT cover_path FROM custom_games WHERE id=@i", r => Str(r, 0), ("@i", id))
+            .FirstOrDefault();
+        Exec("DELETE FROM custom_games WHERE id=@i", ("@i", id));
+        if (CoverRef.TryParse(cover, out var imageId)) CoverImageRemove(imageId);
+    }
 
     // ---- owned-library cache ----
 
@@ -500,6 +523,26 @@ public sealed class Db
 
     public void CoverOverrideRemove(string titleNorm) =>
         Exec("DELETE FROM cover_overrides WHERE title_norm=@t", ("@t", titleNorm));
+
+    // ---- stored cover images ----
+
+    /// <summary>Keeps one image's bytes and returns the id a <see cref="CoverRef"/> names.</summary>
+    public long CoverImageAdd(string ext, byte[] bytes)
+    {
+        using var c = Open();
+        Exec(c, "INSERT INTO cover_images(ext, bytes, added_utc) VALUES(@e, @b, @now)",
+            ("@e", ext), ("@b", bytes), ("@now", DateTime.UtcNow.ToString("o")));
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT last_insert_rowid()";
+        return (long)cmd.ExecuteScalar()!;
+    }
+
+    public byte[]? CoverImageGet(long id) => Query(
+        "SELECT bytes FROM cover_images WHERE id=@i",
+        r => r.GetFieldValue<byte[]>(0), ("@i", id)).FirstOrDefault();
+
+    public void CoverImageRemove(long id) =>
+        Exec("DELETE FROM cover_images WHERE id=@i", ("@i", id));
 
     // ---- Microsoft Store catalog cache ----
 

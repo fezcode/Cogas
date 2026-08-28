@@ -2,21 +2,28 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using Avalonia.Media.Imaging;
+using Cogas.Models;
 
 namespace Cogas.Services;
 
 /// <summary>
-/// Downloads cover art once to disk and hands out decoded bitmaps, memoized per URL
-/// for the app's lifetime. Local file paths (custom-game covers) load directly.
+/// Hands out decoded cover bitmaps, memoized per reference for the app's lifetime.
+/// Store URLs are downloaded once to disk; user-chosen covers come out of the
+/// database (see <see cref="CoverRef"/>); bare local paths load directly.
 /// </summary>
 public sealed class CoverCache
 {
     readonly string _dir;
+    readonly Func<long, byte[]?>? _storedImages;
     readonly ConcurrentDictionary<string, Task<Bitmap?>> _memo = new();
 
-    public CoverCache(string dir)
+    /// <param name="dir">Where downloaded store art is kept.</param>
+    /// <param name="storedImages">Resolves a <see cref="CoverRef"/> id to the image bytes
+    /// the database holds; without it such references simply draw nothing.</param>
+    public CoverCache(string dir, Func<long, byte[]?>? storedImages = null)
     {
         _dir = dir;
+        _storedImages = storedImages;
         Directory.CreateDirectory(dir);
     }
 
@@ -30,6 +37,9 @@ public sealed class CoverCache
     {
         try
         {
+            if (CoverRef.TryParse(url, out var imageId))
+                return await Task.Run(() => LoadStored(imageId)).ConfigureAwait(false);
+
             string path;
             if (!url.Contains("://"))
             {
@@ -55,6 +65,14 @@ public sealed class CoverCache
         {
             return null;
         }
+    }
+
+    Bitmap? LoadStored(long imageId)
+    {
+        var bytes = _storedImages?.Invoke(imageId);
+        if (bytes == null || bytes.Length == 0) return null;
+        using var ms = new MemoryStream(bytes, writable: false);
+        return Bitmap.DecodeToWidth(ms, 300);
     }
 
     static string Hash(string s) =>

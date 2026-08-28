@@ -340,9 +340,11 @@ public sealed class LibraryViewModel : ViewModelBase
             _all = items.Select(i =>
             {
                 var vm = new GameItemViewModel(i);
+                // Overrides live in the database now; a bare path is one an older
+                // release copied that has not been moved in yet.
                 if (overrides.TryGetValue(Models.TitleNormalizer.Normalize(i.Title), out var custom) &&
-                    File.Exists(custom))
-                    vm.CustomCoverPath = custom;
+                    (Models.CoverRef.Is(custom) || File.Exists(custom)))
+                    vm.CustomCover = custom;
                 return vm;
             }).ToList();
             ApplyFilter();
@@ -600,8 +602,23 @@ public sealed class LibraryViewModel : ViewModelBase
         if (owner == null) return;
         var game = await new Views.AddGameWindow().ShowDialog<Models.CustomGame?>(owner);
         if (game == null) return;
+
+        // The picked image goes into the database now, so the game keeps its cover
+        // however the original file fares later.
+        string? warning = null;
+        if (game.CoverPath != null)
+        {
+            try { game.CoverPath = _services.CoverArt.Store(game.CoverPath); }
+            catch (Exception ex)
+            {
+                warning = $"Added '{game.Title}' without its cover: {ex.Message}";
+                game.CoverPath = null;
+            }
+        }
+
         _services.Db.CustomAdd(game);
         await RescanAsync();
+        if (warning != null) Status = warning;
     }
 
     // ---- collection editing ----
@@ -848,7 +865,7 @@ public sealed class LibraryViewModel : ViewModelBase
 
         try
         {
-            sel.CustomCoverPath = _services.CoverArt.Set(sel.Title, source);
+            sel.CustomCover = _services.CoverArt.Set(sel.Title, source);
             await sel.ReloadCoverAsync(_services.Covers);
             Status = $"Cover art updated for '{sel.Title}'.";
         }
@@ -864,7 +881,7 @@ public sealed class LibraryViewModel : ViewModelBase
         try
         {
             _services.CoverArt.Clear(sel.Title);
-            sel.CustomCoverPath = null;
+            sel.CustomCover = null;
             await sel.ReloadCoverAsync(_services.Covers);
             Status = $"Cover art for '{sel.Title}' reset to the store artwork.";
         }

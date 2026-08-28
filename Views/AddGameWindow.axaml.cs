@@ -3,6 +3,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Cogas.Models;
+using Cogas.Services;
 
 namespace Cogas.Views;
 
@@ -86,12 +87,25 @@ public partial class AddGameWindow : Window
         if (title.Length == 0) { ShowError("A title is required."); return; }
         if (exe.Length == 0 || !File.Exists(exe)) { ShowError("Pick an executable that exists."); return; }
 
+        // The cover is read into the database on add, so it has to be a real image
+        // file right now — a path that only looks right would store nothing.
+        var cover = string.IsNullOrWhiteSpace(CoverBox.Text) ? null : CoverBox.Text!.Trim();
+        if (cover != null && !cover.Contains("://"))
+        {
+            if (!File.Exists(cover)) { ShowError("Pick a cover image that exists, or leave it blank."); return; }
+            if (!CoverArtService.IsSupported(cover))
+            {
+                ShowError("Cover art must be a PNG, JPG, WEBP, BMP or GIF image.");
+                return;
+            }
+        }
+
         Close(new CustomGame
         {
             Title = title,
             ExePath = exe,
             Args = string.IsNullOrWhiteSpace(ArgsBox.Text) ? null : ArgsBox.Text!.Trim(),
-            CoverPath = string.IsNullOrWhiteSpace(CoverBox.Text) ? null : CoverBox.Text!.Trim(),
+            CoverPath = cover,
         });
     }
 

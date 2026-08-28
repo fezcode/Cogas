@@ -40,10 +40,12 @@ public sealed class AppServices
 
         Db = new Db(Path.Combine(DataDir, "cogas.db"));
         Settings = new SettingsService(Db);
-        Covers = new CoverCache(CoverDir);
+        Covers = new CoverCache(CoverDir, Db.CoverImageGet);
         Reviews = new ReviewService(Db, Settings, new WikidataScores());
         MsStore = new MsStoreCatalog(Db, Settings);
         CoverArt = new CoverArtService(Db, DataDir);
+        try { CoverArt.MigrateLegacyFiles(); }
+        catch { /* a cover that will not move is not worth failing startup over */ }
         SteamStore = new SteamStore(Db, Settings);
         Collections = new CollectionService(Db);
         PlayHistory = new PlayHistoryService(Db);
