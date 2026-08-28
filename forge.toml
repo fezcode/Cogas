@@ -1,6 +1,6 @@
 [app]
 name    = "Cogas"
-version = "0.13.2"
+version = "0.14.0"
 id      = "com.fezcode.cogas"
 icon    = "Assets/icon.ico"
 
@@ -24,8 +24,8 @@ keep = []
 
 [[steps]]
 type  = "welcome"
-title = "Cogas 0.13.2"
-body  = "This wizard will install Cogas 0.13.2 on your computer.\n\nCogas — common gaming software — collects the games you already own across Steam, Epic, GOG, Ubisoft Connect, Battle.net, EA and the Microsoft Store into a single library, and launches every one of them through its own platform.\n\nClick Next to continue."
+title = "Cogas 0.14.0"
+body  = "This wizard will install Cogas 0.14.0 on your computer.\n\nCogas — common gaming software — collects the games you already own across Steam, Epic, GOG, Ubisoft Connect, Battle.net, EA and the Microsoft Store into a single library, and launches every one of them through its own platform.\n\nClick Next to continue."
 
 [[steps]]
 type  = "license"
@@ -36,7 +36,7 @@ file  = "LICENSE"
 [[steps]]
 type  = "folder"
 title = "Select Folder"
-body  = "Choose where to install Cogas 0.13.2."
+body  = "Choose where to install Cogas 0.14.0."
 
 [[steps]]
 type  = "shortcuts"
@@ -94,4 +94,4 @@ data  = "${INSTALLDIR}"
 hive  = "HKCU"
 key   = "Software\\Fezcode\\Cogas"
 value = "Version"
-data  = "0.13.2"
+data  = "0.14.0"
