@@ -695,11 +695,12 @@ public sealed class LibraryViewModel : ViewModelBase
     /// <summary>True when Steam is installed locally and its categories can be read.</summary>
     public bool CanImportSteamCategories => SteamCategoryFiles().Count > 0;
 
+    /// <summary>Both generations of category file, for every signed-in account.</summary>
     List<string> SteamCategoryFiles()
     {
         var steam = _services.Providers.OfType<Providers.SteamProvider>().FirstOrDefault();
         var root = steam?.InstallRoot();
-        return root == null ? new List<string>() : Providers.SteamCategories.SharedConfigPaths(root);
+        return root == null ? new List<string>() : Providers.SteamCategories.CollectionFiles(root);
     }
 
     /// <summary>
@@ -717,11 +718,13 @@ public sealed class LibraryViewModel : ViewModelBase
                 return;
             }
 
-            // Several signed-in accounts each have their own file; merge them.
+            // Several signed-in accounts each have their own files, and a current
+            // install has the classic tags file and the cloud collections file side by
+            // side (the former usually empty now); merge everything by name.
             var merged = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             foreach (var file in files)
             {
-                foreach (var (name, appIds) in Providers.SteamCategories.ParseSharedConfig(File.ReadAllText(file)))
+                foreach (var (name, appIds) in Providers.SteamCategories.Parse(file, File.ReadAllText(file)))
                 {
                     if (!merged.TryGetValue(name, out var list)) merged[name] = list = new List<string>();
                     foreach (var id in appIds)
