@@ -204,6 +204,22 @@ public sealed class LibraryViewModel : ViewModelBase
     string _status = "";
     public string Status { get => _status; set => this.RaiseAndSetIfChanged(ref _status, value); }
 
+    string _filterText = "";
+    /// <summary>What the toolbar is narrowing the grid to and how many games survive
+    /// it — "120 shown · Steam · Action · installed only". Shown beside the title so
+    /// a filtered library never passes for the whole one. Empty when nothing narrows.</summary>
+    public string FilterText
+    {
+        get => _filterText;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _filterText, value);
+            this.RaisePropertyChanged(nameof(HasFilter));
+        }
+    }
+
+    public bool HasFilter => FilterText.Length > 0;
+
     string _viewMode = "Grid";
     public string ViewMode
     {
@@ -532,6 +548,24 @@ public sealed class LibraryViewModel : ViewModelBase
         _filtered = q.ToList();
         Items.Clear();
         foreach (var i in _filtered.Take(PageSize)) Items.Add(i);
+        FilterText = DescribeFilter(_filtered.Count);
+    }
+
+    /// <summary>Every active narrowing, in toolbar order, behind the count it leaves.</summary>
+    string DescribeFilter(int shown)
+    {
+        var parts = new List<string>();
+        if (ActiveCollection is { } collection) parts.Add(collection.Name);
+        if (!string.Equals(SelectedFilter, "All", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(SelectedFilter, "All Platforms", StringComparison.OrdinalIgnoreCase))
+            parts.Add(SelectedFilter);
+        if (!string.Equals(SelectedGenre, "All Genres", StringComparison.OrdinalIgnoreCase))
+            parts.Add(SelectedGenre);
+        if (InstalledOnly) parts.Add("installed only");
+        var search = SearchText.Trim();
+        if (search.Length > 0) parts.Add($"“{search}”");
+
+        return parts.Count == 0 ? "" : $"{shown} shown · {string.Join(" · ", parts)}";
     }
 
     /// <summary>

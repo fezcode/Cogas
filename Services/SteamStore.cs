@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Cogas.Models;
 
 namespace Cogas.Services;
@@ -240,6 +241,53 @@ public sealed class SteamStore
         finally
         {
             _gate.Release();
+        }
+    }
+
+    // ---- many apps at once ----
+
+    /// <summary>How many apps one GetItems call asks for. Steam answers more, but
+    /// fifty keeps the URL short and lets a long list fill in visibly.</summary>
+    public const int ItemsBatchSize = 50;
+
+    /// <summary>
+    /// Name, price, release and header image for many apps in a few requests, from
+    /// the keyless IStoreBrowseService rather than one throttled appdetails call per
+    /// app — so a 300-game wishlist is six calls, not a rate-limit gamble. Each batch
+    /// comes back in the order asked for, so a caller can show it as it lands. Apps
+    /// Steam does not answer for are simply absent. Not cached: the one caller loads
+    /// once per session.
+    /// </summary>
+    public async IAsyncEnumerable<IReadOnlyList<SteamStoreItem>> ItemsAsync(
+        IReadOnlyList<string> appIds, [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        // Ids are spliced into JSON, so only numeric ones may pass.
+        var wanted = appIds.Where(id => id.Length > 0 && id.All(char.IsDigit)).ToList();
+
+        for (var start = 0; start < wanted.Count; start += ItemsBatchSize)
+        {
+            var slice = wanted.Skip(start).Take(ItemsBatchSize).ToList();
+            var ids = string.Join(',', slice.Select(id => $"{{\"appid\":{id}}}"));
+            var input = $"{{\"ids\":[{ids}]," +
+                        $"\"context\":{{\"language\":\"english\",\"country_code\":\"{Country}\"}}," +
+                        "\"data_request\":{\"include_basic_info\":true,\"include_release\":true,\"include_assets\":true}}";
+            var url = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=" +
+                      Uri.EscapeDataString(input);
+
+            List<SteamStoreItem> items;
+            await _gate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                items = SteamStoreItem.Parse(await Http.Client.GetStringAsync(url, ct).ConfigureAwait(false));
+            }
+            finally
+            {
+                _gate.Release();
+            }
+
+            // Back in the order asked for, whatever order Steam answered in.
+            var byId = items.ToDictionary(i => i.AppId, StringComparer.Ordinal);
+            yield return slice.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
         }
     }
 

@@ -28,6 +28,20 @@
               <TextBlock Text="{Binding Status}" FontSize="11" FontWeight="SemiBold" Classes="muted" VerticalAlignment="Center"/>
             </Border>
 
+            <!-- What the toolbar is narrowing the grid to, with the count it leaves,
+                 so a filtered view never reads as the whole library. -->
+            <Border Background="{DynamicResource CyanMuted}" CornerRadius="6" Padding="8,2.5"
+                    BorderBrush="{DynamicResource Cyan}" BorderThickness="1" VerticalAlignment="Center"
+                    IsVisible="{Binding HasFilter}"
+                    ToolTip.Tip="Games matching the current search and filters">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource IconFilter}" Width="10" Height="10"
+                          Foreground="{DynamicResource Cyan}" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding FilterText}" FontSize="11" FontWeight="SemiBold"
+                           Classes="cyan" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Border>
+
             <!-- What the untouched part of the library cost. Only counts games a store
                  reported a playtime for, so it never guesses. -->
             <Border Background="{DynamicResource GoldMuted}" CornerRadius="6" Padding="8,2.5"

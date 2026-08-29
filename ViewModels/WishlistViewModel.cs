@@ -9,8 +9,8 @@ using ReactiveUI;
 
 namespace Cogas.ViewModels;
 
-/// <summary>One game from the account's Steam wishlist, resolved to a name and a
-/// live price through the storefront cache.</summary>
+/// <summary>One game from the account's Steam wishlist, as the storefront's bulk
+/// lookup describes it: name, live price, release, header image.</summary>
 public sealed class SteamWishRowViewModel : ViewModelBase
 {
     public string AppId { get; }
@@ -27,14 +27,16 @@ public sealed class SteamWishRowViewModel : ViewModelBase
 
     public ReactiveCommand<Unit, Unit> ViewCommand { get; }
 
-    public SteamWishRowViewModel(string appId, SteamAppDetails page, Action<string, string> viewInApp)
+    public SteamWishRowViewModel(SteamStoreItem item, Action<string, string> viewInApp)
     {
-        AppId = appId;
-        Name = page.Name ?? $"App {appId}";
-        PriceText = Money.Format(page.Price, page.Currency, page.IsFree);
-        DiscountText = page.DiscountPercent > 0 ? $"-{page.DiscountPercent}%" : "";
-        ReleaseText = page.ReleaseDate ?? "";
-        _thumbUrl = page.HeaderImage;
+        AppId = item.AppId;
+        Name = item.Name;
+        PriceText = item.PriceText;
+        DiscountText = item.DiscountPercent > 0 ? $"-{item.DiscountPercent}%" : "";
+        ReleaseText = item.IsComingSoon
+            ? "Coming soon"
+            : item.ReleaseUtc?.ToString("d MMM yyyy", CultureInfo.InvariantCulture) ?? "";
+        _thumbUrl = item.HeaderImage;
         ViewCommand = ReactiveCommand.Create(() => viewInApp(AppId, Name));
     }
 
@@ -102,6 +104,7 @@ public sealed class WishlistViewModel : ViewModelBase
     readonly AppServices _services;
     readonly Action<string, string> _viewSteamApp;
     bool _steamLoadStarted;
+    bool _steamLoading;
 
     public ObservableCollection<WishlistItemViewModel> Items { get; } = new();
 
@@ -117,7 +120,8 @@ public sealed class WishlistViewModel : ViewModelBase
     }
 
     string _steamWishlistNote = "";
-    /// <summary>e.g. "12 games" or "first 40 of 212" — honest about any cap.</summary>
+    /// <summary>e.g. "212 games", or "210 of 212 — 2 are no longer on the store"
+    /// when Steam would not answer for some of them.</summary>
     public string SteamWishlistNote
     {
         get => _steamWishlistNote;
@@ -143,14 +147,9 @@ public sealed class WishlistViewModel : ViewModelBase
         Items.Clear();
         foreach (var row in _services.Db.WishlistAll())
             Items.Add(new WishlistItemViewModel(row, _services.Db.WishlistSetTarget));
-        if (Items.Count == 0)
-            Status = "Wishlist is empty — add games from Store or Deals.";
-        else if (string.IsNullOrEmpty(Status))
-            Status = $"{Items.Count} wished games.";
+        RefreshStatus();
 
-        // Loaded once per success, but a failed attempt may retry on the next visit:
-        // each row costs a throttled storefront request only the first time, and the
-        // SQLite cache makes every later session free.
+        // Loaded once per success, but a failed attempt may retry on the next visit.
         if (!_steamLoadStarted)
         {
             _steamLoadStarted = true;
@@ -158,15 +157,49 @@ public sealed class WishlistViewModel : ViewModelBase
         }
     }
 
-    // Enough for any realistic browse, few enough to stay under the storefront's
-    // limiter even on a completely cold cache.
-    const int SteamWishlistCap = 40;
+    bool SteamConfigured =>
+        !string.IsNullOrWhiteSpace(_services.Settings.SteamApiKey) &&
+        !string.IsNullOrWhiteSpace(_services.Settings.SteamId);
+
+    /// <summary>
+    /// The status bar sums up both lists — the price watches kept here and the
+    /// wishlist read from Steam — so it never calls the page empty while the Steam
+    /// section below is full.
+    /// </summary>
+    void RefreshStatus()
+    {
+        var steam = SteamItems.Count;
+        var steamPart = _steamLoading
+            ? "loading your Steam wishlist…"
+            : steam > 0
+                ? $"{steam} {(steam == 1 ? "game" : "games")} on your Steam wishlist"
+                : null;
+
+        if (Items.Count == 0 && steamPart == null)
+        {
+            Status = SteamConfigured
+                ? "Wishlist is empty — add games from Store or Deals."
+                : "Wishlist is empty — add games from Store or Deals, or connect Steam in Settings to see your Steam wishlist.";
+            return;
+        }
+
+        var watches = Items.Count == 0
+            ? "No price watches yet"
+            : $"{Items.Count} wished {(Items.Count == 1 ? "game" : "games")}";
+        Status = steamPart == null ? watches + "." : $"{watches} · {steamPart}.";
+    }
 
     async Task LoadSteamWishlistAsync()
     {
+        if (!SteamConfigured) return;
         var key = _services.Settings.SteamApiKey;
         var id = _services.Settings.SteamId;
-        if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(id)) return;
+
+        // A retry after a failure part-way through must not double up what landed.
+        SteamItems.Clear();
+        HasSteamWishlist = false;
+        _steamLoading = true;
+        RefreshStatus();
 
         try
         {
@@ -177,6 +210,7 @@ public sealed class WishlistViewModel : ViewModelBase
                 id = await _services.Steam.ResolveVanityAsync(key, id);
             if (string.IsNullOrWhiteSpace(id))
             {
+                _steamLoading = false;
                 Status = "Steam wishlist: could not resolve that Steam ID — check Settings → Steam.";
                 return;
             }
@@ -184,35 +218,48 @@ public sealed class WishlistViewModel : ViewModelBase
             var wished = await _services.Steam.GetWishlistAsync(key, id);
             if (wished.Count == 0)
             {
+                _steamLoading = false;
                 Status = "Steam reports an empty wishlist — if yours has games, " +
                          "set your Steam privacy for 'Game details' to Public.";
                 return;
             }
 
-            SteamWishlistNote = wished.Count > SteamWishlistCap
-                ? $"first {SteamWishlistCap} of {wished.Count}"
-                : $"{wished.Count} {(wished.Count == 1 ? "game" : "games")}";
+            SteamWishlistNote = $"{wished.Count} {(wished.Count == 1 ? "game" : "games")}";
 
-            // Rows land one by one as their pages resolve, so the section fills in
-            // front of the user instead of appearing all at once after a long wait.
-            foreach (var item in wished.Take(SteamWishlistCap))
+            // The whole list, nothing capped: the bulk lookup answers fifty games a
+            // call, so even a huge wishlist is a handful of requests. Each batch
+            // lands as it arrives, so the section fills in front of the user rather
+            // than appearing all at once after a wait.
+            var shown = 0;
+            var ids = wished.Select(w => w.AppId).ToList();
+            await foreach (var batch in _services.SteamStore.ItemsAsync(ids))
             {
-                var page = await _services.SteamStore.PageAsync(item.AppId);
-                if (page == null || page == SteamAppDetails.Empty) continue;
-
-                var row = new SteamWishRowViewModel(item.AppId, page, _viewSteamApp);
+                var rows = batch.Select(item => new SteamWishRowViewModel(item, _viewSteamApp)).ToList();
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    SteamItems.Add(row);
-                    HasSteamWishlist = true;
+                    foreach (var row in rows) SteamItems.Add(row);
+                    HasSteamWishlist = SteamItems.Count > 0;
+                    RefreshStatus();
                 });
-                _ = row.LoadThumbAsync(_services.Covers);
+                shown += rows.Count;
+                foreach (var row in rows) _ = row.LoadThumbAsync(_services.Covers);
             }
+
+            // Honest about anything Steam would not answer for: a delisted or
+            // region-locked game is still on the wishlist, just not showable.
+            var missing = wished.Count - shown;
+            if (missing > 0)
+                SteamWishlistNote =
+                    $"{shown} of {wished.Count} — {missing} {(missing == 1 ? "is" : "are")} no longer on the store";
+
+            _steamLoading = false;
+            await Dispatcher.UIThread.InvokeAsync(RefreshStatus);
         }
         catch (Exception ex)
         {
             // The price-watch list above is unaffected; say why the section is
             // missing rather than hiding in silence, and let the next visit retry.
+            _steamLoading = false;
             Status = "Steam wishlist could not be loaded: " + ex.Message;
             _steamLoadStarted = false;
         }
