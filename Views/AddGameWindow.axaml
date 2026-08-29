@@ -107,7 +107,7 @@
       <Button Classes="Modern" Content="Cancel" Click="OnCancel"/>
       <Button Classes="Accent" Click="OnAdd">
         <StackPanel Orientation="Horizontal" Spacing="6">
-          <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+          <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12" VerticalAlignment="Center"/>
           <TextBlock Text="Add to Library" VerticalAlignment="Center"/>
         </StackPanel>
       </Button>

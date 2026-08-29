@@ -32,7 +32,7 @@
         <Button Grid.Column="1" Classes="Accent" Command="{Binding RefreshCommand}"
                 VerticalAlignment="Center">
           <StackPanel Orientation="Horizontal" Spacing="6">
-            <PathIcon Data="{StaticResource IconRefresh}" Width="12" Height="12" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+            <PathIcon Data="{StaticResource IconRefresh}" Width="12" Height="12" VerticalAlignment="Center"/>
             <TextBlock Text="Refresh Prices" VerticalAlignment="Center"/>
           </StackPanel>
         </Button>

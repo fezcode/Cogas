@@ -63,7 +63,7 @@
             </Button>
             <Button Classes="Accent" Command="{Binding AddGameCommand}" ToolTip.Tip="Add executable or non-store game">
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12" VerticalAlignment="Center"/>
                 <TextBlock Text="Add game" VerticalAlignment="Center"/>
               </StackPanel>
             </Button>
@@ -782,7 +782,7 @@
                         HorizontalAlignment="Right" VerticalAlignment="Center">
                   <StackPanel Orientation="Horizontal" Spacing="5">
                     <PathIcon Data="{StaticResource IconPlay}" Width="8" Height="8" Foreground="{DynamicResource Gold}" VerticalAlignment="Center"/>
-                    <TextBlock Text="Play" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                    <TextBlock Text="Play" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
                   </StackPanel>
                 </Button>
               </Grid>

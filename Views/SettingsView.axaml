@@ -50,7 +50,7 @@
         <Button Grid.Column="2" Classes="Accent" Command="{Binding SaveCommand}"
                 VerticalAlignment="Center">
           <StackPanel Orientation="Horizontal" Spacing="6">
-            <PathIcon Data="{StaticResource IconCheck}" Width="12" Height="12" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+            <PathIcon Data="{StaticResource IconCheck}" Width="12" Height="12" VerticalAlignment="Center"/>
             <TextBlock Text="Save Settings" VerticalAlignment="Center"/>
           </StackPanel>
         </Button>

@@ -56,7 +56,7 @@
               </TextBox>
               <Button Classes="Accent" Command="{Binding SearchCommand}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                  <PathIcon Data="{StaticResource IconSearch}" Width="12" Height="12" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                  <PathIcon Data="{StaticResource IconSearch}" Width="12" Height="12" VerticalAlignment="Center"/>
                   <TextBlock Text="Search" VerticalAlignment="Center"/>
                 </StackPanel>
               </Button>
@@ -151,7 +151,7 @@
             <Button Classes="Accent" Command="{Binding Steam.SearchCommand}"
                     IsEnabled="{Binding !Steam.Busy}">
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <PathIcon Data="{StaticResource IconSearch}" Width="12" Height="12" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                <PathIcon Data="{StaticResource IconSearch}" Width="12" Height="12" VerticalAlignment="Center"/>
                 <TextBlock Text="Search" VerticalAlignment="Center"/>
               </StackPanel>
             </Button>
@@ -187,7 +187,7 @@
               <Button Classes="Accent" Command="{Binding GetKeyCommand}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <TextBlock Text="Get Free Key" VerticalAlignment="Center"/>
-                  <PathIcon Data="{StaticResource IconExternalLink}" Width="11" Height="11" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                  <PathIcon Data="{StaticResource IconExternalLink}" Width="11" Height="11" VerticalAlignment="Center"/>
                 </StackPanel>
               </Button>
               <Button Classes="Modern" Content="Open Settings" Command="{Binding GoToSettingsCommand}"/>
@@ -241,7 +241,7 @@
               <StackPanel Orientation="Horizontal" Spacing="10">
                 <Button Classes="Accent" Command="{Binding AddToWishlistCommand}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
-                    <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                    <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12" VerticalAlignment="Center"/>
                     <TextBlock Text="Add to Wishlist" VerticalAlignment="Center"/>
                   </StackPanel>
                 </Button>
@@ -470,7 +470,7 @@
                         IsVisible="{Binding Steam.IsPageInstalled}"
                         ToolTip.Tip="Installed on this PC — launches through Steam">
                   <StackPanel Orientation="Horizontal" Spacing="6">
-                    <PathIcon Data="{StaticResource IconPlay}" Width="11" Height="11" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                    <PathIcon Data="{StaticResource IconPlay}" Width="11" Height="11" VerticalAlignment="Center"/>
                     <TextBlock Text="Play" VerticalAlignment="Center"/>
                   </StackPanel>
                 </Button>
@@ -478,7 +478,7 @@
                         IsVisible="{Binding Steam.IsPageOwned}"
                         ToolTip.Tip="You own this — asks Steam to install it; Steam owns the dialog and the download">
                   <StackPanel Orientation="Horizontal" Spacing="6">
-                    <PathIcon Data="{StaticResource IconDownload}" Width="11" Height="11" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                    <PathIcon Data="{StaticResource IconDownload}" Width="11" Height="11" VerticalAlignment="Center"/>
                     <TextBlock Text="Install" VerticalAlignment="Center"/>
                   </StackPanel>
                 </Button>
