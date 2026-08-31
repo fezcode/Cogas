@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -51,6 +51,17 @@ public sealed class SettingsService
         {
             Set(key, value); // non-Windows fallback
         }
+    }
+
+    /// <summary>
+    /// The Store page's switcher order, as a comma-separated list of tab keys
+    /// ("steam,deals"). Empty means the built-in order. The first entry is also the
+    /// tab the page opens on.
+    /// </summary>
+    public string StoreTabOrder
+    {
+        get => Get("store.tab_order") ?? "";
+        set => Set("store.tab_order", value);
     }
 
     /// <summary>Two-letter country code used for store prices.</summary>

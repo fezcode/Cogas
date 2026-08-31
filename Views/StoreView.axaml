@@ -21,22 +21,32 @@
         <TextBlock Text="Store" Classes="h1" VerticalAlignment="Center"/>
 
         <!-- Deals | Steam. Not tabs: the app's segmented-pill switcher, the same
-             control the library uses for its view modes. -->
+             control the library uses for its view modes. Drag a segment sideways to
+             reorder the strip; the order is saved, and the first one is what the
+             Store page opens on. -->
         <Border Grid.Column="1" Background="{DynamicResource SurfaceHover}" CornerRadius="6" Padding="2"
                 BorderBrush="{DynamicResource Line}" BorderThickness="1"
                 Margin="16,0,0,0" VerticalAlignment="Center">
-          <StackPanel Orientation="Horizontal" Spacing="1">
-            <Button Classes="SegText" Classes.active="{Binding IsDealsTab}"
-                    Command="{Binding ShowDealsCommand}"
-                    ToolTip.Tip="Compare prices across every store">
-              <TextBlock Text="Deals"/>
-            </Button>
-            <Button Classes="SegText" Classes.active="{Binding IsSteamTab}"
-                    Command="{Binding ShowSteamCommand}"
-                    ToolTip.Tip="Browse Steam's store pages inside Cogas">
-              <TextBlock Text="Steam"/>
-            </Button>
-          </StackPanel>
+          <ItemsControl x:Name="TabStrip" ItemsSource="{Binding Tabs}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="1"/>
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:StoreTabViewModel">
+                <Button Classes="SegText" Classes.active="{Binding IsActive}"
+                        Command="{Binding $parent[UserControl].((vm:StoreViewModel)DataContext).SelectTabCommand}"
+                        CommandParameter="{Binding}"
+                        PointerPressed="OnTabPointerPressed"
+                        PointerMoved="OnTabPointerMoved"
+                        PointerReleased="OnTabPointerReleased"
+                        ToolTip.Tip="{Binding Tooltip}">
+                  <TextBlock Text="{Binding Label}"/>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </Border>
 
         <!-- One search box per source; the active one shows. -->

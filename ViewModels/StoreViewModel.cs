@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Reactive;
 using Cogas.Services;
 using ReactiveUI;
@@ -58,6 +58,29 @@ public sealed class StoreResultViewModel : ViewModelBase
     }
 }
 
+/// <summary>
+/// One segment of the Store page switcher. A class rather than a plain string so the
+/// strip can be reordered by dragging: the order of these is the order on screen, and
+/// the order that gets saved.
+/// </summary>
+public sealed class StoreTabViewModel : ViewModelBase
+{
+    /// <summary>Stable id, which is what the saved order stores.</summary>
+    public string Key { get; }
+    public string Label { get; }
+    public string Tooltip { get; }
+
+    bool _isActive;
+    public bool IsActive { get => _isActive; set => this.RaiseAndSetIfChanged(ref _isActive, value); }
+
+    public StoreTabViewModel(string key, string label, string tooltip)
+    {
+        Key = key;
+        Label = label;
+        Tooltip = tooltip;
+    }
+}
+
 public sealed class StoreViewModel : ViewModelBase
 {
     readonly AppServices _services;
@@ -83,6 +106,7 @@ public sealed class StoreViewModel : ViewModelBase
             this.RaisePropertyChanged(nameof(ActiveStatus));
             this.RaisePropertyChanged(nameof(IsDealsTab));
             this.RaisePropertyChanged(nameof(IsSteamTab));
+            foreach (var tab in Tabs) tab.IsActive = tab.Key == ActiveTabKey;
         }
     }
 
@@ -93,6 +117,14 @@ public sealed class StoreViewModel : ViewModelBase
 
     public ReactiveCommand<Unit, Unit> ShowDealsCommand { get; }
     public ReactiveCommand<Unit, Unit> ShowSteamCommand { get; }
+
+    /// <summary>The switcher, in the order the user put it in. Never empty.</summary>
+    public ObservableCollection<StoreTabViewModel> Tabs { get; } = new();
+
+    public ReactiveCommand<StoreTabViewModel, Unit> SelectTabCommand { get; }
+
+    /// <summary>Which tab <see cref="SelectedTab"/> currently means.</summary>
+    string ActiveTabKey => SelectedTab == 1 ? "steam" : "deals";
 
     public string ActiveStatus => SelectedTab == 1 ? Steam.Status : Status;
 
@@ -125,6 +157,13 @@ public sealed class StoreViewModel : ViewModelBase
             SelectedTab = 1;
             _ = Steam.EnsureFeaturedAsync();
         });
+        SelectTabCommand = ReactiveCommand.Create<StoreTabViewModel>(SelectTab);
+
+        BuildTabs();
+        // The page opens on whichever tab the user dragged to the front. Setting the
+        // field rather than calling SelectTab keeps the Steam front page off the
+        // startup path; OnOpened fetches it when the page is actually shown.
+        SelectedTab = Tabs[0].Key == "steam" ? 1 : 0;
 
         // One status bar serves both tabs, so it follows whichever is in front.
         this.WhenAnyValue(x => x.Status).Subscribe(_ => this.RaisePropertyChanged(nameof(ActiveStatus)));
@@ -139,6 +178,52 @@ public sealed class StoreViewModel : ViewModelBase
         {
             if (s != null) _ = LoadPricesAsync(s);
         });
+    }
+
+    /// <summary>
+    /// Fills the switcher, saved order first. A tab the saved order does not mention
+    /// — one added by a later release — lands at the end rather than disappearing.
+    /// </summary>
+    void BuildTabs()
+    {
+        var known = new[]
+        {
+            new StoreTabViewModel("deals", "Deals", "Compare prices across every store"),
+            new StoreTabViewModel("steam", "Steam", "Browse Steam's store pages inside Cogas"),
+        };
+
+        foreach (var key in _services.Settings.StoreTabOrder.Split(
+                     ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (known.FirstOrDefault(t => t.Key == key) is { } tab && !Tabs.Contains(tab))
+                Tabs.Add(tab);
+        }
+        foreach (var tab in known)
+            if (!Tabs.Contains(tab)) Tabs.Add(tab);
+    }
+
+    public void SelectTab(StoreTabViewModel tab)
+    {
+        if (tab.Key == "steam")
+        {
+            SelectedTab = 1;
+            _ = Steam.EnsureFeaturedAsync();
+        }
+        else
+        {
+            SelectedTab = 0;
+        }
+    }
+
+    /// <summary>
+    /// Moves a segment and remembers where it went, so the strip — and the tab the
+    /// page opens on — stay put across restarts.
+    /// </summary>
+    public void MoveTab(int from, int to)
+    {
+        if (from == to || from < 0 || to < 0 || from >= Tabs.Count || to >= Tabs.Count) return;
+        Tabs.Move(from, to);
+        _services.Settings.StoreTabOrder = string.Join(",", Tabs.Select(t => t.Key));
     }
 
     public void RefreshKeyState()
