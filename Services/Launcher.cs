@@ -39,21 +39,46 @@ public static class Launcher
     public static void OpenFolder(string path)
     {
         if (string.IsNullOrWhiteSpace(path)) return;
+        var arg = ExplorerArg(path);
         try
         {
-            if (File.Exists(path))
+            if (File.Exists(arg))
             {
-                Process.Start("explorer.exe", $"/select,\"{path}\"");
+                Process.Start("explorer.exe", $"/select,\"{arg}\"");
             }
-            else if (Directory.Exists(path))
+            else if (Directory.Exists(arg))
             {
-                Process.Start("explorer.exe", $"\"{path}\"");
+                Process.Start("explorer.exe", $"\"{arg}\"");
             }
         }
         catch
         {
             // fallback: launch path directly
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(arg) { UseShellExecute = true });
+        }
+    }
+
+    /// <summary>
+    /// Explorer is fussier about paths than .NET is. Ubisoft reports its install
+    /// directories as "D:/Apps/.../Far Cry 4/" — forward slashes and a trailing one.
+    /// Directory.Exists accepts that happily, which is why the folder looked detected,
+    /// but Explorer ignores forward slashes and opens its default folder instead. The
+    /// trailing separator is a second trap: inside quotes it escapes the closing quote,
+    /// so Explorer is handed 'D:\...\Far Cry 4"'.
+    /// </summary>
+    public static string ExplorerArg(string path)
+    {
+        try
+        {
+            var full = Path.GetFullPath(path);
+            var trimmed = full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            // "D:" on its own means the current directory on D:, which is somewhere else.
+            return trimmed.EndsWith(':') ? full : trimmed;
+        }
+        catch
+        {
+            // A path GetFullPath refuses is one Explorer will refuse too; let it say so.
+            return path;
         }
     }
 }
