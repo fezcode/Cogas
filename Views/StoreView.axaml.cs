@@ -1,6 +1,7 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Cogas.ViewModels;
 
@@ -8,7 +9,18 @@ namespace Cogas.Views;
 
 public partial class StoreView : UserControl
 {
-    public StoreView() => InitializeComponent();
+    public StoreView()
+    {
+        InitializeComponent();
+
+        // Button marks PointerPressed and PointerReleased handled in its own class
+        // handler, and those run before anything attached in XAML — so a handler
+        // declared on the button never saw the press and the drag could never arm.
+        // Tunnelling on the strip gets first look, before the buttons handle it.
+        TabStrip.AddHandler(PointerPressedEvent, OnTabPointerPressed, RoutingStrategies.Tunnel);
+        TabStrip.AddHandler(PointerMovedEvent, OnTabPointerMoved, RoutingStrategies.Tunnel);
+        TabStrip.AddHandler(PointerReleasedEvent, OnTabPointerReleased, RoutingStrategies.Tunnel);
+    }
 
     // Backspace in the empty input eats the most recent tag pill, so the pills
     // delete like text even though they are not text.
@@ -36,7 +48,7 @@ public partial class StoreView : UserControl
 
     void OnTabPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (sender is not Control { DataContext: StoreTabViewModel tab }) return;
+        if (TabUnder(e.Source as Visual) is not { } tab) return;
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
 
         _dragging = tab;
@@ -61,6 +73,17 @@ public partial class StoreView : UserControl
     {
         _dragging = null;
         _dragMoved = false;
+    }
+
+    /// <summary>The tab a clicked visual belongs to, or null if the click missed one.</summary>
+    static StoreTabViewModel? TabUnder(Visual? visual)
+    {
+        while (visual != null)
+        {
+            if (visual is Control { DataContext: StoreTabViewModel tab }) return tab;
+            visual = visual.GetVisualParent();
+        }
+        return null;
     }
 
     /// <summary>

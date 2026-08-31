@@ -38,9 +38,6 @@
                 <Button Classes="SegText" Classes.active="{Binding IsActive}"
                         Command="{Binding $parent[UserControl].((vm:StoreViewModel)DataContext).SelectTabCommand}"
                         CommandParameter="{Binding}"
-                        PointerPressed="OnTabPointerPressed"
-                        PointerMoved="OnTabPointerMoved"
-                        PointerReleased="OnTabPointerReleased"
                         ToolTip.Tip="{Binding Tooltip}">
                   <TextBlock Text="{Binding Label}"/>
                 </Button>
