@@ -747,6 +747,50 @@
             <Setter Property="BorderBrush" Value="#8022C55E"/>
             <Setter Property="BoxShadow" Value="0 0 14 0 #3822C55E"/>
         </Style>
+
+        <!-- ========================================================= -->
+        <!-- NOT-INSTALLED TAPE                                        -->
+        <!--                                                           -->
+        <!-- A game you do not have on disk is a scene you cannot walk -->
+        <!-- into, so it gets taped off. Hazard yellow with black ink, -->
+        <!-- tilted a few degrees like real tape never hangs straight. -->
+        <!-- It lifts on hover with the scrim: the cover is still the  -->
+        <!-- art, and pointing at it is a deliberate act.              -->
+        <!-- ========================================================= -->
+
+        <Style Selector="Border.tape">
+            <Setter Property="Background" Value="#F5C400"/>
+            <Setter Property="BorderBrush" Value="#12100B"/>
+            <Setter Property="BorderThickness" Value="0,2"/>
+            <Setter Property="BoxShadow" Value="0 3 8 0 #A6000000"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.18"/>
+                </Transitions>
+            </Setter>
+        </Style>
+
+        <!-- The second band crosses the first and carries no words: it is there for
+             the taped-off silhouette, and two sets of text would only fight. -->
+        <Style Selector="Border.tape.cross">
+            <Setter Property="Background" Value="#D9A800"/>
+            <Setter Property="BoxShadow" Value="0 2 6 0 #8C000000"/>
+        </Style>
+
+        <Style Selector="ListBoxItem:pointerover Border.tape">
+            <Setter Property="Opacity" Value="0"/>
+        </Style>
+
+        <Style Selector="TextBlock.tapeText">
+            <Setter Property="Foreground" Value="#12100B"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+        </Style>
         <!-- Declared after the cyan hover styles so this later trigger wins: a green
              card flashing cyan under a green-gold sparkle would clash. -->
         <Style Selector="ListBoxItem:pointerover Border.tile.ready">
@@ -763,7 +807,7 @@
             <Setter Property="IsHitTestVisible" Value="False"/>
             <Setter Property="Transitions">
                 <Transitions>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.25"/>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.12"/>
                 </Transitions>
             </Setter>
         </Style>
@@ -775,7 +819,9 @@
         </Style>
         <Style Selector="ListBoxItem:pointerover Border.sparkleSpin">
             <Style.Animations>
-                <Animation Duration="0:0:2.4" IterationCount="INFINITE">
+                <!-- Three comets on the ring at 1.5s a lap: fast enough to read as
+                     alive at a glance, slow enough that the frame is not a strobe. -->
+                <Animation Duration="0:0:1.5" IterationCount="INFINITE">
                     <KeyFrame Cue="0%">
                         <Setter Property="RotateTransform.Angle" Value="0.0"/>
                     </KeyFrame>

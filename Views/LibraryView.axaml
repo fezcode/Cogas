@@ -303,23 +303,34 @@
                             HorizontalAlignment="Center" VerticalAlignment="Center">
                       <Border.Background>
                         <ConicGradientBrush>
+                          <!-- Three comets rather than two, each a white-hot head
+                               cooling through gold and lime into green before it
+                               fades. The gaps between them are what makes the
+                               rotation legible. -->
                           <GradientStop Offset="0.00" Color="#0022C55E"/>
-                          <GradientStop Offset="0.05" Color="#FFFDE68A"/>
-                          <GradientStop Offset="0.10" Color="#CC22C55E"/>
-                          <GradientStop Offset="0.20" Color="#0022C55E"/>
-                          <GradientStop Offset="0.50" Color="#0022C55E"/>
-                          <GradientStop Offset="0.56" Color="#99FDE68A"/>
-                          <GradientStop Offset="0.63" Color="#6622C55E"/>
-                          <GradientStop Offset="0.72" Color="#0022C55E"/>
+                          <GradientStop Offset="0.02" Color="#FFFFFFFF"/>
+                          <GradientStop Offset="0.06" Color="#FFFDE68A"/>
+                          <GradientStop Offset="0.13" Color="#F222C55E"/>
+                          <GradientStop Offset="0.25" Color="#0022C55E"/>
+                          <GradientStop Offset="0.33" Color="#0022C55E"/>
+                          <GradientStop Offset="0.35" Color="#FFFFFFFF"/>
+                          <GradientStop Offset="0.39" Color="#FFA3E635"/>
+                          <GradientStop Offset="0.46" Color="#E622C55E"/>
+                          <GradientStop Offset="0.58" Color="#0022C55E"/>
+                          <GradientStop Offset="0.67" Color="#0022C55E"/>
+                          <GradientStop Offset="0.69" Color="#FFFFFFFF"/>
+                          <GradientStop Offset="0.73" Color="#FFFDE68A"/>
+                          <GradientStop Offset="0.80" Color="#D922C55E"/>
+                          <GradientStop Offset="0.92" Color="#0022C55E"/>
                           <GradientStop Offset="1.00" Color="#0022C55E"/>
                         </ConicGradientBrush>
                       </Border.Background>
                     </Border>
                   </Border>
 
-                  <Panel Classes="art" Margin="2">
+                  <Panel Classes="art" Margin="4">
                     <!-- Fallback Typographic Poster -->
-                    <Border IsVisible="{Binding !HasCover}" Background="{Binding TileBrush}" CornerRadius="8">
+                    <Border IsVisible="{Binding !HasCover}" Background="{Binding TileBrush}" CornerRadius="6">
                       <Border Margin="8" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="4" Padding="10">
                         <Grid RowDefinitions="Auto,*,Auto">
                           <!-- Top Monogram & Platform Tag -->
@@ -349,15 +360,31 @@
                     </Border>
 
                     <!-- Cover Image -->
-                    <Border IsVisible="{Binding HasCover}" CornerRadius="8">
+                    <Border IsVisible="{Binding HasCover}" CornerRadius="6">
                       <Border.Background>
                         <ImageBrush Source="{Binding Cover}" Stretch="UniformToFill"/>
                       </Border.Background>
                     </Border>
 
                     <!-- Gray veil over games not on disk; lifts on hover -->
-                    <Border Classes="scrim" CornerRadius="8" IsVisible="{Binding !Installed}"/>
+                    <Border Classes="scrim" CornerRadius="6" IsVisible="{Binding !Installed}"/>
                   </Panel>
+
+                  <!-- Taped off: this one is not on disk. Wider than the tile on
+                       purpose, so the ends run past the edge and the tile clips them
+                       the way real tape runs off a doorframe. -->
+                  <Border Classes="tape cross" IsVisible="{Binding !Installed}"
+                          Width="300" Height="20" Margin="0,12,0,0"
+                          RenderTransform="rotate(19deg)"/>
+                  <Border Classes="tape" IsVisible="{Binding !Installed}"
+                          Width="290" Height="26" Margin="0,60,0,0"
+                          RenderTransform="rotate(-9deg)">
+                    <!-- Three, not two: an odd count puts a whole phrase at the
+                         centre of the tile, so the ends can run off without the
+                         crop ever landing on a bare "INSTALLED". -->
+                    <TextBlock Classes="tapeText" FontSize="11" LetterSpacing="1.6"
+                               Text="NOT INSTALLED &#x2022; NOT INSTALLED &#x2022; NOT INSTALLED"/>
+                  </Border>
 
                   <!-- Critic / player score badge (Top-Left) -->
                   <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6"
@@ -550,29 +577,40 @@
                 </Border.ContextMenu>
 
                 <Panel>
-                  <!-- Sparkle ring for installed games â€” see the standard grid -->
+                  <!-- Sparkle ring for installed games — see the standard grid -->
                   <Border Classes="sparkleHost" IsVisible="{Binding Installed}">
                     <Border Classes="sparkleSpin" Width="300" Height="300"
                             HorizontalAlignment="Center" VerticalAlignment="Center">
                       <Border.Background>
                         <ConicGradientBrush>
+                          <!-- Three comets rather than two, each a white-hot head
+                               cooling through gold and lime into green before it
+                               fades. The gaps between them are what makes the
+                               rotation legible. -->
                           <GradientStop Offset="0.00" Color="#0022C55E"/>
-                          <GradientStop Offset="0.05" Color="#FFFDE68A"/>
-                          <GradientStop Offset="0.10" Color="#CC22C55E"/>
-                          <GradientStop Offset="0.20" Color="#0022C55E"/>
-                          <GradientStop Offset="0.50" Color="#0022C55E"/>
-                          <GradientStop Offset="0.56" Color="#99FDE68A"/>
-                          <GradientStop Offset="0.63" Color="#6622C55E"/>
-                          <GradientStop Offset="0.72" Color="#0022C55E"/>
+                          <GradientStop Offset="0.02" Color="#FFFFFFFF"/>
+                          <GradientStop Offset="0.06" Color="#FFFDE68A"/>
+                          <GradientStop Offset="0.13" Color="#F222C55E"/>
+                          <GradientStop Offset="0.25" Color="#0022C55E"/>
+                          <GradientStop Offset="0.33" Color="#0022C55E"/>
+                          <GradientStop Offset="0.35" Color="#FFFFFFFF"/>
+                          <GradientStop Offset="0.39" Color="#FFA3E635"/>
+                          <GradientStop Offset="0.46" Color="#E622C55E"/>
+                          <GradientStop Offset="0.58" Color="#0022C55E"/>
+                          <GradientStop Offset="0.67" Color="#0022C55E"/>
+                          <GradientStop Offset="0.69" Color="#FFFFFFFF"/>
+                          <GradientStop Offset="0.73" Color="#FFFDE68A"/>
+                          <GradientStop Offset="0.80" Color="#D922C55E"/>
+                          <GradientStop Offset="0.92" Color="#0022C55E"/>
                           <GradientStop Offset="1.00" Color="#0022C55E"/>
                         </ConicGradientBrush>
                       </Border.Background>
                     </Border>
                   </Border>
 
-                  <Panel Classes="art" Margin="2">
+                  <Panel Classes="art" Margin="3">
                     <!-- Fallback Typographic Poster -->
-                    <Border IsVisible="{Binding !HasCover}" Background="{Binding TileBrush}" CornerRadius="8">
+                    <Border IsVisible="{Binding !HasCover}" Background="{Binding TileBrush}" CornerRadius="7">
                       <Border Margin="5" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="3" Padding="6">
                         <Grid RowDefinitions="Auto,*,Auto">
                           <!-- Top Monogram -->
@@ -597,15 +635,27 @@
                     </Border>
 
                     <!-- Cover Image -->
-                    <Border IsVisible="{Binding HasCover}" CornerRadius="8">
+                    <Border IsVisible="{Binding HasCover}" CornerRadius="7">
                       <Border.Background>
                         <ImageBrush Source="{Binding Cover}" Stretch="UniformToFill"/>
                       </Border.Background>
                     </Border>
 
                     <!-- Gray veil over games not on disk; lifts on hover -->
-                    <Border Classes="scrim" CornerRadius="8" IsVisible="{Binding !Installed}"/>
+                    <Border Classes="scrim" CornerRadius="7" IsVisible="{Binding !Installed}"/>
                   </Panel>
+
+                  <!-- One band only at this size: a second would leave no cover to see.
+                       One phrase, too: the tile is narrower than two of them, and an
+                       even number of repeats centres the gap between phrases rather
+                       than a phrase — which cropped to read "INSTALLED", the exact
+                       opposite of the truth. An odd count always centres a phrase. -->
+                  <Border Classes="tape" IsVisible="{Binding !Installed}"
+                          Width="200" Height="17" Margin="0,38,0,0"
+                          RenderTransform="rotate(-9deg)">
+                    <TextBlock Classes="tapeText" FontSize="8" LetterSpacing="1.1"
+                               Text="NOT INSTALLED"/>
+                  </Border>
 
                   <!-- Critic / player score badge (Top-Left) -->
                   <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4"
@@ -933,7 +983,7 @@
               </Border>
 
               <!-- Time Cogas measured itself, by watching the game's process. A
-                   separate figure from the store's â€” see GameItemViewModel. -->
+                   separate figure from the store's — see GameItemViewModel. -->
               <Border Background="{DynamicResource CyanMuted}" CornerRadius="4" Padding="6,3" Margin="0,0,6,6"
                       BorderBrush="{DynamicResource Cyan}" BorderThickness="1"
                       IsVisible="{Binding Selected.HasTrackedTime, FallbackValue=False}"
@@ -1041,7 +1091,7 @@
             </StackPanel>
 
             <!-- What Steam's store page says. Fetched when a Steam game is opened
-                 here, same as achievements, and cached for a day â€” see SteamStore. -->
+                 here, same as achievements, and cached for a day — see SteamStore. -->
             <StackPanel Spacing="8" Margin="0,10,0,0"
                         IsVisible="{Binding Selected.HasSteamDetails, FallbackValue=False}">
               <TextBlock Text="FROM THE STEAM STORE" Classes="eyebrow"/>
@@ -1070,7 +1120,7 @@
             </StackPanel>
 
             <!-- Steam's user tags. Clicking one browses that tag on the Store's
-                 Steam tab â€” the command lives on the window, which owns navigation. -->
+                 Steam tab — the command lives on the window, which owns navigation. -->
             <StackPanel Spacing="8" Margin="0,10,0,0"
                         IsVisible="{Binding Selected.HasSteamTags, FallbackValue=False}">
               <TextBlock Text="TAGS" Classes="eyebrow"/>
@@ -1139,7 +1189,7 @@
                         <!-- SteamDB: price history, depots, patch activity -->
                         <Button Classes="Ghost" Command="{Binding OpenSteamDbCommand}"
                                 IsVisible="{Binding HasSteamDb}"
-                                ToolTip.Tip="Open on SteamDB â€” price history, depots, patches">
+                                ToolTip.Tip="Open on SteamDB — price history, depots, patches">
                           <TextBlock Text="SteamDB" FontSize="11" VerticalAlignment="Center"/>
                         </Button>
 
@@ -1259,7 +1309,7 @@
             <TextBlock Text="Group games your own way" Classes="h3"/>
           </StackPanel>
           <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted"
-                     Text="Backlog, Finished, Co-op night â€” whatever grouping is useful to you. A collection follows a game across every store it is found on."/>
+                     Text="Backlog, Finished, Co-op night — whatever grouping is useful to you. A collection follows a game across every store it is found on."/>
           <TextBox Watermark="Collection name" Text="{Binding NewCollectionName}" FontSize="13"/>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
             <Button Classes="Ghost" Content="Cancel" Command="{Binding CancelNewCollectionCommand}"/>
