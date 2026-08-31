@@ -222,6 +222,22 @@
           </StackPanel>
         </Border>
 
+        <!-- CARD 1b2: Hisashi menubar -->
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <StackPanel Spacing="2">
+              <TextBlock Text="OS WINDOW LAYER" Classes="eyebrow"/>
+              <TextBlock Text="Hisashi Menubar" Classes="h3"/>
+            </StackPanel>
+
+            <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted"
+                       Text="Hisashi puts a macOS-style menubar across the top of the screen. With this on, Cogas fills it with its own File, Library, View and Help menus whenever a Cogas window is in front. Nothing happens if Hisashi is not running."/>
+
+            <CheckBox IsChecked="{Binding HisashiMenubar}"
+                      Content="Show Cogas menus in the Hisashi menubar"/>
+          </StackPanel>
+        </Border>
+
         <!-- CARD 1c: Local data location -->
         <Border Classes="card">
           <StackPanel Spacing="12">

@@ -80,6 +80,17 @@ public sealed class SettingsService
     public string? ItadKey { get => GetSecret("itad_key"); set => SetSecret("itad_key", value); }
     public string? RawgKey { get => GetSecret("rawg_key"); set => SetSecret("rawg_key", value); }
 
+    /// <summary>
+    /// Whether Cogas publishes its menus to the Hisashi menubar. On by default: with
+    /// Hisashi not running it costs one failed pipe connect every few seconds and
+    /// changes nothing on screen.
+    /// </summary>
+    public bool HisashiMenubar
+    {
+        get => Get("hisashi_menubar") != "0";
+        set => Set("hisashi_menubar", value ? "1" : "0");
+    }
+
     /// <summary>Whether the sidebar's recently-played list is expanded.</summary>
     public bool RecentExpanded
     {

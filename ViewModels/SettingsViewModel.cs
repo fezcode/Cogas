@@ -1,4 +1,4 @@
-using System.Reactive;
+﻿using System.Reactive;
 using Cogas.Models;
 using Cogas.Services;
 using ReactiveUI;
@@ -137,6 +137,27 @@ public sealed class SettingsViewModel : ViewModelBase
 
     public string VersionText { get; }
 
+    // ---- Hisashi menubar ----
+
+    bool _hisashiMenubar;
+    /// <summary>
+    /// Applies the moment it is toggled rather than on Save: it switches a live
+    /// connection off and on, so there is no pending value to revert.
+    /// </summary>
+    public bool HisashiMenubar
+    {
+        get => _hisashiMenubar;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _hisashiMenubar, value);
+            _services.Settings.HisashiMenubar = value;
+            HisashiMenubarChanged?.Invoke(value);
+        }
+    }
+
+    /// <summary>Set by the app so the toggle reaches the live hoswl client.</summary>
+    public Action<bool>? HisashiMenubarChanged { get; set; }
+
     // ---- local data location ----
 
     public string DataDirectory => _services.DataDir;
@@ -201,6 +222,8 @@ public sealed class SettingsViewModel : ViewModelBase
         _selectedCountry = Countries.Find(_savedCountryCode);
         _selectedTheme = ThemeCatalog.FindTheme(_savedThemeKey);
         _selectedFont = ThemeCatalog.FindFont(_savedFontKey);
+
+        _hisashiMenubar = services.Settings.HisashiMenubar;
 
         _gogStatus = services.Settings.GogRefreshToken != null ? "Connected" : "Not connected";
         _epicStatus = services.Settings.EpicRefreshToken != null ? "Connected" : "Not connected";
