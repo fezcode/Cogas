@@ -1,3 +1,10 @@
+# Cogas installer -- built with Forge (https://github.com/fezcode/Forge)
+#
+#   .\installer.ps1                publish + build dist/Cogas-Setup-<version>.exe
+#
+# Keep [app] version in step with <Version> in Cogas.csproj. Everything else
+# reads it back as ${app.version}, so a release only edits the one line.
+
 [app]
 name    = "Cogas"
 version = "0.14.0"
@@ -5,27 +12,35 @@ id      = "com.fezcode.cogas"
 icon    = "Assets/icon.ico"
 
 [meta]
-publisher = "Fezcode"
-comments  = "One library for every game store"
+publisher   = "Fezcode"
+homepage    = "https://github.com/fezcode/Cogas"
+support_url = "https://github.com/fezcode/Cogas/issues"
+comments    = "One library for every game store"
 
 [ui]
 # available themes: atelier, aurora, console, mica, vellum
 theme        = "mica"
-window_title = "Cogas Setup"
+window_title = "Cogas ${app.version} Setup"
 
 [install]
 default_dir = "${LOCALAPPDATA}/Programs/Cogas"
 
 [uninstall]
-# Nothing user-owned lives in the install directory — the library database,
-# cached art and encrypted keys are all under %APPDATA%\fezcode\cogas, which the
-# uninstaller does not touch. So there is nothing here to preserve.
+# Nothing user-owned lives in the install directory, so there is nothing to keep
+# there.
 keep = []
+
+# Everything the user accumulates -- the library database, custom cover art,
+# collections, play history and the encrypted API keys -- lives here, and a plain
+# uninstall leaves all of it alone. The uninstaller offers "Also remove my
+# settings and data" (--purge-settings when silent) to delete it, which is what
+# someone uninstalling for good expects to be asked.
+settings_dirs = ["${APPDATA}/fezcode/cogas"]
 
 [[steps]]
 type  = "welcome"
-title = "Cogas 0.14.0"
-body  = "This wizard will install Cogas 0.14.0 on your computer.\n\nCogas — common gaming software — collects the games you already own across Steam, Epic, GOG, Ubisoft Connect, Battle.net, EA and the Microsoft Store into a single library, and launches every one of them through its own platform.\n\nClick Next to continue."
+title = "Cogas ${app.version}"
+body  = "This wizard will install Cogas ${app.version} on your computer.\n\nCogas — common gaming software — collects the games you already own across Steam, Epic, GOG, Ubisoft Connect, Battle.net, EA and the Microsoft Store into a single library, and launches every one of them through its own platform.\n\nClick Next to continue."
 
 [[steps]]
 type  = "license"
@@ -36,7 +51,7 @@ file  = "LICENSE"
 [[steps]]
 type  = "folder"
 title = "Select Folder"
-body  = "Choose where to install Cogas 0.14.0."
+body  = "Choose where to install Cogas ${app.version}."
 
 [[steps]]
 type  = "shortcuts"
@@ -51,7 +66,7 @@ body  = "Copying files to your system."
 [[steps]]
 type  = "finish"
 title = "Installation Complete"
-body  = "Cogas has been installed successfully.\n\nOn first launch it scans this PC for installed games — no account needed. Connect Steam, GOG or Epic in Settings to also see games you own but have not installed.\n\nClick Finish to close the installer."
+body  = "Cogas has been installed successfully.\n\nOn first launch it scans this PC for installed games — no account needed. Connect Steam, GOG or Epic in Settings to also see games you own but have not installed.\n\nYour library lives in %APPDATA%\\fezcode\\cogas and stays there if you ever uninstall, unless you ask for it to go too.\n\nClick Finish to close the installer."
 
 [[steps.launches]]
 kind    = "app"
@@ -94,4 +109,4 @@ data  = "${INSTALLDIR}"
 hive  = "HKCU"
 key   = "Software\\Fezcode\\Cogas"
 value = "Version"
-data  = "0.14.0"
+data  = "${app.version}"
