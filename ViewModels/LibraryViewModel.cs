@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Reactive;
 using System.Reactive.Linq;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -282,6 +282,8 @@ public sealed class LibraryViewModel : ViewModelBase
     // a context menu must act on the tile it was opened from.
     public ReactiveCommand<GameItemViewModel, Unit> SetCoverCommand { get; }
     public ReactiveCommand<GameItemViewModel, Unit> ClearCoverCommand { get; }
+    public ReactiveCommand<GameItemViewModel, Unit> EditLaunchOptionsCommand { get; }
+    public ReactiveCommand<GameItemViewModel, Unit> ClearLaunchOptionsCommand { get; }
 
     // Collections. These take the game as a parameter for the same reason the cover
     // commands do: a right-click does not move the selection.
@@ -312,6 +314,8 @@ public sealed class LibraryViewModel : ViewModelBase
         SetViewModeCommand = ReactiveCommand.Create<string>(mode => { ViewMode = mode; });
         SetCoverCommand = ReactiveCommand.CreateFromTask<GameItemViewModel>(SetCoverAsync);
         ClearCoverCommand = ReactiveCommand.CreateFromTask<GameItemViewModel>(ClearCoverAsync);
+        EditLaunchOptionsCommand = ReactiveCommand.CreateFromTask<GameItemViewModel>(EditLaunchOptionsAsync);
+        ClearLaunchOptionsCommand = ReactiveCommand.Create<GameItemViewModel>(ClearLaunchOptions);
 
         NewCollectionForGameCommand = ReactiveCommand.Create<GameItemViewModel>(game =>
         {
@@ -372,6 +376,7 @@ public sealed class LibraryViewModel : ViewModelBase
 
             var lastPlayed = _services.PlayHistory.LastPlayedByTitle();
             var tracked = _services.Db.SessionTotals();
+            _services.LaunchOptions.Reload();
             foreach (var game in _all)
             {
                 var key = TitleNormalizer.Normalize(game.Title);
@@ -379,6 +384,8 @@ public sealed class LibraryViewModel : ViewModelBase
                     game.LastPlayedUtc = played;
                 if (tracked.TryGetValue(key, out var time))
                     game.Tracked = time;
+                if (game.LaunchEntry is { } launchable)
+                    game.LaunchOptions = _services.LaunchOptions.For(launchable);
             }
 
             ReloadCollections();
@@ -607,11 +614,11 @@ public sealed class LibraryViewModel : ViewModelBase
     public void Launch(GameItemViewModel? game)
     {
         game ??= Selected;
-        var entry = game?.Item.Launchable;
+        var entry = game?.LaunchEntry;
         if (game == null || entry == null) return;
         try
         {
-            Launcher.Launch(entry);
+            Launcher.Launch(entry, game.LaunchOptions);
             _services.PlayHistory.Record(game.Title);
             // Time the session by watching the game's own process; only games with a
             // known install folder can be measured — see SessionTracker.
@@ -909,6 +916,58 @@ public sealed class LibraryViewModel : ViewModelBase
         catch (Exception ex)
         {
             Status = "Could not set the cover: " + ex.Message;
+        }
+    }
+
+    /// <summary>
+    /// Opens the Launch Options dialog for the entry this game would actually start
+    /// from, and saves whatever comes back. The game is a parameter for the same
+    /// reason the cover commands take one: a right-click does not move the selection.
+    /// </summary>
+    async Task EditLaunchOptionsAsync(GameItemViewModel? game)
+    {
+        game ??= Selected;
+        if (game?.LaunchEntry is not { } entry)
+        {
+            Status = "Launch options need an installed copy of the game.";
+            return;
+        }
+
+        var owner = (Avalonia.Application.Current?.ApplicationLifetime
+            as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+        if (owner == null) return;
+
+        var dialog = new Views.LaunchOptionsWindow(entry, game.LaunchOptions);
+        var result = await dialog.ShowDialog<Models.LaunchOptions?>(owner);
+        if (result == null) return;   // cancelled; Reset closes with LaunchOptions.None
+
+        try
+        {
+            _services.LaunchOptions.Set(entry, result);
+            game.LaunchOptions = _services.LaunchOptions.For(entry);
+            Status = game.HasLaunchOptions
+                ? $"Launch options saved for '{game.Title}'."
+                : $"Launch options for '{game.Title}' reset to the platform default.";
+        }
+        catch (Exception ex)
+        {
+            Status = "Could not save the launch options: " + ex.Message;
+        }
+    }
+
+    void ClearLaunchOptions(GameItemViewModel? game)
+    {
+        game ??= Selected;
+        if (game?.LaunchEntry is not { } entry || !game.HasLaunchOptions) return;
+        try
+        {
+            _services.LaunchOptions.Set(entry, Models.LaunchOptions.None);
+            game.LaunchOptions = Models.LaunchOptions.None;
+            Status = $"Launch options for '{game.Title}' reset to the platform default.";
+        }
+        catch (Exception ex)
+        {
+            Status = "Could not reset the launch options: " + ex.Message;
         }
     }
 

@@ -209,8 +209,65 @@ public ReactiveCommand<Unit, Unit> OpenSteamDbCommand { get; }
     public IBrush TileBrush { get; }
     public List<SolidColorBrush> DotBrushes { get; }
     public List<GameEntryLineViewModel> EntryLines { get; }
-    public bool CanLaunch => Item.Launchable != null;
     public bool IsCustom => Item.Entries.Count == 1 && Item.Entries[0].Source == GameSource.Custom;
+
+    // ---- launch parameters ----
+
+    /// <summary>
+    /// The entry a launch actually goes through. Falls back to any installed entry so
+    /// a platform that reported no launch route can still be given one by choosing an
+    /// executable in the Launch Options dialog.
+    /// </summary>
+    public GameEntry? LaunchEntry => Item.Launchable ?? Item.Entries.FirstOrDefault(e => e.Installed);
+
+    /// <summary>A chosen executable is a launch route of its own, so it counts.</summary>
+    public bool CanLaunch => Item.Launchable != null ||
+                             (LaunchOptions.ExePath != null && LaunchEntry != null);
+
+    LaunchOptions _launchOptions = LaunchOptions.None;
+    /// <summary>Set by the library after each scan, and again whenever the dialog saves.</summary>
+    public LaunchOptions LaunchOptions
+    {
+        get => _launchOptions;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _launchOptions, value);
+            foreach (var p in new[]
+            {
+                nameof(CanLaunch), nameof(HasLaunchOptions), nameof(LaunchArgsText),
+                nameof(HasLaunchArgs), nameof(LaunchExeName), nameof(HasLaunchExe),
+                nameof(LaunchRouteText),
+            })
+                this.RaisePropertyChanged(p);
+        }
+    }
+
+    public bool HasLaunchOptions => !LaunchOptions.IsEmpty;
+
+    /// <summary>Only what the user set — the platform's own arguments are not theirs to read.</summary>
+    public string LaunchArgsText => LaunchOptions.Args ?? "";
+
+    public bool HasLaunchArgs => LaunchArgsText.Length > 0;
+
+    /// <summary>Just the file name; the full path is the tooltip's job.</summary>
+    public string LaunchExeName => LaunchOptions.ExePath is { } p ? Path.GetFileName(p) : "";
+
+    public bool HasLaunchExe => LaunchExeName.Length > 0;
+
+    /// <summary>One line saying what will actually start, so the route is never a surprise.</summary>
+    public string LaunchRouteText
+    {
+        get
+        {
+            var entry = LaunchEntry;
+            if (entry == null) return "Not installed";
+            if (LaunchOptions.ExePath != null) return $"Runs {LaunchExeName} directly";
+            if (!HasLaunchArgs) return $"Starts through {entry.Source.DisplayName()}";
+            return LaunchPlan.ArgsNeedExecutable(entry)
+                ? $"{entry.Source.DisplayName()} takes no parameters — choose an executable"
+                : $"Parameters passed through {entry.Source.DisplayName()}";
+        }
+    }
 
     long? _computedSizeBytes;
     public long TotalSizeBytes

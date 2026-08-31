@@ -178,6 +178,18 @@ public sealed class Db
                 title_norm TEXT NOT NULL,
                 started_utc TEXT NOT NULL,
                 minutes INTEGER NOT NULL);
+            -- Launch parameters the user set, per platform entry rather than per
+            -- merged title: the Steam copy and the GOG copy of a game are started by
+            -- different routes and want different arguments. exe_path is filled only
+            -- for platforms whose launch URI has nowhere to put arguments (Ubisoft,
+            -- Epic, packaged apps) — see LaunchPlan.
+            CREATE TABLE IF NOT EXISTS launch_options(
+                source TEXT NOT NULL,
+                source_id TEXT NOT NULL,
+                exe_path TEXT,
+                args TEXT,
+                updated_utc TEXT NOT NULL,
+                PRIMARY KEY(source, source_id));
             """);
 
         // Columns added after the first release. SQLite has no "ADD COLUMN IF NOT
@@ -260,6 +272,38 @@ public sealed class Db
         Query("SELECT title_norm, SUM(minutes), COUNT(*) FROM play_sessions GROUP BY title_norm",
                 r => (Key: r.GetString(0), Minutes: r.GetInt32(1), Sessions: r.GetInt32(2)))
             .ToDictionary(x => x.Key, x => (x.Minutes, x.Sessions), StringComparer.Ordinal);
+
+    // ---- launch options ----
+
+    /// <summary>Every entry that has options, keyed like <see cref="GameEntry.Key"/>.</summary>
+    public Dictionary<string, LaunchOptions> LaunchOptionsAll() =>
+        Query("SELECT source, source_id, exe_path, args FROM launch_options",
+                r => (Key: $"{r.GetString(0)}:{r.GetString(1)}",
+                      Options: new LaunchOptions(Str(r, 2), Str(r, 3))))
+            .ToDictionary(x => x.Key, x => x.Options, StringComparer.Ordinal);
+
+    /// <summary>Stores the options, or drops the row when both fields are blank.</summary>
+    public void LaunchOptionsSet(GameSource source, string sourceId, LaunchOptions options)
+    {
+        var clean = options.Trimmed();
+        if (clean.IsEmpty)
+        {
+            LaunchOptionsClear(source, sourceId);
+            return;
+        }
+        Exec("""
+            INSERT INTO launch_options(source, source_id, exe_path, args, updated_utc)
+            VALUES(@s, @i, @e, @a, @u)
+            ON CONFLICT(source, source_id)
+            DO UPDATE SET exe_path=@e, args=@a, updated_utc=@u
+            """,
+            ("@s", source.ToString()), ("@i", sourceId),
+            ("@e", clean.ExePath), ("@a", clean.Args), ("@u", DateTime.UtcNow.ToString("o")));
+    }
+
+    public void LaunchOptionsClear(GameSource source, string sourceId) => Exec(
+        "DELETE FROM launch_options WHERE source=@s AND source_id=@i",
+        ("@s", source.ToString()), ("@i", sourceId));
 
     // ---- settings ----
 

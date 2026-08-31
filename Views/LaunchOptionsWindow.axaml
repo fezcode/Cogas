@@ -1,0 +1,74 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Cogas.Views.LaunchOptionsWindow"
+        Title="Launch Options"
+        Icon="/Assets/icon.png"
+        Width="660" Height="470"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        TransparencyLevelHint="Mica, AcrylicBlur, Blur"
+        Background="{DynamicResource Bg0}">
+  <Grid RowDefinitions="Auto,*,Auto" Margin="24,20">
+
+    <!-- Header -->
+    <StackPanel Grid.Row="0" Margin="0,0,0,16" Spacing="2">
+      <TextBlock Text="LAUNCH OPTIONS" Classes="eyebrow"/>
+      <TextBlock x:Name="HeaderTitle" Text="Game" Classes="h2"/>
+      <TextBlock x:Name="HeaderSubtitle" FontSize="12" Classes="muted" TextWrapping="Wrap"/>
+    </StackPanel>
+
+    <StackPanel Grid.Row="1" Spacing="12">
+
+      <!-- Parameters -->
+      <StackPanel Spacing="3">
+        <TextBlock Text="Parameters" FontSize="12" FontWeight="SemiBold"/>
+        <TextBox x:Name="ArgsBox" Watermark="e.g. -novid -high -windowed"
+                 FontFamily="Consolas, Cascadia Mono, monospace"/>
+        <TextBlock Text="Passed to the game every time you launch it from Cogas."
+                   FontSize="11" Classes="dim"/>
+      </StackPanel>
+
+      <!-- Executable -->
+      <StackPanel Spacing="3">
+        <TextBlock Text="Executable" FontSize="12" FontWeight="SemiBold"/>
+        <Grid ColumnDefinitions="*,Auto">
+          <ComboBox x:Name="ExeBox" HorizontalAlignment="Stretch"
+                    PlaceholderText="Use the platform launcher"/>
+          <Button Grid.Column="1" Classes="Modern" Content="Browse..." Click="OnBrowseExe" Margin="6,0,0,0"/>
+        </Grid>
+        <TextBlock x:Name="ExeHint" FontSize="11" Classes="dim" TextWrapping="Wrap"/>
+      </StackPanel>
+
+      <!-- What will actually happen -->
+      <Border Background="{DynamicResource SurfaceHover}" CornerRadius="6" Padding="12,10"
+              BorderBrush="{DynamicResource Line}" BorderThickness="1">
+        <StackPanel Spacing="4">
+          <TextBlock Text="ON LAUNCH" Classes="eyebrow"/>
+          <TextBlock x:Name="RouteText" FontSize="12" TextWrapping="Wrap"
+                     FontFamily="Consolas, Cascadia Mono, monospace"/>
+        </StackPanel>
+      </Border>
+
+      <!-- Warning shown only when the platform launcher gets bypassed -->
+      <Border x:Name="WarnBorder" Background="{DynamicResource SurfaceHover}" CornerRadius="6" Padding="12,10"
+              BorderBrush="{DynamicResource Gold}" BorderThickness="1" IsVisible="False">
+        <TextBlock x:Name="WarnText" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource Gold}"/>
+      </Border>
+
+      <!-- Error -->
+      <Border x:Name="ErrorBorder" Background="{DynamicResource RedMuted}" CornerRadius="4" Padding="10,6"
+              BorderBrush="{DynamicResource Red}" BorderThickness="1" IsVisible="False">
+        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource Red}" FontSize="12" FontWeight="SemiBold"/>
+      </Border>
+    </StackPanel>
+
+    <!-- Footer -->
+    <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" Margin="0,14,0,0">
+      <Button Grid.Column="0" Classes="Ghost" Content="Reset to defaults" Click="OnReset"/>
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+        <Button Classes="Modern" Content="Cancel" Click="OnCancel"/>
+        <Button Classes="Accent" Content="Save" Click="OnSave" IsDefault="True"/>
+      </StackPanel>
+    </Grid>
+  </Grid>
+</Window>

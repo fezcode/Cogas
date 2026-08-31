@@ -5,32 +5,40 @@ namespace Cogas.Services;
 
 public static class Launcher
 {
-    public static void Launch(GameEntry entry)
+    public static void Launch(GameEntry entry) => Launch(entry, null);
+
+    /// <summary>
+    /// Starts a game the way <see cref="LaunchPlan"/> says to. Every decision lives
+    /// there; this only carries it out.
+    /// </summary>
+    public static void Launch(GameEntry entry, LaunchOptions? options)
     {
-        if (entry.LaunchUri == null)
-            throw new InvalidOperationException($"{entry.Source.DisplayName()} offers no launch route for '{entry.Title}'.");
+        var plan = LaunchPlan.Resolve(entry, options)
+            ?? throw new InvalidOperationException(
+                $"{entry.Source.DisplayName()} offers no launch route for '{entry.Title}'.");
 
-        // Packaged apps are activated through the shell's AppsFolder rather than by
-        // path. It has no "://", so it needs its own branch: handing it to
-        // ProcessStartInfo directly would treat it as an executable and attach the
-        // install directory as a working directory, which activation rejects.
-        if (entry.LaunchUri.StartsWith("shell:", StringComparison.OrdinalIgnoreCase))
+        switch (plan.Kind)
         {
-            Process.Start(new ProcessStartInfo("explorer.exe", entry.LaunchUri) { UseShellExecute = true });
-            return;
-        }
+            // Packaged apps are activated through the shell's AppsFolder rather than by
+            // path. It has no "://", so it needs its own branch: handing it to
+            // ProcessStartInfo directly would treat it as an executable and attach the
+            // install directory as a working directory, which activation rejects.
+            case LaunchKind.ShellApp:
+                Process.Start(new ProcessStartInfo("explorer.exe", plan.Target) { UseShellExecute = true });
+                return;
 
-        if (entry.LaunchUri.Contains("://"))
-        {
-            Process.Start(new ProcessStartInfo(entry.LaunchUri) { UseShellExecute = true });
-            return;
-        }
+            case LaunchKind.Protocol:
+                Process.Start(new ProcessStartInfo(plan.Target) { UseShellExecute = true });
+                return;
 
-        var psi = new ProcessStartInfo(entry.LaunchUri) { UseShellExecute = true };
-        if (entry.LaunchArgs != null) psi.Arguments = entry.LaunchArgs;
-        var dir = entry.InstallDir;
-        if (dir != null && Directory.Exists(dir)) psi.WorkingDirectory = dir;
-        Process.Start(psi);
+            default:
+                var psi = new ProcessStartInfo(plan.Target) { UseShellExecute = true };
+                if (plan.Args != null) psi.Arguments = plan.Args;
+                if (plan.WorkingDir != null && Directory.Exists(plan.WorkingDir))
+                    psi.WorkingDirectory = plan.WorkingDir;
+                Process.Start(psi);
+                return;
+        }
     }
 
     public static void OpenUrl(string url) =>

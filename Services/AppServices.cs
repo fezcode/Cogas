@@ -1,4 +1,4 @@
-using Cogas.Providers;
+﻿using Cogas.Providers;
 
 namespace Cogas.Services;
 
@@ -21,6 +21,7 @@ public sealed class AppServices
     public AchievementService Achievements { get; }
     public PlayHistoryService PlayHistory { get; }
     public SessionTracker Sessions { get; }
+    public LaunchOptionsService LaunchOptions { get; }
     public IReadOnlyList<IGameProvider> Providers { get; }
 
     /// <summary>Folder holding the SQLite database and the cover-art cache.</summary>
@@ -50,6 +51,7 @@ public sealed class AppServices
         Collections = new CollectionService(Db);
         PlayHistory = new PlayHistoryService(Db);
         Sessions = new SessionTracker(Db);
+        LaunchOptions = new LaunchOptionsService(Db);
 
         var reg = new WindowsRegistryReader();
         var steam = Steam = new SteamWebApi();
