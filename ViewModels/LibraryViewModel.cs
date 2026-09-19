@@ -748,13 +748,27 @@ public sealed class LibraryViewModel : ViewModelBase
             var steamGames = _all
                 .SelectMany(g => g.Item.Entries)
                 .Where(e => e.Source == GameSource.Steam)
-                .Select(e => (e.SourceId, e.Title));
+                .Select(e => (e.SourceId, e.Title))
+                .ToList();
+
+            // The import reports only what it newly filed, so a count of zero no
+            // longer tells two very different situations apart: none of these games
+            // are in the library, or all of them were imported already. How much of
+            // what Steam files the library actually holds separates them.
+            var scanned = steamGames.Select(g => g.SourceId).ToHashSet(StringComparer.Ordinal);
+            var matched = merged.Values
+                .SelectMany(ids => ids)
+                .Distinct(StringComparer.Ordinal)
+                .Count(scanned.Contains);
 
             var added = _services.Collections.ImportSteamCategories(merged, steamGames);
             ReloadCollections();
-            Status = added == 0
+            Status = matched == 0
                 ? "No Steam categories matched games in your library."
-                : $"Imported {merged.Count} Steam {(merged.Count == 1 ? "category" : "categories")}.";
+                : added == 0
+                    ? "Your Steam categories were already up to date here."
+                    : $"Imported {merged.Count} Steam " +
+                      $"{(merged.Count == 1 ? "category" : "categories")} · {added} added.";
         }
         catch (Exception ex)
         {

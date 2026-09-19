@@ -1,4 +1,4 @@
-using Cogas.Models;
+﻿using Cogas.Models;
 using Microsoft.Data.Sqlite;
 
 namespace Cogas.Services;
@@ -541,6 +541,33 @@ public sealed class Db
     public void CollectionAddGame(long id, string titleNorm) => Exec(
         "INSERT OR IGNORE INTO collection_games(collection_id, title_norm, added_utc) VALUES(@i, @t, @d)",
         ("@i", id), ("@t", titleNorm), ("@d", DateTime.UtcNow.ToString("o")));
+
+    /// <summary>
+    /// Files many games at once, under one transaction and one prepared statement.
+    /// A first Steam import writes a few hundred memberships, and committing each on
+    /// its own is the difference between a visible freeze and no wait at all.
+    /// </summary>
+    public void CollectionAddGames(IReadOnlyCollection<(long CollectionId, string TitleNorm)> rows)
+    {
+        if (rows.Count == 0) return;
+
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText =
+            "INSERT OR IGNORE INTO collection_games(collection_id, title_norm, added_utc) VALUES(@i, @t, @d)";
+        var id = cmd.Parameters.Add("@i", SqliteType.Integer);
+        var title = cmd.Parameters.Add("@t", SqliteType.Text);
+        cmd.Parameters.AddWithValue("@d", DateTime.UtcNow.ToString("o"));
+
+        foreach (var (collectionId, titleNorm) in rows)
+        {
+            id.Value = collectionId;
+            title.Value = titleNorm;
+            cmd.ExecuteNonQuery();
+        }
+        tx.Commit();
+    }
 
     public void CollectionRemoveGame(long id, string titleNorm) => Exec(
         "DELETE FROM collection_games WHERE collection_id=@i AND title_norm=@t",

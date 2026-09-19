@@ -1,4 +1,4 @@
-using Cogas.Services;
+﻿using Cogas.Services;
 using Xunit;
 
 namespace Cogas.Tests;
@@ -208,6 +208,43 @@ public sealed class CollectionTests : IDisposable
         _collections.ImportSteamCategories(cats, games);
 
         Assert.Single(_collections.All());
+        Assert.Equal(1, _collections.All().Single().Count);
+    }
+
+    // The count drives what the import button reports, so it has to mean "newly
+    // filed". Counting every membership Steam lists makes a repeat import claim it
+    // imported the whole library again — and writes every row a second time.
+    [Fact]
+    public void ReimportingCountsOnlyWhatIsNew()
+    {
+        var cats = new Dictionary<string, List<string>> { ["Backlog"] = new() { "620", "292030" } };
+        var games = new[] { ("620", "Portal 2"), ("292030", "The Witcher 3") };
+
+        Assert.Equal(2, _collections.ImportSteamCategories(cats, games));
+        Assert.Equal(0, _collections.ImportSteamCategories(cats, games));
+    }
+
+    [Fact]
+    public void AMembershipTheUserMadeByHandIsNotCountedAsImported()
+    {
+        var c = _collections.Create("Backlog");
+        _collections.Add(c.Id, "Portal 2");
+
+        Assert.Equal(0, _collections.ImportSteamCategories(
+            new Dictionary<string, List<string>> { ["Backlog"] = new() { "620" } },
+            new[] { ("620", "Portal 2") }));
+        Assert.Equal(1, _collections.All().Single().Count);
+    }
+
+    // Two appids can normalize to one title (a game and its demo, a regional SKU).
+    // The second is already filed by the time it comes round, so it is not new.
+    [Fact]
+    public void TwoAppIdsForOneTitleAreOneMembership()
+    {
+        var cats = new Dictionary<string, List<string>> { ["Backlog"] = new() { "620", "621" } };
+
+        Assert.Equal(1, _collections.ImportSteamCategories(
+            cats, new[] { ("620", "Portal 2"), ("621", "portal 2") }));
         Assert.Equal(1, _collections.All().Single().Count);
     }
 

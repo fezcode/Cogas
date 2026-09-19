@@ -1,4 +1,4 @@
-using Cogas.Models;
+﻿using Cogas.Models;
 
 namespace Cogas.Services;
 
@@ -61,6 +61,10 @@ public sealed class CollectionService
     ///
     /// Steam files games by appid while collections key on normalized title, so a game
     /// Cogas has not scanned yet is skipped — it has no title to key on.
+    ///
+    /// Returns the memberships this run actually created. Re-importing is the common
+    /// case, so what is already filed is read once up front: nothing is rewritten, and
+    /// the count means "new" rather than "seen".
     /// </summary>
     public int ImportSteamCategories(
         IReadOnlyDictionary<string, List<string>> categories,
@@ -70,7 +74,8 @@ public sealed class CollectionService
         foreach (var (appId, title) in steamGames) titleByAppId[appId] = title;
 
         var existing = All().ToDictionary(c => c.Name, c => c.Id, StringComparer.OrdinalIgnoreCase);
-        var added = 0;
+        var filed = Memberships();
+        var fresh = new List<(long CollectionId, string TitleNorm)>();
 
         foreach (var (name, appIds) in categories)
         {
@@ -86,13 +91,18 @@ public sealed class CollectionService
                 existing[name] = id;
             }
 
+            if (!filed.TryGetValue(id, out var already))
+                filed[id] = already = new HashSet<string>(StringComparer.Ordinal);
+
+            // Add() to the set as well as the list: two appids can normalize to one
+            // title, and the second is already accounted for by the time it arrives.
             foreach (var title in titles)
-            {
-                Add(id, title);
-                added++;
-            }
+                if (already.Add(KeyFor(title)))
+                    fresh.Add((id, KeyFor(title)));
         }
-        return added;
+
+        _db.CollectionAddGames(fresh);
+        return fresh.Count;
     }
 
     static string Clean(string name)
