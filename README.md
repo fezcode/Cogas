@@ -80,3 +80,10 @@ Cogas leans on [IsThereAnyDeal](https://isthereanydeal.com), the [Steam Web API]
 ## License
 
 MIT
+
+## Application icon
+
+The icon design lives in `tools/make-icon.py`. Run `python tools/make-icon.py`
+with Python, Pillow and a C compiler (`gcc`, or set `CC`) to regenerate the SVG,
+PNG previews and seven-resolution Windows ICO. The app embeds these assets, so
+icon generation tools are only needed when changing the design.
