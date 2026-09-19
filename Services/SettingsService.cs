@@ -98,6 +98,17 @@ public sealed class SettingsService
         set => Set("recent_expanded", value ? "1" : "0");
     }
 
+    /// <summary>
+    /// How wide the sidebar is, in pixels, or null when it has never been dragged.
+    /// MainWindowViewModel owns the default and the bounds it is clamped to.
+    /// </summary>
+    public double? SidebarWidth
+    {
+        get => double.TryParse(Get("sidebar_width"), NumberStyles.Float,
+            CultureInfo.InvariantCulture, out var w) ? w : null;
+        set => Set("sidebar_width", value?.ToString("0.##", CultureInfo.InvariantCulture));
+    }
+
     /// <summary>Whether the sidebar's collections list is expanded.</summary>
     public bool CollectionsExpanded
     {

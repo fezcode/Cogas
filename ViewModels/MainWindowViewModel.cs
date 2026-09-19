@@ -141,6 +141,35 @@ public sealed class MainWindowViewModel : ViewModelBase
         private set => this.RaiseAndSetIfChanged(ref _hasRecentlyPlayed, value);
     }
 
+    // ---- sidebar width ----
+    //
+    // The sidebar is a fixed pixel column so the nav labels never reflow, but which
+    // pixel is the reader's call: long collection names want more room, a small
+    // screen wants less. The bounds keep it from swallowing the content canvas or
+    // shrinking past the widest nav label.
+
+    public const double SidebarDefaultWidth = 240;
+    public const double SidebarMinWidth = 200;
+    public const double SidebarMaxWidth = 460;
+
+    double _sidebarWidth = SidebarDefaultWidth;
+    /// <summary>Sidebar width in pixels, remembered between runs.</summary>
+    public double SidebarWidth
+    {
+        get => _sidebarWidth;
+        set
+        {
+            var clamped = ClampSidebar(value);
+            this.RaiseAndSetIfChanged(ref _sidebarWidth, clamped);
+            _services.Settings.SidebarWidth = clamped;
+        }
+    }
+
+    /// <summary>A width from settings or a drag, brought inside the bounds. A stored
+    /// value can predate a change to them, and a drag can hand back NaN mid-layout.</summary>
+    public static double ClampSidebar(double width) =>
+        double.IsFinite(width) ? Math.Clamp(width, SidebarMinWidth, SidebarMaxWidth) : SidebarDefaultWidth;
+
     bool _recentExpanded = true;
     public bool RecentExpanded
     {
@@ -299,6 +328,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         Library.CollectionsChanged += () => HasCollections = Library.Collections.Count > 0;
         Library.RecentlyPlayedChanged += () => HasRecentlyPlayed = Library.HasRecentlyPlayed;
 
+        _sidebarWidth = ClampSidebar(services.Settings.SidebarWidth ?? SidebarDefaultWidth);
         _recentExpanded = services.Settings.RecentExpanded;
         ToggleRecentCommand = ReactiveCommand.Create(() => { RecentExpanded = !RecentExpanded; });
         OpenRecentCommand = ReactiveCommand.Create<GameItemViewModel>(game =>

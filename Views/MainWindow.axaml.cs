@@ -1,8 +1,9 @@
-using System;
+﻿using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Cogas.ViewModels;
 
 namespace Cogas.Views;
 
@@ -22,6 +23,38 @@ public partial class MainWindow : Window
                 root.Margin = state == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
             }
         });
+
+        // The view model is attached after the constructor runs, so the remembered
+        // sidebar width has to be applied when it arrives rather than here.
+        DataContextChanged += (_, _) => ApplySidebarWidth();
+    }
+
+    ColumnDefinition? SidebarColumn =>
+        this.FindControl<Grid>("RootGrid") is { ColumnDefinitions.Count: > 0 } root
+            ? root.ColumnDefinitions[0]
+            : null;
+
+    /// <summary>Sizes the sidebar column from settings and hands the splitter its bounds.</summary>
+    private void ApplySidebarWidth()
+    {
+        if (DataContext is not MainWindowViewModel vm || SidebarColumn is not { } column) return;
+
+        column.MinWidth = MainWindowViewModel.SidebarMinWidth;
+        column.MaxWidth = MainWindowViewModel.SidebarMaxWidth;
+        column.Width = new GridLength(vm.SidebarWidth, GridUnitType.Pixel);
+    }
+
+    /// <summary>Remembers where the drag left the sidebar. The splitter writes an
+    /// absolute width into the column, which is the value worth keeping.</summary>
+    private void OnSidebarResized(object? sender, VectorEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm || SidebarColumn is not { } column) return;
+        if (!column.Width.IsAbsolute) return;
+
+        vm.SidebarWidth = column.Width.Value;
+        // The view model clamps; if it disagreed with the drag, the column follows it.
+        if (Math.Abs(vm.SidebarWidth - column.Width.Value) > 0.5)
+            column.Width = new GridLength(vm.SidebarWidth, GridUnitType.Pixel);
     }
 
     private void OnTitleBarPointerPressed(object? sender, PointerPressedEventArgs e)

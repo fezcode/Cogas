@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui"
+﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Cogas.ViewModels"
         xmlns:am="using:Avalonia.Media"
@@ -24,6 +24,9 @@
     <!-- Dynamic Theme Outer Shell Backdrop -->
     <Border Background="{DynamicResource BgSidebar}"/>
 
+    <!-- The sidebar column's width, min and max are all set from MainWindowViewModel
+         in code-behind, so the remembered width and the bounds a drag is held to have
+         one owner. The literal here is only what the designer previews. -->
     <Grid x:Name="RootGrid" ColumnDefinitions="240,*">
       
       <!-- ========================================================= -->
@@ -356,6 +359,20 @@
           <ContentControl Grid.Row="1" Content="{Binding Current}"/>
         </Grid>
       </Border>
+
+      <!-- Sidebar resize grip. A transparent strip laid over the content canvas's
+           left edge rather than a column of its own: the sidebar keeps its flush
+           join with the canvas, and the 6px it covers is that canvas's rounded
+           border, never anything clickable. Last child so it hit-tests above it. -->
+      <GridSplitter Grid.Column="1"
+                    Width="6"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Stretch"
+                    Background="Transparent"
+                    ResizeDirection="Columns"
+                    ResizeBehavior="PreviousAndCurrent"
+                    Cursor="SizeWestEast"
+                    DragCompleted="OnSidebarResized"/>
     </Grid>
 
     <!-- ========================================================= -->
