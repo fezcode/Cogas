@@ -6,6 +6,8 @@
 
 Built with **Avalonia UI** and **C#**.
 
+![The unified library: 928 games, 84 installed, critic scores on the cover art](Assets/library.png)
+
 ## Features
 
 - **Unified library** — scans every launcher's local installs (registry, Valve KeyValues manifests, Epic `.item` files, Game Pass folders, MSIX packages) and shows one cover grid. A game owned on several stores merges into a single entry carrying each platform's mark.
