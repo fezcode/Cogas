@@ -1,6 +1,7 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Cogas.ViewModels"
+        xmlns:svc="using:Cogas.Services"
         xmlns:am="using:Avalonia.Media"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -335,9 +336,13 @@
                         Margin="0,0,14,0"
                         ToolTip.Tip="{Binding SyncTooltip}">
                   <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Ellipse Width="6" Height="6" Fill="{DynamicResource Green}" VerticalAlignment="Center"/>
+                    <!-- Amber while a scan or a startup phase is running, green when
+                         everything has settled. -->
+                    <Ellipse Width="6" Height="6" VerticalAlignment="Center"
+                             Classes="syncdot" Classes.busy="{Binding IsSyncing}"/>
                     <TextBlock Text="{Binding SyncLabel}" FontSize="11" FontWeight="SemiBold"
-                               Classes="muted" VerticalAlignment="Center"/>
+                               Classes="muted" VerticalAlignment="Center"
+                               MaxWidth="180" TextTrimming="CharacterEllipsis"/>
                   </StackPanel>
                 </Border>
 
@@ -620,6 +625,39 @@
           </Border>
         </Grid>
       </Border>
+    </Border>
+
+    <!-- ========================================================= -->
+    <!-- STARTUP OVERLAY                                           -->
+    <!-- ========================================================= -->
+    <!-- Up from the moment the window appears until the first scan settles. Its
+         DataContext is the StartupStatus, set in code-behind, because the window's
+         own context is deliberately empty until the view models are built. -->
+    <Border x:Name="StartupOverlay" x:DataType="svc:StartupStatus"
+            Background="{DynamicResource Bg0}"
+            IsVisible="{Binding IsStarting}"
+            IsHitTestVisible="False">
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                  Spacing="18" Width="340">
+
+        <TextBlock Text="COGAS" FontSize="28" FontWeight="Bold" LetterSpacing="6"
+                   HorizontalAlignment="Center" Foreground="{DynamicResource Text}"/>
+
+        <TextBlock Text="{Binding Phase}" FontSize="13" FontWeight="SemiBold"
+                   HorizontalAlignment="Center" TextAlignment="Center"
+                   Foreground="{DynamicResource Muted}"/>
+
+        <ProgressBar Height="3" MinWidth="0"
+                     IsIndeterminate="{Binding !IsDeterminate}"
+                     Value="{Binding Progress}" Maximum="100"
+                     Foreground="{DynamicResource Cyan}"
+                     Background="{DynamicResource SurfaceHover}"/>
+
+        <TextBlock Text="{Binding Detail}" FontSize="11"
+                   HorizontalAlignment="Center" TextAlignment="Center"
+                   TextTrimming="CharacterEllipsis"
+                   Foreground="{DynamicResource Dim}"/>
+      </StackPanel>
     </Border>
   </Panel>
 </Window>

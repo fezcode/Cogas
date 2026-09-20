@@ -33,7 +33,16 @@ public sealed class LibraryService
         _epic = epic;
     }
 
-    public async Task<List<LibraryItem>> ScanAsync(Action<string>? warn = null)
+    /// <summary>How many platforms a scan will visit, for a determinate progress bar.</summary>
+    public int PlatformCount => _providers.Count;
+
+    /// <param name="warn">Receives one message per provider that failed.</param>
+    /// <param name="progress">
+    /// Called as each platform finishes, with its display name. Providers run
+    /// concurrently, so this fires from arbitrary threads and in no fixed order.
+    /// </param>
+    public async Task<List<LibraryItem>> ScanAsync(
+        Action<string>? warn = null, Action<string>? progress = null)
     {
         var all = new List<GameEntry>();
         var scans = _providers.Select(async p =>
@@ -46,6 +55,10 @@ public sealed class LibraryService
             {
                 warn?.Invoke($"{p.Source.DisplayName()} scan failed: {ex.Message}");
                 return new List<GameEntry>();
+            }
+            finally
+            {
+                progress?.Invoke(p.Source.DisplayName());
             }
         }).ToList();
 

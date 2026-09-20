@@ -136,25 +136,6 @@ public ReactiveCommand<Unit, Unit> OpenSteamDbCommand { get; }
     {
         Item = item;
         Initials = MakeInitials(item.Title);
-        
-        var primarySource = item.Entries.Count > 0 ? item.Entries[0].Source : GameSource.Custom;
-        var baseColor = Color.Parse(primarySource.TileColor());
-        var darkColor = Color.FromArgb(255, (byte)(baseColor.R * 0.35), (byte)(baseColor.G * 0.35), (byte)(baseColor.B * 0.35));
-        
-        TileBrush = new LinearGradientBrush
-        {
-            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-            EndPoint = new RelativePoint(0.7, 1.0, RelativeUnit.Relative),
-            GradientStops = new GradientStops
-            {
-                new GradientStop(baseColor, 0.0),
-                new GradientStop(darkColor, 1.0)
-            }
-        };
-        DotBrushes = item.Sources
-            .Select(s => new SolidColorBrush(Color.Parse(s.DotColor())))
-            .ToList();
-        EntryLines = item.Entries.Select(e => new GameEntryLineViewModel(e)).ToList();
 
         OpenStoreClientCommand = ReactiveCommand.Create(() =>
         {
@@ -206,9 +187,49 @@ public ReactiveCommand<Unit, Unit> OpenSteamDbCommand { get; }
     }
     public string Subtitle => Installed ? (string.IsNullOrEmpty(SizeText) ? "Ready to play" : SizeText) : "Cloud library";
     public string Initials { get; }
-    public IBrush TileBrush { get; }
-    public List<SolidColorBrush> DotBrushes { get; }
-    public List<GameEntryLineViewModel> EntryLines { get; }
+
+    // Brushes and entry lines are built on first read rather than in the
+    // constructor, for two reasons. Avalonia brushes derive from Animatable, which
+    // refuses to be constructed off the UI thread, and the library is now built on
+    // a worker thread. And they are pure decoration: of a thousand games the grid
+    // draws a screenful at a time, and the entry lines belong to the one selected
+    // game, so building them all up front cost thousands of allocations that were
+    // never drawn. Every reader is a binding, so every read is on the UI thread.
+
+    IBrush? _tileBrush;
+    /// <summary>The platform-colored gradient behind a game with no cover art.</summary>
+    public IBrush TileBrush => _tileBrush ??= BuildTileBrush();
+
+    IBrush BuildTileBrush()
+    {
+        var primarySource = Item.Entries.Count > 0 ? Item.Entries[0].Source : GameSource.Custom;
+        var baseColor = Color.Parse(primarySource.TileColor());
+        var darkColor = Color.FromArgb(
+            255, (byte)(baseColor.R * 0.35), (byte)(baseColor.G * 0.35), (byte)(baseColor.B * 0.35));
+
+        return new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(0.7, 1.0, RelativeUnit.Relative),
+            GradientStops = new GradientStops
+            {
+                new GradientStop(baseColor, 0.0),
+                new GradientStop(darkColor, 1.0)
+            }
+        };
+    }
+
+    List<SolidColorBrush>? _dotBrushes;
+    /// <summary>One dot per storefront the game was found on.</summary>
+    public List<SolidColorBrush> DotBrushes => _dotBrushes ??= Item.Sources
+        .Select(s => new SolidColorBrush(Color.Parse(s.DotColor())))
+        .ToList();
+
+    List<GameEntryLineViewModel>? _entryLines;
+    /// <summary>One line per storefront entry, for the details pane.</summary>
+    public List<GameEntryLineViewModel> EntryLines =>
+        _entryLines ??= Item.Entries.Select(e => new GameEntryLineViewModel(e)).ToList();
+
     public bool IsCustom => Item.Entries.Count == 1 && Item.Entries[0].Source == GameSource.Custom;
 
     // ---- launch parameters ----

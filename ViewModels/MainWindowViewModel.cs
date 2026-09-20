@@ -57,6 +57,20 @@ public sealed class MainWindowViewModel : ViewModelBase
         private set => this.RaiseAndSetIfChanged(ref _syncLabel, value);
     }
 
+    bool _isSyncing = true;
+    /// <summary>Turns the pill's dot amber while Cogas is working, green when idle.</summary>
+    public bool IsSyncing
+    {
+        get => _isSyncing;
+        private set => this.RaiseAndSetIfChanged(ref _isSyncing, value);
+    }
+
+    /// <summary>
+    /// What Cogas is doing right now, shared with the startup overlay and the
+    /// library's progress row so all three always agree.
+    /// </summary>
+    public StartupStatus Startup { get; }
+
     // The label is relative ("4 minutes ago"), so it has to be recomputed as time
     // passes — without this it froze at whatever it said when the scan finished,
     // which meant it read "just now" for the whole session.
@@ -66,7 +80,16 @@ public sealed class MainWindowViewModel : ViewModelBase
     {
         var games = _services.Settings.LastLibraryScanUtc;
         var scores = _services.Settings.LastScoreSyncUtc;
-        SyncLabel = games == null ? "Scanning" : RelativeTime.Describe(games);
+
+        // While anything is running the pill reports the phase; the rest of the time
+        // it goes back to saying how long ago the last scan was.
+        IsSyncing = Startup.IsBusy;
+        // The phase only. The pill sits beside the window controls and has no room
+        // for a game title; the library's own progress row carries the detail.
+        SyncLabel = Startup.IsBusy
+            ? Startup.Phase
+            : games == null ? "Never scanned" : RelativeTime.Describe(games);
+
         SyncTooltip =
             $"Games synced {RelativeTime.DescribeWithExact(games, "never")}\n" +
             $"Scores synced {RelativeTime.DescribeWithExact(scores, "never")}\n\n" +
@@ -300,10 +323,11 @@ public sealed class MainWindowViewModel : ViewModelBase
         private set => this.RaiseAndSetIfChanged(ref _librarySummary, value);
     }
 
-    public MainWindowViewModel(AppServices services)
+    public MainWindowViewModel(AppServices services, StartupStatus startup)
     {
         _services = services;
-        Library = new LibraryViewModel(services);
+        Startup = startup;
+        Library = new LibraryViewModel(services, startup);
         Store = new StoreViewModel(services, GoToSettings, CheckSteamOwnership);
         Deals = new DealsViewModel(services, GoToSettings, ViewSteamApp);
         Wishlist = new WishlistViewModel(services, ViewSteamApp);
@@ -438,12 +462,18 @@ public sealed class MainWindowViewModel : ViewModelBase
             this.RaiseAndSetIfChanged(ref _selectedNav, settingsNav, nameof(SelectedNav));
         });
 
+        // Every phase change repaints the pill. The handler arrives on the UI
+        // thread: StartupStatus marshals its notifications there.
+        Startup.PropertyChanged += (_, _) => RefreshSyncText();
+
         RefreshSyncText();
         _syncClock = new DispatcherTimer(
             TimeSpan.FromSeconds(30), DispatcherPriority.Background, (_, _) => RefreshSyncText());
         _syncClock.Start();
 
-        _ = Library.RescanAsync(); // initial scan; errors land in the status bar
+        // The first scan is not started here: App.BootAsync owns the launch
+        // sequence and runs it once the window is up and this view model is attached.
+        StartupTrace.Mark("  MainWindowViewModel ctor done");
     }
 
     public void GoToSettings() => SelectedNav = NavItems.First(n => n.Vm == Settings);

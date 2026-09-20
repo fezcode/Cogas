@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Collections.Concurrent;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -12,10 +13,28 @@ public sealed class SettingsService
 {
     readonly Db _db;
 
-    public SettingsService(Db db) => _db = db;
+    // Settings are a single small key/value table read dozens of times during
+    // startup — once per property, each opening its own connection. Holding the
+    // whole table in memory turns those reads into dictionary lookups; writes still
+    // go straight through to the database, so the cache can never drift from it.
+    //
+    // Concurrent because the scan writes its timestamp from a worker thread while
+    // the window reads settings on the UI thread.
+    readonly ConcurrentDictionary<string, string?> _cache;
 
-    public string? Get(string key) => _db.SettingGet(key);
-    public void Set(string key, string? value) => _db.SettingSet(key, value);
+    public SettingsService(Db db)
+    {
+        _db = db;
+        _cache = new ConcurrentDictionary<string, string?>(db.SettingsAll(), StringComparer.Ordinal);
+    }
+
+    public string? Get(string key) => _cache.TryGetValue(key, out var v) ? v : null;
+
+    public void Set(string key, string? value)
+    {
+        _db.SettingSet(key, value);
+        _cache[key] = value;
+    }
 
     public string? GetSecret(string key)
     {

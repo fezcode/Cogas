@@ -39,7 +39,7 @@ public sealed class AppServices
 
         MigrateLegacyData(DataDir);
 
-        Db = new Db(Path.Combine(DataDir, "cogas.db"));
+        Db = StartupTrace.Time("  new Db (open + schema)", () => new Db(Path.Combine(DataDir, "cogas.db")));
         Settings = new SettingsService(Db);
         Covers = new CoverCache(CoverDir, Db.CoverImageGet);
         Reviews = new ReviewService(Db, Settings, new WikidataScores());

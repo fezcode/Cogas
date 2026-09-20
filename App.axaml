@@ -280,6 +280,33 @@
             <Setter Property="TextElement.Foreground" Value="{DynamicResource Text}"/>
         </Style>
 
+        <!-- The clear button that sits inside the library's filter pill. Sized to
+             the pill rather than to the toolbar, and colored from it. -->
+        <Style Selector="Button.PillClear">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Width" Value="15"/>
+            <Setter Property="Height" Value="15"/>
+            <Setter Property="Margin" Value="1,0,-3,0"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.12"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.PillClear:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Cyan}"/>
+        </Style>
+        <Style Selector="Button.PillClear:pointerover PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource Bg0}"/>
+        </Style>
+
         <!-- Danger Button -->
         <Style Selector="Button.Danger">
             <Setter Property="Background" Value="{DynamicResource RedMuted}"/>
@@ -548,6 +575,15 @@
         <Style Selector="TextBlock.dim">
             <Setter Property="Foreground" Value="{DynamicResource Dim}"/>
         </Style>
+        <!-- The top-bar sync dot. Green once everything has settled, amber while a
+             startup phase or a rescan is still running. -->
+        <Style Selector="Ellipse.syncdot">
+            <Setter Property="Fill" Value="{DynamicResource Green}"/>
+        </Style>
+        <Style Selector="Ellipse.syncdot.busy">
+            <Setter Property="Fill" Value="{DynamicResource Gold}"/>
+        </Style>
+
         <Style Selector="TextBlock.eyebrow">
             <Setter Property="FontSize" Value="10.5"/>
             <Setter Property="FontWeight" Value="Bold"/>

@@ -29,6 +29,14 @@ public partial class MainWindow : Window
         DataContextChanged += (_, _) => ApplySidebarWidth();
     }
 
+    /// <summary>
+    /// Points the startup overlay at the shared status object. The window's own
+    /// DataContext stays empty until the view models are built, so the overlay
+    /// cannot inherit it and is given its own.
+    /// </summary>
+    public void ShowStartupStatus(Cogas.Services.StartupStatus status) =>
+        StartupOverlay.DataContext = status;
+
     ColumnDefinition? SidebarColumn =>
         this.FindControl<Grid>("RootGrid") is { ColumnDefinitions.Count: > 0 } root
             ? root.ColumnDefinitions[0]

@@ -231,9 +231,8 @@ public sealed class SettingsViewModel : ViewModelBase
         var version = typeof(SettingsViewModel).Assembly.GetName().Version;
         VersionText = $"Cogas v{version?.ToString(3) ?? "dev"}";
 
-        // Initial apply of saved theme & font
-        ThemeManager.ApplyTheme(_selectedTheme);
-        ThemeManager.ApplyFont(_selectedFont);
+        // The saved theme and font are applied by App.BootAsync, before the window
+        // has any content to repaint; Save and Revert apply their own.
 
         SaveCommand = ReactiveCommand.Create(Save);
         CancelCommand = ReactiveCommand.Create(Revert);
@@ -253,35 +252,59 @@ public sealed class SettingsViewModel : ViewModelBase
         CopyDataPathCommand = ReactiveCommand.CreateFromTask(CopyDataPathAsync);
         ClearScoreCacheCommand = ReactiveCommand.Create(ClearScoreCache);
 
-        RefreshStorageSummary();
+        // Deliberately not measuring the cache here: it walks every file in the
+        // cover folder, and this constructor runs on the launch path. Navigate()
+        // refreshes the summary when the page is actually opened.
+        RefreshTimestamps();
     }
 
     // ---- local data ----
 
+    /// <summary>
+    /// Measures the database and the cover cache. The cache can hold thousands of
+    /// files, so the walk happens on a worker thread and the summary fills in a
+    /// moment after the page opens rather than holding it up.
+    /// </summary>
     public void RefreshStorageSummary()
+    {
+        RefreshTimestamps();
+        StorageSummary = "Measuring...";
+        _ = MeasureStorageAsync();
+    }
+
+    async Task MeasureStorageAsync()
     {
         try
         {
-            var db = new FileInfo(DbFilePath);
-            var dbSize = db.Exists ? db.Length : 0;
-            long coverSize = 0;
-            var covers = 0;
-            var coverDir = new DirectoryInfo(_services.CoverDir);
-            if (coverDir.Exists)
+            var dbPath = DbFilePath;
+            var coverPath = _services.CoverDir;
+            StorageSummary = await Task.Run(() =>
             {
-                foreach (var f in coverDir.EnumerateFiles())
+                var db = new FileInfo(dbPath);
+                var dbSize = db.Exists ? db.Length : 0;
+                long coverSize = 0;
+                var covers = 0;
+                var coverDir = new DirectoryInfo(coverPath);
+                if (coverDir.Exists)
                 {
-                    coverSize += f.Length;
-                    covers++;
+                    foreach (var f in coverDir.EnumerateFiles())
+                    {
+                        coverSize += f.Length;
+                        covers++;
+                    }
                 }
-            }
-            StorageSummary = $"Database {Size(dbSize)}  ·  {covers} cached covers ({Size(coverSize)})";
+                return $"Database {Size(dbSize)}  ·  {covers} cached covers ({Size(coverSize)})";
+            });
         }
         catch (Exception ex)
         {
             StorageSummary = "Could not measure the cache: " + ex.Message;
         }
+    }
 
+    /// <summary>The two "last done" lines, which cost nothing to work out.</summary>
+    void RefreshTimestamps()
+    {
         LastLibraryScanText = RelativeTime.DescribeWithExact(
             _services.Settings.LastLibraryScanUtc, "not scanned yet");
         LastScoreSyncText = RelativeTime.DescribeWithExact(

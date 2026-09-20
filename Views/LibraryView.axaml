@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cogas.ViewModels"
+             xmlns:svc="using:Cogas.Services"
              xmlns:am="using:Avalonia.Media"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -18,7 +19,25 @@
             BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,0,0,1"
             Padding="24,14,24,14">
       <StackPanel Spacing="10">
-        
+
+        <!-- What the scan is doing, and how far through the platforms it is. Takes
+             no room at all once everything has settled. -->
+        <Grid ColumnDefinitions="*,Auto"
+              DataContext="{Binding Startup}" x:DataType="svc:StartupStatus"
+              IsVisible="{Binding IsBusy}">
+          <StackPanel Spacing="5">
+            <TextBlock Text="{Binding Label}" FontSize="11" FontWeight="SemiBold"
+                       Classes="muted" TextTrimming="CharacterEllipsis"/>
+            <ProgressBar Height="3" MinWidth="0"
+                         IsIndeterminate="{Binding !IsDeterminate}"
+                         Value="{Binding Progress}" Maximum="100"
+                         Foreground="{DynamicResource Cyan}"
+                         Background="{DynamicResource SurfaceHover}"/>
+          </StackPanel>
+          <TextBlock Grid.Column="1" Text="{Binding CountText}" FontSize="11" Classes="dim"
+                     Margin="12,0,0,0" VerticalAlignment="Center"/>
+        </Grid>
+
         <!-- Row 1: Page Title, Live Counter & Action Buttons -->
         <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
           <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
@@ -39,6 +58,15 @@
                           Foreground="{DynamicResource Cyan}" VerticalAlignment="Center"/>
                 <TextBlock Text="{Binding FilterText}" FontSize="11" FontWeight="SemiBold"
                            Classes="cyan" VerticalAlignment="Center"/>
+
+                <!-- Drops every narrowing at once. It belongs inside the pill
+                     because the pill is the thing it undoes; the collection banner
+                     keeps its own "Show all games" for clearing just that. -->
+                <Button Classes="PillClear" Command="{Binding ClearFiltersCommand}"
+                        ToolTip.Tip="Clear all filters">
+                  <PathIcon Data="{StaticResource IconClose}" Width="8" Height="8"
+                            Foreground="{DynamicResource Cyan}"/>
+                </Button>
               </StackPanel>
             </Border>
 

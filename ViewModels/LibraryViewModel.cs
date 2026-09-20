@@ -12,6 +12,7 @@ namespace Cogas.ViewModels;
 public sealed class LibraryViewModel : ViewModelBase
 {
     readonly AppServices _services;
+    readonly StartupStatus _startup;
     List<GameItemViewModel> _all = new();
 
     // The cover grids wrap, and a wrapping panel cannot virtualize, so every game in
@@ -47,12 +48,18 @@ public sealed class LibraryViewModel : ViewModelBase
 
     const int RecentlyPlayedShown = 6;
 
-    public void RefreshRecentlyPlayed()
+    public void RefreshRecentlyPlayed() => PublishRecentlyPlayed(_services.PlayHistory.Recent());
+
+    /// <summary>
+    /// Resolves play history against the current library. UI thread only — a scan
+    /// passes in history it already read on a worker thread.
+    /// </summary>
+    void PublishRecentlyPlayed(List<PlayRecord> recent)
     {
         var byTitle = _all.ToDictionary(g => TitleNormalizer.Normalize(g.Title), g => g, StringComparer.Ordinal);
 
         RecentlyPlayed.Clear();
-        foreach (var record in _services.PlayHistory.Recent())
+        foreach (var record in recent)
         {
             // A game that has since been uninstalled or removed simply drops out of
             // the list; its history stays in case it comes back.
@@ -90,28 +97,34 @@ public sealed class LibraryViewModel : ViewModelBase
     public bool HasActiveCollection => ActiveCollection != null;
     public string ActiveCollectionName => ActiveCollection?.Name ?? "";
 
+    /// <summary>
+    /// Rereads the collections and re-stamps them onto the library. Used by every
+    /// edit to a collection; a scan takes the two halves separately so the reading
+    /// can happen on a worker thread.
+    /// </summary>
     public void ReloadCollections()
     {
-        var active = ActiveCollection?.Id;
-        var memberships = _services.Collections.Memberships();
+        StampCollections(_all, _services.Collections.Memberships());
+        PublishCollections(_services.Collections.All());
+        ApplyFilter();
+    }
 
-        Collections.Clear();
-        foreach (var c in _services.Collections.All())
-            Collections.Add(new CollectionViewModel(c)
-            {
-                RenameCommand = AskRenameCollectionCommand,
-                DeleteCommand = AskDeleteCollectionCommand,
-                ClearFilterCommand = ClearCollectionFilterCommand,
-            });
-
-        // Re-stamp membership onto the scanned games.
-        foreach (var game in _all)
+    /// <summary>
+    /// Records which collections each game belongs to and gives it the command that
+    /// toggles them. Touches only the game view models, so it is safe on any thread
+    /// as long as those games are not on screen yet.
+    /// </summary>
+    void StampCollections(
+        IReadOnlyList<GameItemViewModel> games, Dictionary<long, HashSet<string>> memberships)
+    {
+        foreach (var game in games)
         {
             game.CollectionIds.Clear();
             var key = TitleNormalizer.Normalize(game.Title);
             foreach (var (id, titles) in memberships)
                 if (titles.Contains(key))
                     game.CollectionIds.Add(id);
+            // Resolved lazily against the sidebar list, which may not be filled yet.
             game.CollectionNameLookup = () => Collections
                 .Where(c => game.CollectionIds.Contains(c.Id))
                 .Select(c => c.Name);
@@ -119,6 +132,21 @@ public sealed class LibraryViewModel : ViewModelBase
                 ReactiveCommand.Create<CollectionViewModel>(c => ToggleCollection(game, c));
             game.RaiseCollectionsChanged();
         }
+    }
+
+    /// <summary>Fills the sidebar list and restores the filter. UI thread only.</summary>
+    void PublishCollections(List<GameCollection> collections)
+    {
+        var active = ActiveCollection?.Id;
+
+        Collections.Clear();
+        foreach (var c in collections)
+            Collections.Add(new CollectionViewModel(c)
+            {
+                RenameCommand = AskRenameCollectionCommand,
+                DeleteCommand = AskDeleteCollectionCommand,
+                ClearFilterCommand = ClearCollectionFilterCommand,
+            });
 
         _activeCollection = active == null ? null : Collections.FirstOrDefault(c => c.Id == active);
         foreach (var c in Collections) c.IsActive = _activeCollection != null && c.Id == _activeCollection.Id;
@@ -127,7 +155,6 @@ public sealed class LibraryViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(ActiveCollectionName));
 
         CollectionsChanged?.Invoke();
-        ApplyFilter();
     }
 
     public ObservableCollection<GameItemViewModel> Items { get; } = new();
@@ -220,6 +247,22 @@ public sealed class LibraryViewModel : ViewModelBase
 
     public bool HasFilter => FilterText.Length > 0;
 
+    /// <summary>
+    /// Drops every narrowing at once — the collection, the platform, the genre, the
+    /// installed toggle and the search box. Offered from the filter pill, which is
+    /// the one place that names all of them together. The sort order survives: it
+    /// changes what you see first, not what you can see.
+    /// </summary>
+    void ClearFilters()
+    {
+        ActiveCollection = null;
+        SearchText = "";
+        SelectedFilter = "All Platforms";
+        SelectedGenre = "All Genres";
+        InstalledOnly = false;
+        ApplyFilter();
+    }
+
     string _viewMode = "Grid";
     public string ViewMode
     {
@@ -272,6 +315,12 @@ public sealed class LibraryViewModel : ViewModelBase
     bool _busy;
     public bool Busy { get => _busy; private set => this.RaiseAndSetIfChanged(ref _busy, value); }
 
+    /// <summary>
+    /// What Cogas is working on, shared with the window's sync pill and the startup
+    /// overlay. The library's progress row binds straight to it.
+    /// </summary>
+    public StartupStatus Startup => _startup;
+
     public ReactiveCommand<Unit, Unit> RescanCommand { get; }
     public ReactiveCommand<Unit, Unit> AddGameCommand { get; }
     public ReactiveCommand<GameItemViewModel?, Unit> LaunchCommand { get; }
@@ -292,6 +341,7 @@ public sealed class LibraryViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> ConfirmNewCollectionCommand { get; }
     public ReactiveCommand<Unit, Unit> CancelNewCollectionCommand { get; }
     public ReactiveCommand<Unit, Unit> ClearCollectionFilterCommand { get; }
+    public ReactiveCommand<Unit, Unit> ClearFiltersCommand { get; }
     public ReactiveCommand<Unit, Unit> ImportSteamCategoriesCommand { get; }
 
     // Renaming and deleting both go through a prompt rather than acting on the click,
@@ -303,9 +353,10 @@ public sealed class LibraryViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> ConfirmDeleteCollectionCommand { get; }
     public ReactiveCommand<Unit, Unit> CancelDeleteCollectionCommand { get; }
 
-    public LibraryViewModel(AppServices services)
+    public LibraryViewModel(AppServices services, StartupStatus startup)
     {
         _services = services;
+        _startup = startup;
         RescanCommand = ReactiveCommand.CreateFromTask(RescanAsync);
         AddGameCommand = ReactiveCommand.CreateFromTask(AddGameAsync);
         LaunchCommand = ReactiveCommand.Create<GameItemViewModel?>(Launch);
@@ -332,6 +383,7 @@ public sealed class LibraryViewModel : ViewModelBase
         ConfirmNewCollectionCommand = ReactiveCommand.Create(ConfirmNewCollection);
         CancelNewCollectionCommand = ReactiveCommand.Create(() => { ShowNewCollection = false; });
         ClearCollectionFilterCommand = ReactiveCommand.Create(() => { ActiveCollection = null; });
+        ClearFiltersCommand = ReactiveCommand.Create(ClearFilters);
         ImportSteamCategoriesCommand = ReactiveCommand.Create(ImportSteamCategories);
 
         AskRenameCollectionCommand = ReactiveCommand.Create<CollectionViewModel>(AskRenameCollection);
@@ -347,65 +399,144 @@ public sealed class LibraryViewModel : ViewModelBase
             .Subscribe(_ => ApplyFilter());
     }
 
+    /// <summary>
+    /// Everything a scan gathers before the UI is allowed to see any of it. Built
+    /// on a worker thread; the view models inside are not bound to anything yet, so
+    /// they are safe to construct and fill there.
+    /// </summary>
+    sealed record ScannedLibrary(
+        List<GameItemViewModel> Games,
+        List<GameCollection> Collections,
+        List<PlayRecord> Recent,
+        int Installed);
+
+    /// <summary>
+    /// Rescans every platform and rebuilds the library.
+    ///
+    /// The window stays responsive throughout: the platform scans, the database
+    /// reads and the per-game view models are all built on a worker thread, and only
+    /// the final handover — filling the observable collections the grid and sidebar
+    /// are bound to — happens on the UI thread. Progress is reported to the shared
+    /// <see cref="StartupStatus"/>, which drives the startup overlay, the top-bar
+    /// pill and the library's own progress row.
+    /// </summary>
     public async Task RescanAsync()
     {
         if (Busy) return;
         Busy = true;
         Status = "Scanning platforms...";
+
+        // Providers finish in any order on any thread, so both the warning list and
+        // the step count have to tolerate concurrent callers.
         var warnings = new List<string>();
         try
         {
-            var items = await _services.Library.ScanAsync(w => warnings.Add(w));
-            var overrides = _services.CoverArt.All();
-            _all = items.Select(i =>
-            {
-                var vm = new GameItemViewModel(i);
-                // Overrides live in the database now; a bare path is one an older
-                // release copied that has not been moved in yet.
-                if (overrides.TryGetValue(Models.TitleNormalizer.Normalize(i.Title), out var custom) &&
-                    (Models.CoverRef.Is(custom) || File.Exists(custom)))
-                    vm.CustomCover = custom;
-                return vm;
-            }).ToList();
-            ApplyFilter();
-            var installed = items.Count(i => i.Installed);
-            Status = $"{items.Count} games · {installed} installed"
-                     + (warnings.Count > 0 ? " · " + string.Join(" · ", warnings) : "");
+            StartupTrace.Mark("RescanAsync enter");
+            _startup.BeginSteps("Scanning platforms", _services.Library.PlatformCount, "platforms");
 
-            _services.Settings.LastLibraryScanUtc = DateTime.UtcNow;
+            var items = await _services.Library.ScanAsync(
+                warn: w => { lock (warnings) warnings.Add(w); },
+                progress: platform => _startup.Step(platform));
 
-            var lastPlayed = _services.PlayHistory.LastPlayedByTitle();
-            var tracked = _services.Db.SessionTotals();
-            _services.LaunchOptions.Reload();
-            foreach (var game in _all)
-            {
-                var key = TitleNormalizer.Normalize(game.Title);
-                if (lastPlayed.TryGetValue(key, out var played))
-                    game.LastPlayedUtc = played;
-                if (tracked.TryGetValue(key, out var time))
-                    game.Tracked = time;
-                if (game.LaunchEntry is { } launchable)
-                    game.LaunchOptions = _services.LaunchOptions.For(launchable);
-            }
+            StartupTrace.Mark($"provider scan done ({items.Count} games)");
+            _startup.Begin("Reading your library", $"{items.Count} games");
 
-            ReloadCollections();
-            RefreshRecentlyPlayed();
+            var scanned = await Task.Run(
+                () => StartupTrace.Time($"prepare {items.Count} games [background]", () => Prepare(items)));
 
-            ScanCompleted?.Invoke(items
-                .SelectMany(i => i.Sources)
-                .GroupBy(s => s)
-                .ToDictionary(g => g.Key, g => g.Count()));
+            StartupTrace.Time("publish to the UI [ui]", () => Publish(items, scanned, warnings));
 
-            _ = LoadMetadataAsync(_all);
+            // The grid has games in it, so the startup overlay has done its job.
+            // Artwork and scores keep reporting through the pill behind it.
+            _startup.Ready();
+            StartupTrace.Mark("RescanAsync done");
+            StartupTrace.Flush(_services.DataDir);
+
+            // Deliberately not awaited: artwork and scores arrive over the network
+            // long after the library is usable. Faults are swallowed here rather
+            // than left unobserved on a task nobody holds.
+            _ = LoadMetadataAsync(_all).ContinueWith(
+                t => StartupTrace.Mark("metadata load faulted: " + t.Exception),
+                TaskContinuationOptions.OnlyOnFaulted);
         }
         catch (Exception ex)
         {
+            StartupTrace.Mark("RescanAsync FAILED: " + ex);
+            StartupTrace.Flush(_services.DataDir);
             Status = "Scan failed: " + ex.Message;
+            _startup.Fail(ex.Message);
         }
         finally
         {
             Busy = false;
         }
+    }
+
+    /// <summary>
+    /// The whole of a scan's aftermath, off the UI thread: the cover overrides, one
+    /// view model per game, the play history and tracked-session fixups, and the
+    /// collection membership stamping. Nothing here is bound yet, so nothing here
+    /// needs the dispatcher.
+    /// </summary>
+    ScannedLibrary Prepare(List<LibraryItem> items)
+    {
+        var overrides = _services.CoverArt.All();
+        var games = items.Select(i =>
+        {
+            var vm = new GameItemViewModel(i);
+            // Overrides live in the database now; a bare path is one an older
+            // release copied that has not been moved in yet.
+            if (overrides.TryGetValue(Models.TitleNormalizer.Normalize(i.Title), out var custom) &&
+                (Models.CoverRef.Is(custom) || File.Exists(custom)))
+                vm.CustomCover = custom;
+            return vm;
+        }).ToList();
+
+        var lastPlayed = _services.PlayHistory.LastPlayedByTitle();
+        var tracked = _services.Db.SessionTotals();
+        _services.LaunchOptions.Reload();
+        foreach (var game in games)
+        {
+            var key = TitleNormalizer.Normalize(game.Title);
+            if (lastPlayed.TryGetValue(key, out var played))
+                game.LastPlayedUtc = played;
+            if (tracked.TryGetValue(key, out var time))
+                game.Tracked = time;
+            if (game.LaunchEntry is { } launchable)
+                game.LaunchOptions = _services.LaunchOptions.For(launchable);
+        }
+
+        var collections = _services.Collections.All();
+        StampCollections(games, _services.Collections.Memberships());
+
+        // Written here rather than after the handover so the UI thread is left with
+        // nothing but the handover itself.
+        _services.Settings.LastLibraryScanUtc = DateTime.UtcNow;
+
+        return new ScannedLibrary(
+            games, collections, _services.PlayHistory.Recent(), items.Count(i => i.Installed));
+    }
+
+    /// <summary>
+    /// Hands a prepared scan to the UI. Everything here touches a collection the
+    /// window is bound to, so it must run on the UI thread — and it is deliberately
+    /// nothing but assignment.
+    /// </summary>
+    void Publish(List<LibraryItem> items, ScannedLibrary scanned, List<string> warnings)
+    {
+        _all = scanned.Games;
+
+        PublishCollections(scanned.Collections);
+        ApplyFilter();
+        PublishRecentlyPlayed(scanned.Recent);
+
+        Status = $"{items.Count} games · {scanned.Installed} installed"
+                 + (warnings.Count > 0 ? " · " + string.Join(" · ", warnings) : "");
+
+        ScanCompleted?.Invoke(items
+            .SelectMany(i => i.Sources)
+            .GroupBy(s => s)
+            .ToDictionary(g => g.Key, g => g.Count()));
     }
 
     // ---- backlog value ----
@@ -466,28 +597,52 @@ public sealed class LibraryViewModel : ViewModelBase
 
     async Task LoadMetadataAsync(List<GameItemViewModel> items)
     {
-        // Filter on the effective cover, not the store's: a game with no store art
-        // is exactly the one most likely to carry a user-chosen image, and testing
-        // Item.CoverUrl here skipped precisely those.
-        var coverTasks = items.Where(i => i.EffectiveCoverUrl != null).Select(async i =>
+        var withCovers = items.Where(i => i.EffectiveCoverUrl != null).ToList();
+        _startup.BeginSteps(
+            "Loading artwork and scores", withCovers.Count + items.Count, "to fetch");
+
+        // Started on a worker thread on purpose. Both loaders marshal their own UI
+        // updates through the dispatcher, so they are safe anywhere — but each one
+        // opens with a database cache lookup that completes synchronously, and
+        // kicking off two thousand of them from the UI thread ran two thousand
+        // queries there before a single one actually yielded.
+        await Task.Run(async () =>
         {
-            try { await i.LoadCoverAsync(_services.Covers); }
-            catch { }
+            // Filter on the effective cover, not the store's: a game with no store
+            // art is exactly the one most likely to carry a user-chosen image, and
+            // testing Item.CoverUrl here skipped precisely those.
+            var coverTasks = withCovers.Select(async i =>
+            {
+                try { await i.LoadCoverAsync(_services.Covers); }
+                catch { }
+                finally { _startup.Step(i.Title); }
+            });
+
+            var reviewTasks = items.Select(async i =>
+            {
+                try { await i.LoadReviewAsync(_services.Reviews); }
+                catch { }
+                finally { _startup.Step(i.Title); }
+            });
+
+            await Task.WhenAll(coverTasks.Concat(reviewTasks));
         });
 
-        var reviewTasks = items.Select(async i =>
+        try
         {
-            try { await i.LoadReviewAsync(_services.Reviews); }
-            catch { }
-        });
-
-        await Task.WhenAll(coverTasks.Concat(reviewTasks));
-
-        // Scores finish well after the scan does, so they carry their own stamp.
-        _services.Settings.LastScoreSyncUtc = DateTime.UtcNow;
-        RefreshBacklogValue();
-        RefreshGenreOptions();
-        MetadataCompleted?.Invoke();
+            // Scores finish well after the scan does, so they carry their own stamp.
+            _services.Settings.LastScoreSyncUtc = DateTime.UtcNow;
+            RefreshBacklogValue();
+            RefreshGenreOptions();
+            MetadataCompleted?.Invoke();
+        }
+        finally
+        {
+            // The last thing anyone was waiting on, so the pill goes green here —
+            // and it has to go green even if the tail above threw, or the app would
+            // claim to be working forever.
+            _startup.Finish();
+        }
     }
 
     /// <summary>Raised once cover art and scores have finished loading.</summary>

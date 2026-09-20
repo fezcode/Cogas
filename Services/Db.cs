@@ -310,6 +310,15 @@ public sealed class Db
     public string? SettingGet(string key) =>
         Query("SELECT value FROM settings WHERE key=@k", r => Str(r, 0), ("@k", key)).FirstOrDefault();
 
+    /// <summary>
+    /// Every setting in one read. Startup used to fetch these one key at a time,
+    /// each opening its own connection; there are a few dozen of them and they were
+    /// all on the launch path.
+    /// </summary>
+    public Dictionary<string, string?> SettingsAll() => Query(
+            "SELECT key,value FROM settings", r => (Key: r.GetString(0), Value: Str(r, 1)))
+        .ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
+
     public void SettingSet(string key, string? value) =>
         Exec("INSERT INTO settings(key,value) VALUES(@k,@v) ON CONFLICT(key) DO UPDATE SET value=@v",
             ("@k", key), ("@v", value));
