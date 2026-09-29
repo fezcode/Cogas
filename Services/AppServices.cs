@@ -8,6 +8,7 @@ public sealed class AppServices
     public Db Db { get; }
     public SettingsService Settings { get; }
     public CoverCache Covers { get; }
+    public HeroArtService HeroArt { get; }
     public LibraryService Library { get; }
     public SteamWebApi Steam { get; }
     public SteamStore SteamStore { get; }
@@ -71,6 +72,7 @@ public sealed class AppServices
             new CustomProvider(Db),
         };
 
+        HeroArt = new HeroArtService(Providers, MsStore);
         Library = new LibraryService(Providers, Db, Settings, steam, Gog, Epic);
         Itad = new ItadClient(Settings);
     }

@@ -82,7 +82,9 @@ public sealed class HisashiMenu : IAsyncDisposable
                 HoswlNode.Item("mode.Small", "Compact View", check: lib.IsSmallView),
                 HoswlNode.Item("mode.List", "List View", check: lib.IsListView),
                 HoswlNode.Separator(),
-                HoswlNode.Item("view.installed", "Installed Only", check: lib.InstalledOnly)),
+                HoswlNode.Item("view.installed", "Installed Only", check: lib.InstalledOnly),
+                HoswlNode.Separator(),
+                HoswlNode.Item("view.bigpicture", "Big Picture", "F11")),
 
             HoswlNode.Menu("help", "Help",
                 HoswlNode.Item("help.project", "Cogas on GitHub"),
@@ -130,6 +132,7 @@ public sealed class HisashiMenu : IAsyncDisposable
             case "library.steamcats": _vm.ImportSteamCategoriesCommand.Execute().Subscribe(); break;
 
             case "view.installed": lib.InstalledOnly = !lib.InstalledOnly; break;
+            case "view.bigpicture": lib.OpenBigPicture(); break;
 
             case "help.project": _vm.OpenProjectCommand.Execute().Subscribe(); break;
             case "help.about": _vm.OpenAboutCommand.Execute().Subscribe(); break;

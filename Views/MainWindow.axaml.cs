@@ -107,6 +107,12 @@ public partial class MainWindow : Window
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        if (e.Key == Key.F11 && DataContext is ViewModels.MainWindowViewModel main)
+        {
+            main.Library.OpenBigPicture();
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Escape && DataContext is ViewModels.MainWindowViewModel { ShowAbout: true } vm)
         {
             vm.CloseAboutCommand.Execute().Subscribe();

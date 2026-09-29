@@ -35,11 +35,24 @@ public sealed class SessionTracker
 
     public SessionTracker(Db db) => _db = db;
 
+    /// <summary>The game's process has appeared: title, and when (UTC). Raised off the UI thread.</summary>
+    public event Action<string, DateTime>? SessionStarted;
+
+    /// <summary>
+    /// The watch is over: title, and minutes played — or -1 when the game never
+    /// showed up to be watched. Raised off the UI thread.
+    /// </summary>
+    public event Action<string, int>? SessionEnded;
+
+    /// <summary>Whether a launch of a game installed here can be timed at all.</summary>
+    public static bool CanWatch(string? installDir) =>
+        !string.IsNullOrEmpty(installDir) && Directory.Exists(installDir);
+
     /// <summary>Fire-and-forget: begins watching for the game after a launch.</summary>
     public void Watch(string title, string? installDir)
     {
-        if (string.IsNullOrEmpty(installDir) || !Directory.Exists(installDir)) return;
-        _ = Task.Run(() => WatchAsync(title, installDir));
+        if (!CanWatch(installDir)) return;
+        _ = Task.Run(() => WatchAsync(title, installDir!));
     }
 
     async Task WatchAsync(string title, string installDir)
@@ -47,29 +60,46 @@ public sealed class SessionTracker
         try
         {
             var names = ExecutableNames(installDir);
-            if (names.Count == 0) return;
+            if (names.Count == 0)
+            {
+                Raise(() => SessionEnded?.Invoke(title, -1));
+                return;
+            }
 
             // Phase 1: wait for the game (or its launcher chain) to appear.
             var deadline = DateTime.UtcNow + WaitForStart;
             while (!AnyRunning(names))
             {
-                if (DateTime.UtcNow > deadline) return;
+                if (DateTime.UtcNow > deadline)
+                {
+                    Raise(() => SessionEnded?.Invoke(title, -1));
+                    return;
+                }
                 await Task.Delay(StartPoll).ConfigureAwait(false);
             }
 
             // Phase 2: the session runs until no matching process is left.
             var startedUtc = DateTime.UtcNow;
+            Raise(() => SessionStarted?.Invoke(title, startedUtc));
             while (AnyRunning(names))
                 await Task.Delay(RunPoll).ConfigureAwait(false);
 
             var minutes = (int)(DateTime.UtcNow - startedUtc).TotalMinutes;
             if (minutes >= 1)
                 _db.SessionAdd(TitleNormalizer.Normalize(title), startedUtc, minutes);
+            Raise(() => SessionEnded?.Invoke(title, minutes));
         }
         catch
         {
             // Losing one measurement must never surface anywhere.
         }
+    }
+
+    /// <summary>A listener that throws must not end the watch, or lose the session.</summary>
+    static void Raise(Action a)
+    {
+        try { a(); }
+        catch { }
     }
 
     static HashSet<string> ExecutableNames(string installDir)

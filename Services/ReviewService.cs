@@ -274,6 +274,9 @@ public sealed class ReviewService
         var c = TitleNormalizer.Normalize(candidate);
         if (q.Length == 0 || c.Length == 0) return false;
         if (q == c) return true;
+        // "WATCH_DOGS2" (Ubisoft) and "Watch_Dogs® 2" (Steam) differ only in where
+        // the spaces fall, as do "FarCry 4" and "Far Cry 4".
+        if (q.Replace(" ", "") == c.Replace(" ", "")) return true;
 
         // Only ever accept a candidate that extends the query, never one that
         // merely contains it somewhere in the middle.

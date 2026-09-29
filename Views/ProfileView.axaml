@@ -106,11 +106,15 @@
                     <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
                       <Border Width="26" Height="36" CornerRadius="3" ClipToBounds="True"
                               Background="{Binding Game.TileBrush}" Margin="0,0,10,0">
-                        <Border CornerRadius="3" IsVisible="{Binding Game.HasCover}">
-                          <Border.Background>
-                            <ImageBrush Source="{Binding Game.Cover}" Stretch="UniformToFill"/>
-                          </Border.Background>
-                        </Border>
+                        <Panel>
+                          <Border CornerRadius="3" IsVisible="{Binding Game.HasCover}">
+                            <Border.Background>
+                              <ImageBrush Source="{Binding Game.Cover}" Stretch="UniformToFill"/>
+                            </Border.Background>
+                          </Border>
+                          <Image Source="{Binding Game.Icon}" Width="20" Height="20" IsVisible="{Binding Game.ShowIcon}"
+                                 RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                        </Panel>
                       </Border>
                       <TextBlock Grid.Column="1" Text="{Binding Game.Title}" FontSize="12"
                                  FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
@@ -134,11 +138,15 @@
                     <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
                       <Border Width="26" Height="36" CornerRadius="3" ClipToBounds="True"
                               Background="{Binding Game.TileBrush}" Margin="0,0,10,0">
-                        <Border CornerRadius="3" IsVisible="{Binding Game.HasCover}">
-                          <Border.Background>
-                            <ImageBrush Source="{Binding Game.Cover}" Stretch="UniformToFill"/>
-                          </Border.Background>
-                        </Border>
+                        <Panel>
+                          <Border CornerRadius="3" IsVisible="{Binding Game.HasCover}">
+                            <Border.Background>
+                              <ImageBrush Source="{Binding Game.Cover}" Stretch="UniformToFill"/>
+                            </Border.Background>
+                          </Border>
+                          <Image Source="{Binding Game.Icon}" Width="20" Height="20" IsVisible="{Binding Game.ShowIcon}"
+                                 RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                        </Panel>
                       </Border>
                       <TextBlock Grid.Column="1" Text="{Binding Game.Title}" FontSize="12"
                                  FontWeight="SemiBold" TextTrimming="CharacterEllipsis"

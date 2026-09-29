@@ -11,6 +11,7 @@ Built with **Avalonia UI** and **C#**.
 ## Features
 
 - **Unified library** — scans every launcher's local installs (registry, Valve KeyValues manifests, Epic `.item` files, Game Pass folders, MSIX packages) and shows one cover grid. A game owned on several stores merges into a single entry carrying each platform's mark.
+- **Big Picture** — a full-screen, console-style home screen for the couch (**F11** or the Big Picture button). Steam hero art and logos, Xbox key art for Store games, and each game's own exe icon where no store has art. Browse by store, collection, genre or what is not yet installed; type to search; open a game's details; sort by recent, A to Z or most played. Works with keyboard, mouse or an Xbox-style controller, and shows what is playing with a live timer.
 - **One-click launch** — each game starts through its native platform (`steam://`, `com.epicgames.launcher://`, `uplay://`, GOG Galaxy, Battle.net, `origin2://`, `shell:AppsFolder` for Store games).
 - **Microsoft Store & Xbox Game Pass** — Game Pass installs are read from their `MicrosoftGame.config`, and every other MSIX package is classified against Microsoft's own storefront catalog, which is the only reliable way to tell a Store *game* from a Store *app*.
 - **Critic scores** — Metacritic aggregates on the cover art and in the detail pane, from Steam where it has them and Wikidata where it does not. No key required; an optional [RAWG](https://rawg.io) key widens coverage further.

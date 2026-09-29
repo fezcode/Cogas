@@ -83,6 +83,13 @@
 
           <!-- Right: Actions -->
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Button Classes="Modern" Command="{Binding OpenBigPictureCommand}"
+                    ToolTip.Tip="Big Picture: your installed games full screen, for the couch (F11)">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource IconBigPicture}" Width="12" Height="12" VerticalAlignment="Center"/>
+                <TextBlock Text="Big Picture" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
             <Button Classes="Modern" Command="{Binding RescanCommand}" ToolTip.Tip="Rescan all store libraries">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <PathIcon Data="{StaticResource IconRefresh}" Width="12" Height="12" VerticalAlignment="Center"/>
@@ -364,10 +371,14 @@
                           <!-- Top Monogram & Platform Tag -->
                           <StackPanel Spacing="4" HorizontalAlignment="Center">
                             <Border Width="34" Height="34" CornerRadius="17" Background="#26FFFFFF"
-                                    BorderBrush="#4DFFFFFF" BorderThickness="1" HorizontalAlignment="Center">
+                                    BorderBrush="#4DFFFFFF" BorderThickness="1" HorizontalAlignment="Center"
+                                    IsVisible="{Binding ShowInitials}">
                               <TextBlock Text="{Binding Initials}" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF"
                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
+                            <!-- The game's own exe icon, where no store has art for it -->
+                            <Image Source="{Binding Icon}" Width="56" Height="56" HorizontalAlignment="Center"
+                                   IsVisible="{Binding HasIcon}" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                             <TextBlock Text="{Binding PrimarySourceName}" FontSize="8" FontWeight="Bold"
                                        LetterSpacing="2" Foreground="#99FFFFFF" HorizontalAlignment="Center"/>
                           </StackPanel>
@@ -642,11 +653,15 @@
                       <Border Margin="5" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="3" Padding="6">
                         <Grid RowDefinitions="Auto,*,Auto">
                           <!-- Top Monogram -->
-                          <Border Width="26" Height="26" CornerRadius="13" Background="#26FFFFFF"
-                                  BorderBrush="#4DFFFFFF" BorderThickness="1" HorizontalAlignment="Center">
-                            <TextBlock Text="{Binding Initials}" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                          </Border>
+                          <Panel HorizontalAlignment="Center">
+                            <Border Width="26" Height="26" CornerRadius="13" Background="#26FFFFFF"
+                                    BorderBrush="#4DFFFFFF" BorderThickness="1" IsVisible="{Binding ShowInitials}">
+                              <TextBlock Text="{Binding Initials}" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <Image Source="{Binding Icon}" Width="36" Height="36"
+                                   IsVisible="{Binding HasIcon}" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                          </Panel>
 
                           <!-- Center Title in Playfair Display -->
                           <TextBlock Grid.Row="1" Text="{Binding Title}"
@@ -847,8 +862,13 @@
                 <Border Width="30" Height="42" CornerRadius="4" ClipToBounds="True" Background="{Binding TileBrush}">
                   <Panel>
                     <Border IsVisible="{Binding !HasCover}" Background="{Binding TileBrush}">
-                      <TextBlock Text="{Binding Initials}" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF"
-                                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      <Panel>
+                        <TextBlock Text="{Binding Initials}" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   IsVisible="{Binding ShowInitials}"/>
+                        <Image Source="{Binding Icon}" Width="22" Height="22" IsVisible="{Binding HasIcon}"
+                               RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                      </Panel>
                     </Border>
                     <Border IsVisible="{Binding HasCover}" CornerRadius="{Binding $parent[Border].CornerRadius}">
                     <Border.Background>
@@ -928,10 +948,14 @@
                     <!-- Top Monogram & Store -->
                     <StackPanel Spacing="6" HorizontalAlignment="Center">
                       <Border Width="44" Height="44" CornerRadius="22" Background="#26FFFFFF"
-                              BorderBrush="#4DFFFFFF" BorderThickness="1" HorizontalAlignment="Center">
+                              BorderBrush="#4DFFFFFF" BorderThickness="1" HorizontalAlignment="Center"
+                              IsVisible="{Binding Selected.ShowInitials, FallbackValue=True}">
                         <TextBlock Text="{Binding Selected.Initials, FallbackValue=''}" FontSize="16" FontWeight="Bold"
                                    Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                       </Border>
+                      <Image Source="{Binding Selected.Icon, FallbackValue={x:Null}}" Width="80" Height="80"
+                             HorizontalAlignment="Center" IsVisible="{Binding Selected.HasIcon, FallbackValue=False}"
+                             RenderOptions.BitmapInterpolationMode="HighQuality"/>
                       <TextBlock Text="{Binding Selected.PrimarySourceName, FallbackValue=''}" FontSize="9" FontWeight="Bold"
                                  LetterSpacing="2" Foreground="#99FFFFFF" HorizontalAlignment="Center"/>
                     </StackPanel>

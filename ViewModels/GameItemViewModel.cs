@@ -346,10 +346,53 @@ public ReactiveCommand<Unit, Unit> OpenSteamDbCommand { get; }
         {
             this.RaiseAndSetIfChanged(ref _cover, value);
             this.RaisePropertyChanged(nameof(HasCover));
+            this.RaisePropertyChanged(nameof(ShowIcon));
         }
     }
 
     public bool HasCover => Cover != null;
+
+    // ---- exe icon ----
+    //
+    // Some stores publish no art at all (Battle.net, EA, a hand-added exe), and a
+    // Ubisoft game only has what Ubisoft never shares. Their exe's own icon is the
+    // one picture that is truly theirs, so a game with no cover wears that instead
+    // of initials, on a ground of the icon's own colour.
+
+    Bitmap? _icon;
+    public Bitmap? Icon
+    {
+        get => _icon;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _icon, value);
+            this.RaisePropertyChanged(nameof(HasIcon));
+            this.RaisePropertyChanged(nameof(ShowIcon));
+            this.RaisePropertyChanged(nameof(ShowInitials));
+        }
+    }
+
+    public bool HasIcon => Icon != null;
+
+    /// <summary>The icon stands in only where there is no cover.</summary>
+    public bool ShowIcon => HasIcon && !HasCover;
+
+    /// <summary>Initials are the last resort: no cover and no icon.</summary>
+    public bool ShowInitials => !HasIcon;
+
+    /// <summary>Only for an installed game still without a cover once covers have loaded.</summary>
+    public async Task LoadIconAsync(HeroArtService art)
+    {
+        if (_icon != null || _cover != null || !Installed) return;
+        var icon = await art.IconAsync(this).ConfigureAwait(false);
+        if (icon == null) return;
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            _tileBrush = icon.Ground();
+            this.RaisePropertyChanged(nameof(TileBrush));
+            Icon = icon.Image;
+        });
+    }
 
     string? _customCover;
     /// <summary>A user-chosen image — a <see cref="CoverRef"/> into the database —

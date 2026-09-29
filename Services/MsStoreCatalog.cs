@@ -3,6 +3,15 @@ using System.Text.Json;
 namespace Cogas.Services;
 
 /// <summary>
+/// A Store game's wide art: full-screen key art when the publisher made some,
+/// else a smaller hero or a screenshot. Either may be null.
+/// </summary>
+public sealed record MsStoreArt(string? KeyArt, string? Fallback)
+{
+    public static readonly MsStoreArt None = new(null, null);
+}
+
+/// <summary>
 /// Microsoft's public storefront catalog, looked up by package family name.
 ///
 /// This is the only reliable way to tell a Store *game* from a Store *app*: the
@@ -127,6 +136,78 @@ public sealed class MsStoreCatalog
             .OrderByDescending(c => c.W * c.H)
             .Select(c => c.Uri)
             .FirstOrDefault();
+    }
+
+    // ---- Big Picture art ----
+
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, Task<MsStoreArt>> _art = new();
+
+    /// <summary>
+    /// The wide artwork the catalog has for a package, for Big Picture. Fetched when
+    /// a game is first shown rather than during the scan — only a handful of games
+    /// are ever looked at — and kept for the session. Never throws.
+    /// </summary>
+    public Task<MsStoreArt> ArtAsync(string pfn) => _art.GetOrAdd(pfn, FetchArtAsync);
+
+    async Task<MsStoreArt> FetchArtAsync(string pfn)
+    {
+        try
+        {
+            var url = $"{Endpoint}?alternateId=PackageFamilyName&value={Uri.EscapeDataString(pfn)}" +
+                      $"&market={_settings.Country}&languages=en-US&fieldsTemplate=Details";
+            using var resp = await Http.Client.GetAsync(url).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode) return MsStoreArt.None;
+            return ParseArt(await resp.Content.ReadAsStringAsync().ConfigureAwait(false));
+        }
+        catch
+        {
+            _art.TryRemove(pfn, out _); // offline: try again next time it is shown
+            return MsStoreArt.None;
+        }
+    }
+
+    /// <summary>
+    /// Xbox titles publish full-screen key art ("SuperHeroArt", 16:9, usually
+    /// without text) — the right thing to fill a screen with. Older Store apps
+    /// only have a smaller landscape hero and screenshots, which are kept as a
+    /// fallback for when nothing better turns up.
+    /// </summary>
+    public static MsStoreArt ParseArt(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("Products", out var products) ||
+                products.ValueKind != JsonValueKind.Array || products.GetArrayLength() == 0)
+                return MsStoreArt.None;
+            var product = products[0];
+            if (!product.TryGetProperty("LocalizedProperties", out var locs) ||
+                locs.ValueKind != JsonValueKind.Array || locs.GetArrayLength() == 0 ||
+                !locs[0].TryGetProperty("Images", out var images) || images.ValueKind != JsonValueKind.Array)
+                return MsStoreArt.None;
+
+            var all = new List<(string Purpose, int W, int H, string Uri)>();
+            foreach (var img in images.EnumerateArray())
+            {
+                var uri = Str(img, "Uri");
+                var purpose = Str(img, "ImagePurpose");
+                if (uri == null || purpose == null) continue;
+                all.Add((purpose, Int(img, "Width"), Int(img, "Height"),
+                    uri.StartsWith("//", StringComparison.Ordinal) ? "https:" + uri : uri));
+            }
+
+            string? Largest(Func<(string Purpose, int W, int H, string Uri), bool> keep) => all
+                .Where(keep).OrderByDescending(c => (long)c.W * c.H).Select(c => c.Uri).FirstOrDefault();
+
+            var super = Largest(c => c.Purpose == "SuperHeroArt" && c.W >= 1280);
+            var other = Largest(c => c.Purpose is "Hero" or "TitledHeroArt" && c.W > c.H && c.W >= 800)
+                        ?? Largest(c => c.Purpose == "Screenshot" && c.W > c.H && c.W >= 1000);
+            return new MsStoreArt(super, other);
+        }
+        catch (JsonException)
+        {
+            return MsStoreArt.None;
+        }
     }
 
     static string? Str(JsonElement el, string name) =>

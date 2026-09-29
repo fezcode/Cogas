@@ -8,6 +8,8 @@ public class ReviewMatchTests
     [Theory]
     // Exact and case/punctuation-insensitive matches.
     [InlineData("Portal 2", "Portal 2")]
+    [InlineData("WATCH_DOGS2", "Watch_Dogs® 2")]
+    [InlineData("FarCry 4", "Far Cry® 4")]
     [InlineData("The Witcher 3: Wild Hunt", "The Witcher® 3: Wild Hunt")]
     // Storefronts append edition names to the same game.
     [InlineData("Hitman GO", "Hitman GO: Definitive Edition")]

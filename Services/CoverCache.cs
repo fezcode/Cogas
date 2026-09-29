@@ -27,18 +27,33 @@ public sealed class CoverCache
         Directory.CreateDirectory(dir);
     }
 
+    /// <summary>Tile-sized art: every grid and list asks for the same width.</summary>
+    public const int TileWidth = 300;
+
     public Task<Bitmap?> GetAsync(string? url)
     {
         if (string.IsNullOrEmpty(url)) return Task.FromResult<Bitmap?>(null);
-        return _memo.GetOrAdd(url, LoadAsync);
+        return _memo.GetOrAdd(url, u => LoadAsync(u, TileWidth));
     }
 
-    async Task<Bitmap?> LoadAsync(string url)
+    /// <summary>
+    /// The image decoded to <paramref name="width"/> pixels across — a full-screen
+    /// backdrop, or a tiny one meant to come out blurred. Not memoized: bitmaps that
+    /// size would pile up for the life of the app, so the caller keeps what it needs.
+    /// The download underneath is still shared with every other size.
+    /// </summary>
+    public Task<Bitmap?> DecodeAsync(string? url, int width)
+    {
+        if (string.IsNullOrEmpty(url) || width <= 0) return Task.FromResult<Bitmap?>(null);
+        return LoadAsync(url, width);
+    }
+
+    async Task<Bitmap?> LoadAsync(string url, int width)
     {
         try
         {
             if (CoverRef.TryParse(url, out var imageId))
-                return await Task.Run(() => LoadStored(imageId)).ConfigureAwait(false);
+                return await Task.Run(() => LoadStored(imageId, width)).ConfigureAwait(false);
 
             string path;
             if (!url.Contains("://"))
@@ -58,8 +73,12 @@ public sealed class CoverCache
                 }
             }
             if (!File.Exists(path)) return null;
-            using var fs = File.OpenRead(path);
-            return Bitmap.DecodeToWidth(fs, 300);
+            // Decoding a large backdrop is not free; keep it off the UI thread.
+            return await Task.Run(() =>
+            {
+                using var fs = File.OpenRead(path);
+                return Bitmap.DecodeToWidth(fs, width);
+            }).ConfigureAwait(false);
         }
         catch
         {
@@ -67,12 +86,12 @@ public sealed class CoverCache
         }
     }
 
-    Bitmap? LoadStored(long imageId)
+    Bitmap? LoadStored(long imageId, int width)
     {
         var bytes = _storedImages?.Invoke(imageId);
         if (bytes == null || bytes.Length == 0) return null;
         using var ms = new MemoryStream(bytes, writable: false);
-        return Bitmap.DecodeToWidth(ms, 300);
+        return Bitmap.DecodeToWidth(ms, width);
     }
 
     static string Hash(string s) =>

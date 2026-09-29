@@ -103,11 +103,15 @@
                               ToolTip.Tip="Open this game's details">
                         <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
                           <Border Width="20" Height="28" CornerRadius="3" Background="{Binding TileBrush}">
-                            <Border CornerRadius="3" IsVisible="{Binding HasCover}">
-                              <Border.Background>
-                                <ImageBrush Source="{Binding Cover}" Stretch="UniformToFill"/>
-                              </Border.Background>
-                            </Border>
+                            <Panel>
+                              <Border CornerRadius="3" IsVisible="{Binding HasCover}">
+                                <Border.Background>
+                                  <ImageBrush Source="{Binding Cover}" Stretch="UniformToFill"/>
+                                </Border.Background>
+                              </Border>
+                              <Image Source="{Binding Icon}" Width="16" Height="16" IsVisible="{Binding ShowIcon}"
+                                     RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                            </Panel>
                           </Border>
                           <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="12"
                                      Margin="10,0,0,0" TextTrimming="CharacterEllipsis"

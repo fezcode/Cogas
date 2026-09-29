@@ -324,6 +324,7 @@ public sealed class LibraryViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> RescanCommand { get; }
     public ReactiveCommand<Unit, Unit> AddGameCommand { get; }
     public ReactiveCommand<GameItemViewModel?, Unit> LaunchCommand { get; }
+    public ReactiveCommand<Unit, Unit> OpenBigPictureCommand { get; }
     public ReactiveCommand<Unit, Unit> RemoveCustomCommand { get; }
     public ReactiveCommand<Unit, Unit> CloseDetailsCommand { get; }
     public ReactiveCommand<string, Unit> SetViewModeCommand { get; }
@@ -360,6 +361,7 @@ public sealed class LibraryViewModel : ViewModelBase
         RescanCommand = ReactiveCommand.CreateFromTask(RescanAsync);
         AddGameCommand = ReactiveCommand.CreateFromTask(AddGameAsync);
         LaunchCommand = ReactiveCommand.Create<GameItemViewModel?>(Launch);
+        OpenBigPictureCommand = ReactiveCommand.Create(OpenBigPicture);
         RemoveCustomCommand = ReactiveCommand.CreateFromTask(RemoveCustomAsync);
         CloseDetailsCommand = ReactiveCommand.Create(() => { Selected = null; });
         SetViewModeCommand = ReactiveCommand.Create<string>(mode => { ViewMode = mode; });
@@ -626,6 +628,14 @@ public sealed class LibraryViewModel : ViewModelBase
             });
 
             await Task.WhenAll(coverTasks.Concat(reviewTasks));
+
+            // Last, and one at a time: an installed game that still has no cover
+            // gets its exe's icon. The shell reads those on a single thread anyway.
+            foreach (var i in items.Where(i => i.Installed && !i.HasCover))
+            {
+                try { await i.LoadIconAsync(_services.HeroArt); }
+                catch { }
+            }
         });
 
         try
@@ -766,11 +776,14 @@ public sealed class LibraryViewModel : ViewModelBase
     /// does not move the selection — running the selected game from another game's
     /// context menu would launch the wrong one, and log the wrong one too.
     /// </summary>
-    public void Launch(GameItemViewModel? game)
+    public void Launch(GameItemViewModel? game) => TryLaunch(game);
+
+    /// <summary><see cref="Launch"/>, saying whether the game actually started.</summary>
+    public bool TryLaunch(GameItemViewModel? game)
     {
         game ??= Selected;
         var entry = game?.LaunchEntry;
-        if (game == null || entry == null) return;
+        if (game == null || entry == null) return false;
         try
         {
             Launcher.Launch(entry, game.LaunchOptions);
@@ -783,13 +796,79 @@ public sealed class LibraryViewModel : ViewModelBase
             game.LastPlayedUtc = DateTime.UtcNow;
             RefreshRecentlyPlayed();
             Status = $"Launched '{entry.Title}' via {Models.GameSourceInfo.DisplayName(entry.Source)}.";
+            return true;
         }
         catch (Exception ex)
         {
             // Only a launch that actually started counts as played.
             Status = "Launch failed: " + ex.Message;
+            return false;
         }
     }
+
+    // ---- big picture ----
+
+    Views.BigPictureWindow? _bigPicture;
+
+    /// <summary>
+    /// Opens the full-screen, console-style home screen over the monitor Cogas is
+    /// on. A second request while it is up just brings it forward.
+    /// </summary>
+    public void OpenBigPicture()
+    {
+        if (_bigPicture != null)
+        {
+            _bigPicture.Activate();
+            return;
+        }
+        var owner = (Avalonia.Application.Current?.ApplicationLifetime
+            as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+        if (owner == null) return;
+
+        var content = new Views.BigPictureContent(
+            Playable: BigPictureOrder(_all),
+            NotInstalled: _all.Where(g => !g.Installed && g.CanInstall).ToList(),
+            Collections: Collections.Select(c => (c.Id, c.Name)).ToList(),
+            // Start on the game the library has open, so switching views keeps your place.
+            Selected: Selected,
+            LibraryEmpty: _all.Count == 0);
+        var window = new Views.BigPictureWindow(owner, content, this, _services);
+        window.Closed += (_, _) => _bigPicture = null;
+        _bigPicture = window;
+        window.Show(owner);
+    }
+
+    /// <summary>
+    /// What Big Picture shows: every game that can be started, most recently played
+    /// first — whether Cogas or the store saw that play — then alphabetically, so the
+    /// game you are most likely to want is the one already in focus.
+    /// </summary>
+    public static List<GameItemViewModel> BigPictureOrder(IEnumerable<GameItemViewModel> games) =>
+        BigPictureSort.Recent.Apply(games.Where(g => g.CanLaunch));
+
+    /// <summary>Hands an owned game to its store to install. True if the store was asked.</summary>
+    public bool TryInstall(GameItemViewModel game)
+    {
+        if (game.InstallUri is not { } uri) return false;
+        try
+        {
+            Launcher.OpenUrl(uri);
+            Status = $"Asked {BigPictureShelf.InstallStoreOf(game).DisplayName()} to install '{game.Title}'.";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Status = "Install failed: " + ex.Message;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Store page, description, tags and achievements for one game — what the
+    /// details drawer fetches when a game is opened, for Big Picture's details panel.
+    /// </summary>
+    public Task LoadDetailsAsync(GameItemViewModel game) => Task.WhenAll(
+        LoadAchievementsFor(game), LoadSteamPageFor(game));
 
     async Task AddGameAsync()
     {
