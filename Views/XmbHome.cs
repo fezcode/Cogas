@@ -41,11 +41,16 @@ internal sealed class XmbHome : Grid, IShelfListHome
     readonly List<Row> _rows = new();
     readonly Func<GameItemViewModel, Task<(Bitmap? Image, bool Fill)>> _thumb;
     readonly Func<GameItemViewModel, string> _subtitle;
-    readonly Action<int> _pointRow, _clickRow, _openShelf;
+    readonly Action<int> _clickRow, _openShelf;
     readonly Border _sky;
     int _focus = -1;
 
-    sealed record Row(Grid Root, Border Thumb, TextBlock Title, TextBlock Sub, GameItemViewModel Game)
+    /// <summary>
+    /// One game. Moving and shrinking live on two different elements: as one
+    /// transform, "translate then scale" scaled the translation too, which piled
+    /// the smaller games on top of each other and over the focused one.
+    /// </summary>
+    sealed record Row(Border Mover, Grid Body, Border Thumb, TextBlock Title, TextBlock Sub, GameItemViewModel Game)
     {
         public bool Loaded { get; set; }
     }
@@ -56,13 +61,12 @@ internal sealed class XmbHome : Grid, IShelfListHome
     /// <param name="subtitle">The line under the focused game.</param>
     public XmbHome(double designW, Panel artHost, Control hint,
                    Func<GameItemViewModel, Task<(Bitmap? Image, bool Fill)>> thumb, Func<GameItemViewModel, string> subtitle,
-                   Action<int> openShelf, Action<int> pointRow, Action<int> clickRow)
+                   Action<int> openShelf, Action<int> clickRow)
     {
         _barX = Math.Round(designW * 0.2);
         _thumb = thumb;
         _subtitle = subtitle;
         _openShelf = openShelf;
-        _pointRow = pointRow;
         _clickRow = clickRow;
 
         _sky = new Border { IsHitTestVisible = false };
@@ -131,9 +135,9 @@ internal sealed class XmbHome : Grid, IShelfListHome
     public void SetShelves(IReadOnlyList<BigPictureShelf> shelves, int current, string title, string subtitle, int direction)
     {
         _shelfStrip.Children.Clear();
-        var items = new List<(string Name, string Glyph, int Index)>();
-        if (current < 0) items.Add((title, "IconSearch", -1));
-        for (int i = 0; i < shelves.Count; i++) items.Add((shelves[i].Name, Glyph(shelves[i].Kind), i));
+        var items = new List<(string Name, Geometry? Glyph, int Index)>();
+        if (current < 0) items.Add((title, Resource("IconSearch"), -1));
+        for (int i = 0; i < shelves.Count; i++) items.Add((shelves[i].Name, Icon(shelves[i]), i));
         int focused = current < 0 ? 0 : current;
 
         for (int k = 0; k < items.Count; k++)
@@ -142,7 +146,7 @@ internal sealed class XmbHome : Grid, IShelfListHome
             bool on = k == focused;
             var icon = new PathIcon
             {
-                Data = Application.Current?.TryGetResource(glyph, null, out var g) == true ? g as Geometry : null,
+                Data = glyph,
                 Width = on ? 46 : 34, Height = on ? 46 : 34,
                 Foreground = Brushes.White,
                 Opacity = on ? 1 : 0.55,
@@ -185,15 +189,23 @@ internal sealed class XmbHome : Grid, IShelfListHome
         }
     }
 
-    static string Glyph(ShelfKind kind) => kind switch
+    static readonly Geometry Clock = Geometry.Parse(
+        "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1 3v6l5 3 1-1.6-4-2.4V7z");
+
+    static Geometry? Resource(string key) =>
+        Application.Current?.TryGetResource(key, null, out var g) == true ? g as Geometry : null;
+
+    /// <summary>Each shelf's icon on the bar; a store shelf wears that store's own mark.</summary>
+    static Geometry? Icon(BigPictureShelf shelf) => shelf.Kind switch
     {
-        ShelfKind.All => "IconLibrary",
-        ShelfKind.Recent => "IconPlay",
-        ShelfKind.Store => "IconStore",
-        ShelfKind.Collection => "IconFolder",
-        ShelfKind.Genre => "IconDeals",
-        ShelfKind.NotInstalled => "IconDownload",
-        _ => "IconSearch",
+        ShelfKind.All => Resource("IconLibrary"),
+        ShelfKind.Recent => Clock,
+        ShelfKind.Store when shelf.Games.Count > 0 =>
+            Resource("Platform" + BigPictureShelf.StoreOf(shelf.Games[0])) ?? Resource("IconStore"),
+        ShelfKind.Collection => Resource("IconFolder"),
+        ShelfKind.Genre => Resource("IconDeals"),
+        ShelfKind.NotInstalled => Resource("IconDownload"),
+        _ => Resource("IconSearch"),
     };
 
     // ---- the column of games ----
@@ -228,32 +240,44 @@ internal sealed class XmbHome : Grid, IShelfListHome
                 Margin = new Thickness(26, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
                 Children = { title, sub },
             };
-            var root = new Grid
+            var body = new Grid
             {
                 ColumnDefinitions = new ColumnDefinitions("Auto,Auto"),
                 Background = Brushes.Transparent,
+                // Shrinks from its top left, so a row's top stays where the mover puts it.
+                RenderTransformOrigin = new RelativePoint(0, 0, RelativeUnit.Relative),
+                RenderTransform = Scale(Small),
+                Transitions = new Transitions
+                {
+                    new TransformOperationsTransition { Property = RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(220), Easing = Out },
+                },
+            };
+            body.Children.Add(thumb);
+            Grid.SetColumn(text, 1);
+            body.Children.Add(text);
+            var mover = new Border
+            {
+                Child = body,
                 Cursor = new Cursor(StandardCursorType.Hand),
-                RenderTransformOrigin = new RelativePoint(0, 0.5, RelativeUnit.Relative),
+                Background = Brushes.Transparent,
                 Opacity = 0,
+                RenderTransform = At(0, FocusY),
                 Transitions = new Transitions
                 {
                     new TransformOperationsTransition { Property = RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(220), Easing = Out },
                     new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(220) },
                 },
             };
-            root.Children.Add(thumb);
-            Grid.SetColumn(text, 1);
-            root.Children.Add(text);
-            Canvas.SetLeft(root, _barX - ThumbW / 2);
-            root.PointerEntered += (_, _) => _pointRow(index);
-            root.PointerMoved += (_, _) => _pointRow(index);
-            root.PointerPressed += (_, e) =>
+            Canvas.SetLeft(mover, _barX - ThumbW / 2);
+            // No focus on hover: the rows move when the focus does, so following
+            // the pointer would slide another game under it, and another.
+            mover.PointerPressed += (_, e) =>
             {
                 e.Handled = true;
-                if (e.GetCurrentPoint(root).Properties.IsLeftButtonPressed) _clickRow(index);
+                if (e.GetCurrentPoint(mover).Properties.IsLeftButtonPressed) _clickRow(index);
             };
-            _rows.Add(new Row(root, thumb, title, sub, game));
-            _list.Children.Add(root);
+            _rows.Add(new Row(mover, body, thumb, title, sub, game));
+            _list.Children.Add(mover);
         }
         _empty.Text = emptyText ?? "";
         _empty.IsVisible = games.Count == 0 && !string.IsNullOrEmpty(emptyText);
@@ -272,15 +296,16 @@ internal sealed class XmbHome : Grid, IShelfListHome
         {
             var row = _rows[i];
             int k = i - index;
-            double y, scale = Small, opacity;
-            if (k == 0) { y = FocusY; scale = 1; opacity = 1; }
-            else if (k > 0) { y = FocusY + ThumbH + 18 + (k - 1) * RowGap; opacity = y < 720 ? 0.85 : 0; }
-            else { y = BarY - 70 - (-k - 1) * RowGap - ThumbH * Small; opacity = -k <= 2 ? 0.5 / -k : 0; }
+            const double smallH = ThumbH * Small;
+            double y, opacity;
+            if (k == 0) { y = FocusY; opacity = 1; }
+            else if (k > 0) { y = FocusY + ThumbH + 22 + (k - 1) * RowGap; opacity = y + smallH < 720 ? 0.85 : 0; }
+            else { y = BarY - 64 - smallH - (-k - 1) * RowGap; opacity = -k <= 2 ? 0.55 / -k : 0; }
 
-            row.Root.RenderTransform = TransformOperations.Parse(string.Create(CultureInfo.InvariantCulture,
-                $"translate(0px,{y:0.##}px) scale({scale:0.###})"));
-            row.Root.Opacity = opacity;
-            row.Root.IsHitTestVisible = opacity > 0;
+            row.Mover.RenderTransform = At(0, y);
+            row.Body.RenderTransform = Scale(k == 0 ? 1 : Small);
+            row.Mover.Opacity = opacity;
+            row.Mover.IsHitTestVisible = opacity > 0;
             row.Sub.Opacity = k == 0 ? 1 : 0;
             row.Thumb.BoxShadow = k == 0
                 ? new BoxShadows(new BoxShadow { Color = Color.FromArgb(150, 255, 255, 255), Blur = 26 })
@@ -306,6 +331,9 @@ internal sealed class XmbHome : Grid, IShelfListHome
             ? new Image { Source = art.Image, Stretch = Stretch.UniformToFill }
             : new Image { Source = art.Image, Width = ThumbH * 0.8, Height = ThumbH * 0.8 };
     }
+
+    static TransformOperations Scale(double s) =>
+        TransformOperations.Parse(string.Create(CultureInfo.InvariantCulture, $"scale({s:0.###})"));
 
     static TransformOperations At(double x, double y) =>
         TransformOperations.Parse(string.Create(CultureInfo.InvariantCulture, $"translate({x:0.##}px,{y:0.##}px)"));

@@ -76,7 +76,8 @@ internal sealed partial class BigPictureWindow : Window
     readonly TextBlock _meta = new();
     readonly TextBlock _playText = new() { FontSize = 20, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
     readonly Avalonia.Controls.Shapes.Path _playGlyph = new() { VerticalAlignment = VerticalAlignment.Center };
-    readonly TextBlock _hint = new() { FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
+    // Its colour is set here, not where the tiles layout places it: the list homes place it themselves.
+    readonly TextBlock _hint = new() { FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Foreground = Faint };
     readonly TextBlock _noResults = new() { FontSize = 30, FontWeight = FontWeight.Bold, IsVisible = false };
     readonly Canvas _strip = new();
     readonly List<BigPictureTile> _tiles = new();
@@ -179,7 +180,6 @@ internal sealed partial class BigPictureWindow : Window
             // The sky, the wave and the game's faint art are all the XMB's own.
             _xmb = new XmbHome(_designW, _backdrop, _hint, XmbThumb, XmbSubtitle,
                 openShelf: i => { if (_ready && !_busy) SetShelf(i, Focused, rise: false); },
-                pointRow: PointAt,
                 clickRow: ClickRow);
             _stage.Children.Add(_xmb);
             _stage.Children.Add(StatusBar());
@@ -848,6 +848,12 @@ internal sealed partial class BigPictureWindow : Window
             return;
         }
 
+        // Behind the XMB's wave a giant faded icon is only noise: the sky is enough.
+        if (_style.Layout == BigPictureLayout.CrossBar)
+        {
+            AddSlide(new Panel());
+            return;
+        }
         var icon = await _heroArt.IconAsync(game);
         if (token != _backdropToken || _dismissing) return;
         if (icon != null)

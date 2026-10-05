@@ -34,6 +34,8 @@ internal sealed partial class BigPictureWindow
     bool _padSeen;
 
     string _query = "";
+    double _wheel;
+    TimeSpan _lastWheelStep;
     BigPictureDetails? _details;
 
     // The pointer only takes focus once it has really moved. A row that scrolls
@@ -249,6 +251,9 @@ internal sealed partial class BigPictureWindow
 
     void PointAt(int index)
     {
+        // In the list homes the focus never follows the pointer: there the rows
+        // move with the focus, and a still pointer would chase them down the list.
+        if (_listHome != null) return;
         if (_details == null && _pointerArmed && _ready && !_busy && _focus.Select(index)) Show(index, follow: false);
     }
 
@@ -258,8 +263,18 @@ internal sealed partial class BigPictureWindow
         if (_details != null) return;
         if (_listHome != null)
         {
-            // In a list the wheel moves the focus, a row at a time.
-            if (_ready && !_busy && _focus.Move(e.Delta.Y > 0 ? -1 : 1)) Show(_focus.Index, follow: true);
+            // One game per notch. A touchpad reports a stream of tiny deltas; they
+            // add up to a notch rather than each counting as one, and steps come no
+            // faster than the list can be seen to move.
+            if (!_ready || _busy) return;
+            _wheel += e.Delta.Y;
+            int move = _wheel >= 1 ? -1 : _wheel <= -1 ? 1 : 0;
+            if (move == 0) return;
+            _wheel = 0;
+            var now = _padClock.Elapsed;
+            if (now - _lastWheelStep < TimeSpan.FromMilliseconds(90)) return;
+            _lastWheelStep = now;
+            if (_focus.Move(move)) Show(_focus.Index, follow: true);
             return;
         }
         if (_tiles.Count == 0) return;
@@ -303,7 +318,8 @@ internal sealed partial class BigPictureWindow
         catch { /* an unsaved preference is not worth interrupting anyone over */ }
         ShowToast($"Sorted: {_sort.Label()}", error: false);
 
-        var keep = Focused;
+        // A new order is for seeing from the top: holding on to the focused game
+        // dropped A to Z at "78 of 83", which reads as if nothing was sorted.
         var at = _current;
         _shelves = BuildShelves();
         RebuildTabs();
@@ -314,7 +330,7 @@ internal sealed partial class BigPictureWindow
         }
         // The same tab as before, found again by what it is.
         var index = _shelves.FindIndex(s => s.Kind == at.Kind && s.Name == at.Name);
-        SetShelf(index >= 0 ? index : 0, keep, rise: true);
+        SetShelf(index >= 0 ? index : 0, keep: null, rise: true);
     }
 
     // ---- details ----
