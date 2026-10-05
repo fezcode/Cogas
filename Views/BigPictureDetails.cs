@@ -24,17 +24,18 @@ internal sealed record DetailAction(string Label, string Glyph, Action Run);
 /// </summary>
 internal sealed class BigPictureDetails : Grid
 {
-    static readonly IBrush Ink = new SolidColorBrush(Color.Parse("#0B0D12"));
     static readonly IBrush Soft = new SolidColorBrush(Color.FromArgb(210, 255, 255, 255));
     static readonly IBrush Faint = new SolidColorBrush(Color.FromArgb(140, 255, 255, 255));
     static readonly IBrush Card = new SolidColorBrush(Color.FromArgb(26, 255, 255, 255));
     static readonly IBrush Idle = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255));
 
     readonly List<(Border Button, TextBlock Text, PathIcon Icon, DetailAction Action)> _buttons = new();
+    readonly BigPictureStyle _style;
     int _focus;
 
-    public BigPictureDetails(GameItemViewModel game, IReadOnlyList<DetailAction> actions, double inset)
+    public BigPictureDetails(GameItemViewModel game, IReadOnlyList<DetailAction> actions, double inset, BigPictureStyle style)
     {
+        _style = style;
         DataContext = game;
         // The game's art shows faintly through; the home screen's text is hidden
         // behind it by the window, so nothing else competes.
@@ -237,7 +238,7 @@ internal sealed class BigPictureDetails : Grid
         };
         var button = new Border
         {
-            Height = 48, Padding = new Thickness(20, 0, 24, 0), CornerRadius = new CornerRadius(24),
+            Height = 48, Padding = new Thickness(20, 0, 24, 0), CornerRadius = new CornerRadius(Math.Min(24, _style.ButtonCorner)),
             Cursor = new Cursor(StandardCursorType.Hand),
             Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { icon, text } },
         };
@@ -270,8 +271,8 @@ internal sealed class BigPictureDetails : Grid
         {
             var (button, text, icon, _) = _buttons[i];
             bool on = i == _focus;
-            button.Background = on ? Brushes.White : Idle;
-            text.Foreground = icon.Foreground = on ? Ink : Brushes.White;
+            button.Background = on ? _style.Accent : Idle;
+            text.Foreground = icon.Foreground = on ? _style.OnAccent : Brushes.White;
         }
     }
 }

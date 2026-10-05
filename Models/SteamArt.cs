@@ -5,7 +5,7 @@ namespace Cogas.Models;
 /// banner that fills the screen, the transparent logo drawn over it, and Steam's
 /// own portrait cover. Each is a local path or an http(s) URL.
 /// </summary>
-public sealed record HeroArt(string? Hero, string? Logo, string? Cover = null)
+public sealed record HeroArt(string? Hero, string? Logo, string? Cover = null, string? Header = null)
 {
     public static readonly HeroArt None = new(null, null);
 }
@@ -26,9 +26,13 @@ public static class SteamArt
     static readonly string[] HeroNames = { "library_hero.jpg", "library_hero_2x.jpg" };
     static readonly string[] LogoNames = { "logo.png", "logo_2x.png" };
     static readonly string[] CoverNames = { "library_600x900.jpg", "library_600x900_2x.jpg" };
+    static readonly string[] HeaderNames = { "header.jpg", "library_header.jpg", "header_2x.jpg" };
 
     public static string HeroUrl(string appId) =>
         $"https://cdn.cloudflare.steamstatic.com/steam/apps/{appId}/library_hero.jpg";
+
+    public static string HeaderUrl(string appId) =>
+        $"https://cdn.cloudflare.steamstatic.com/steam/apps/{appId}/header.jpg";
 
     public static string LogoUrl(string appId) =>
         $"https://cdn.cloudflare.steamstatic.com/steam/apps/{appId}/logo.png";
@@ -47,7 +51,8 @@ public static class SteamArt
     {
         if (string.IsNullOrEmpty(appId) || !appId.All(char.IsAsciiDigit)) return HeroArt.None;
         var local = ResolveLocal(libraryCache, appId);
-        return new HeroArt(local.Hero ?? HeroUrl(appId), local.Logo ?? LogoUrl(appId), local.Cover);
+        return new HeroArt(local.Hero ?? HeroUrl(appId), local.Logo ?? LogoUrl(appId), local.Cover,
+            local.Header ?? HeaderUrl(appId));
     }
 
     /// <summary>Only what the local cache holds; either may be null.</summary>
@@ -81,6 +86,6 @@ public static class SteamArt
             return null;
         }
 
-        return new HeroArt(Find(HeroNames), Find(LogoNames), Find(CoverNames));
+        return new HeroArt(Find(HeroNames), Find(LogoNames), Find(CoverNames), Find(HeaderNames));
     }
 }

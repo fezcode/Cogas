@@ -15,19 +15,22 @@ namespace Cogas.Views;
 
 /// <summary>
 /// One game in Big Picture's row: a square tile of its cover. The focused one
-/// grows by a fifth (from its foot, so the row stays on one line), gets a white
-/// ring and a glow, and shows its name underneath; the rest dim a little. The
-/// whole tile is the hit target; the name is not.
+/// grows (from its foot, so the row stays on one line), gets a white ring — and,
+/// in the PlayStation style, a glow — and shows its name underneath; the rest dim
+/// a little. How round, how much it grows and whether it glows come from the
+/// <see cref="BigPictureStyle"/>. The whole tile is the hit target; the name is not.
 /// </summary>
 internal sealed class BigPictureTile : Grid
 {
-    public const double Size = 148, Focused = 1.2;
+    public const double Size = 148;
     public const double Height0 = Size + 44;   // the tile and its name under it
 
     static readonly Easing Ease = new CubicEaseOut();
     static readonly TransformOperations Rest = Scale(1);
-    static readonly TransformOperations Grown = Scale(Focused);
     static readonly IBrush Blank = new SolidColorBrush(Color.Parse("#20242E"));
+
+    readonly double _focusScale;
+    readonly TransformOperations _grown;
 
     readonly Border _body;
     readonly Border _glow;
@@ -38,9 +41,12 @@ internal sealed class BigPictureTile : Grid
 
     public GameItemViewModel Game { get; }
 
-    public BigPictureTile(GameItemViewModel game)
+    public BigPictureTile(GameItemViewModel game, BigPictureStyle style)
     {
         Game = game;
+        _focusScale = style.TileFocusScale;
+        _grown = Scale(_focusScale);
+        var corner = style.TileCorner;
         Width = Size;
         Height = Height0;
         Cursor = new Cursor(StandardCursorType.Hand);
@@ -60,17 +66,20 @@ internal sealed class BigPictureTile : Grid
             },
         };
         // The glow sits behind the tile so it only shows round the edge.
+        // Without a glow, a dark shadow lifts the focused tile off the art instead.
         _glow = new Border
         {
-            CornerRadius = new CornerRadius(14),
+            CornerRadius = new CornerRadius(corner),
             Background = Blank,
-            BoxShadow = new BoxShadows(new BoxShadow { Color = Color.FromArgb(150, 255, 255, 255), Blur = 30 }),
+            BoxShadow = new BoxShadows(style.TileGlow
+                ? new BoxShadow { Color = Color.FromArgb(150, 255, 255, 255), Blur = 30 }
+                : new BoxShadow { Color = Color.FromArgb(170, 0, 0, 0), Blur = 22, OffsetY = 8 }),
             Opacity = 0,
             Transitions = Fade(),
         };
         _ring = new Border
         {
-            CornerRadius = new CornerRadius(17),
+            CornerRadius = new CornerRadius(corner + 3),
             Margin = new Thickness(-5),
             BorderThickness = new Thickness(3),
             BorderBrush = Brushes.White,
@@ -97,7 +106,7 @@ internal sealed class BigPictureTile : Grid
                     _glow,
                     new Border
                     {
-                        CornerRadius = new CornerRadius(14),
+                        CornerRadius = new CornerRadius(corner),
                         ClipToBounds = true,
                         Background = Blank,
                         Child = _art,
@@ -128,7 +137,7 @@ internal sealed class BigPictureTile : Grid
     public void SetFocused(bool on)
     {
         _focused = on;
-        _body.RenderTransform = on ? Grown : Rest;
+        _body.RenderTransform = on ? _grown : Rest;
         _body.Opacity = on ? 1 : 0.7;
         _glow.Opacity = _ring.Opacity = _label.Opacity = on ? 1 : 0;
     }
@@ -136,8 +145,8 @@ internal sealed class BigPictureTile : Grid
     /// <summary>A quick push outwards and back, the "got it" on Play.</summary>
     public void Pulse(Action<int, Action> later)
     {
-        _body.RenderTransform = Scale(Focused * 1.08);
-        later(160, () => _body.RenderTransform = _focused ? Grown : Rest);
+        _body.RenderTransform = Scale(_focusScale * 1.08);
+        later(160, () => _body.RenderTransform = _focused ? _grown : Rest);
     }
 
     /// <summary>

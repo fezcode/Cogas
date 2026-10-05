@@ -158,6 +158,40 @@ public sealed class SettingsViewModel : ViewModelBase
     /// <summary>Set by the app so the toggle reaches the live hoswl client.</summary>
     public Action<bool>? HisashiMenubarChanged { get; set; }
 
+    // ---- Big Picture look ----
+    //
+    // Saved the moment it is picked, like the menubar toggle: it only decides how
+    // Big Picture draws itself the next time it opens, so there is nothing to revert.
+
+    Views.BigPictureStyle BigPictureStyle => Views.BigPictureStyle.Find(_services.Settings.BigPictureTheme);
+
+    public bool BigPictureIsPlayStation
+    {
+        get => BigPictureStyle == Views.BigPictureStyle.PlayStation;
+        set { if (value) PickBigPicture(Views.BigPictureStyle.PlayStationKey); }
+    }
+
+    public bool BigPictureIsXbox360
+    {
+        get => BigPictureStyle == Views.BigPictureStyle.Xbox360;
+        set { if (value) PickBigPicture(Views.BigPictureStyle.Xbox360Key); }
+    }
+
+    public bool BigPictureIsPlayStation3
+    {
+        get => BigPictureStyle == Views.BigPictureStyle.PlayStation3;
+        set { if (value) PickBigPicture(Views.BigPictureStyle.PlayStation3Key); }
+    }
+
+    void PickBigPicture(string key)
+    {
+        if (BigPictureStyle.Key == key) return;
+        _services.Settings.BigPictureTheme = key;
+        this.RaisePropertyChanged(nameof(BigPictureIsPlayStation));
+        this.RaisePropertyChanged(nameof(BigPictureIsXbox360));
+        this.RaisePropertyChanged(nameof(BigPictureIsPlayStation3));
+    }
+
     // ---- local data location ----
 
     public string DataDirectory => _services.DataDir;

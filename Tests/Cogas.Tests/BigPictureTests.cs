@@ -73,7 +73,7 @@ public class SteamArtTests
         Assert.Equal(SteamArt.HeroUrl("570"), art.Hero);
         Assert.Equal(logo, art.Logo);
         Assert.Null(art.Cover); // never a CDN guess: newer games keep theirs at hashed paths
-        Assert.Equal(new HeroArt(SteamArt.HeroUrl("570"), SteamArt.LogoUrl("570")), SteamArt.Resolve(null, "570"));
+        Assert.Equal(new HeroArt(SteamArt.HeroUrl("570"), SteamArt.LogoUrl("570"), null, SteamArt.HeaderUrl("570")), SteamArt.Resolve(null, "570"));
     }
 
     [Theory]

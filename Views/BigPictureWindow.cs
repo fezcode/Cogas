@@ -58,6 +58,7 @@ internal sealed partial class BigPictureWindow : Window
     static readonly IBrush Faint = new SolidColorBrush(Color.FromArgb(140, 255, 255, 255));
     static readonly IBrush ChipHover = new SolidColorBrush(Color.FromArgb(34, 255, 255, 255));
 
+    readonly BigPictureStyle _style;
     readonly BigPictureContent _content;
     readonly LibraryViewModel _library;
     readonly AppServices _services;
@@ -96,6 +97,9 @@ internal sealed partial class BigPictureWindow : Window
     readonly Dictionary<string, Task<LogoLook?>> _logos = new();
 
     Control? _tabsHost;
+    IShelfListHome? _listHome;              // the Xbox 360 blades or the PS3 bar; null for the tiles
+    XmbHome? _xmb;
+    int _bladeShown = int.MinValue;         // which blade is open, for which way the next slides in
     List<BigPictureShelf> _shelves;
     BigPictureShelf _current;
     int _shelfIndex;                        // the tab to go back to when a search is cleared
@@ -108,6 +112,7 @@ internal sealed partial class BigPictureWindow : Window
 
     public BigPictureWindow(Window owner, BigPictureContent content, LibraryViewModel library, AppServices services)
     {
+        _style = BigPictureStyle.Find(services.Settings.BigPictureTheme);
         _content = content;
         _library = library;
         _services = services;
@@ -138,30 +143,67 @@ internal sealed partial class BigPictureWindow : Window
         WindowState = WindowState.FullScreen;
         // Opaque: a see-through window this size makes the compositor blend the
         // whole screen on every frame, which is what made switching games stutter.
-        Background = Ink;
+        Background = new SolidColorBrush(_style.Ink);
+        if (_style.Font != null) FontFamily = _style.Font;
 
         _toast = Toast();
         _searchChip = SearchChip();
         _stage = new Grid
         {
             Width = _designW, Height = DesignH,
-            Background = Ink,
+            Background = new SolidColorBrush(_style.Ink),
             ClipToBounds = true,
-            Children = { _backdrop, Scrims(), StatusBar() },
         };
         bool anything = content.Playable.Count + content.NotInstalled.Count > 0;
-        if (!anything)
+        if (_style.Layout == BigPictureLayout.Blades)
         {
-            _stage.Children.Add(Empty(content.LibraryEmpty));
+            // The dashboard behind; the game's art lives in the blade's pane instead.
+            _stage.Children.Add(BladesHome.Backdrop());
+            _stage.Children.Add(StatusBar());
+            if (!anything) _stage.Children.Add(Empty(content.LibraryEmpty));
+            else
+            {
+                _logoHost.Height = 70;
+                _logoHost.MaxWidth = 380;
+                _info.Spacing = 12;
+                var blades = new BladesHome(_backdrop, Info(), _hint,
+                    openShelf: i => { if (_ready && !_busy) SetShelf(i, Focused, rise: false); },
+                    pointRow: PointAt,
+                    clickRow: ClickRow);
+                _listHome = blades;
+                _stage.Children.Add(blades);
+            }
+        }
+        else if (_style.Layout == BigPictureLayout.CrossBar)
+        {
+            // The sky, the wave and the game's faint art are all the XMB's own.
+            _xmb = new XmbHome(_designW, _backdrop, _hint, XmbThumb, XmbSubtitle,
+                openShelf: i => { if (_ready && !_busy) SetShelf(i, Focused, rise: false); },
+                pointRow: PointAt,
+                clickRow: ClickRow);
+            _stage.Children.Add(_xmb);
+            _stage.Children.Add(StatusBar());
+            if (anything) _listHome = _xmb;
+            else _stage.Children.Add(Empty(content.LibraryEmpty));
         }
         else
         {
-            _tabsHost = Tabs();
-            _stage.Children.Add(_tabsHost);
-            _stage.Children.Add(Info());
-            _stage.Children.Add(NoResults());
-            _stage.Children.Add(_strip);
-            ConfigureStrip();
+            _stage.Children.Add(_backdrop);
+            _stage.Children.Add(Scrims());
+            _stage.Children.Add(StatusBar());
+            if (!anything)
+            {
+                _stage.Children.Add(Empty(content.LibraryEmpty));
+            }
+            else
+            {
+                _tabsHost = Tabs();
+                _stage.Children.Add(_tabsHost);
+                _stage.Children.Add(Info());
+                _stage.Children.Add(NoResults());
+                _stage.Children.Add(_strip);
+                ConfigureStrip();
+            }
         }
         _stage.Children.Add(NowPlaying());
         _stage.Children.Add(_toast);
@@ -322,8 +364,39 @@ internal sealed partial class BigPictureWindow : Window
 
     void Tick()
     {
-        _clock.Text = DateTime.Now.ToString("t", CultureInfo.CurrentCulture);
+        var now = DateTime.Now;
+        _clock.Text = now.ToString("t", CultureInfo.CurrentCulture);
         TickNowPlaying();
+        // The XMB's sky follows the clock; once a minute is plenty.
+        if (now.Second == 0) _xmb?.Paint(now);
+    }
+
+    /// <summary>
+    /// A game's wide icon for the XMB: Steam's landscape header where there is
+    /// one, else its cover, else its exe's icon — the last sitting in the frame
+    /// rather than filling it.
+    /// </summary>
+    async Task<(Bitmap? Image, bool Fill)> XmbThumb(GameItemViewModel game)
+    {
+        var art = await _heroArt.ForAsync(game, searchSteam: false);
+        if (art.Header != null && await _covers.GetAsync(art.Header) is { } header) return (header, true);
+        var cover = game.Cover ?? await _covers.GetAsync(game.EffectiveCoverUrl);
+        if (cover != null) return (cover, true);
+        return ((await _heroArt.IconAsync(game))?.Image, false);
+    }
+
+    /// <summary>The line under the focused game: its store, when it was played, for how long.</summary>
+    string XmbSubtitle(GameItemViewModel game)
+    {
+        var parts = new List<string>
+        {
+            (game.Installed ? BigPictureShelf.StoreOf(game) : BigPictureShelf.InstallStoreOf(game)).DisplayName(),
+        };
+        var played = Latest(game.LastPlayedUtc, game.Item.StoreLastPlayedUtc);
+        if (!game.Installed) parts.Add("Not installed");
+        parts.Add(played != null ? "Played " + RelativeTime.Describe(played) : "Never played");
+        if (Playtime.Badge(game.PlaytimeMinutes) is { Length: > 0 } hours) parts.Add(hours);
+        return string.Join("  ·  ", parts);
     }
 
     /// <summary>
@@ -365,7 +438,7 @@ internal sealed partial class BigPictureWindow : Window
             var chip = new Border
             {
                 Padding = new Thickness(14, 6, 14, 7),
-                CornerRadius = new CornerRadius(16),
+                CornerRadius = new CornerRadius(_style.TabCorner),
                 Cursor = new Cursor(StandardCursorType.Hand),
                 VerticalAlignment = VerticalAlignment.Center,
                 Child = new TextBlock { Text = shelf.Name, FontSize = 15, FontWeight = FontWeight.SemiBold },
@@ -395,8 +468,8 @@ internal sealed partial class BigPictureWindow : Window
         foreach (var (chip, shelf) in _chips)
         {
             var on = IsOn(shelf);
-            chip.Background = on ? Brushes.White : Brushes.Transparent;
-            if (chip.Child is TextBlock t) t.Foreground = on ? Ink : Soft;
+            chip.Background = on ? _style.Accent : Brushes.Transparent;
+            if (chip.Child is TextBlock t) t.Foreground = on ? _style.OnAccent : Soft;
             if (on) chip.BringIntoView();
         }
         _searchChip.IsVisible = _current.Kind == ShelfKind.Search;
@@ -438,15 +511,15 @@ internal sealed partial class BigPictureWindow : Window
         _meta.Foreground = Soft;
         _meta.VerticalAlignment = VerticalAlignment.Center;
         _hint.Foreground = Faint;
-        _playText.Foreground = Ink;
-        _playGlyph.Fill = Ink;
+        _playText.Foreground = _style.OnAccent;
+        _playGlyph.Fill = _style.OnAccent;
 
         var play = new Border
         {
             Height = 54,
             Padding = new Thickness(28, 0, 34, 0),
-            CornerRadius = new CornerRadius(27),
-            Background = Brushes.White,
+            CornerRadius = new CornerRadius(_style.ButtonCorner),
+            Background = _style.Accent,
             Cursor = new Cursor(StandardCursorType.Hand),
             BoxShadow = new BoxShadows(new BoxShadow { Color = Color.FromArgb(90, 0, 0, 0), Blur = 16, OffsetY = 4 }),
             RenderTransformOrigin = RelativePoint.Center,
@@ -491,9 +564,13 @@ internal sealed partial class BigPictureWindow : Window
         _info.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 14, Margin = new Thickness(0, 8, 0, 0),
-            Children = { play, details, new Border { Width = 8 }, _hint },
+            Children = { play, details },
         });
         _info.HorizontalAlignment = HorizontalAlignment.Left;
+        if (_style.Layout != BigPictureLayout.Tiles) return _info;   // the list homes place it, or do without
+        // In the tiles layout the hint rides beside Play; the blades put it along the blade's foot.
+        ((StackPanel)_info.Children[^1]).Children.Add(new Border { Width = 8 });
+        ((StackPanel)_info.Children[^1]).Children.Add(_hint);
         _info.VerticalAlignment = VerticalAlignment.Top;
         _info.Margin = new Thickness(Inset, 96, 0, 0);
         return _info;
@@ -538,6 +615,22 @@ internal sealed partial class BigPictureWindow : Window
             ? (_games.Count == 1 ? "1 result" : string.Create(CultureInfo.CurrentCulture, $"{_games.Count} results"))
             : (_games.Count == 1 ? "1 game" : string.Create(CultureInfo.CurrentCulture, $"{_games.Count} games"));
         _searchText.Text = _query;
+
+        if (_listHome != null)
+        {
+            // A search opens as a shelf of its own, in front of the others.
+            int blade = shelf.Kind == ShelfKind.Search ? -1 : _shelfIndex;
+            int direction = _bladeShown == int.MinValue || blade == _bladeShown ? 0 : blade > _bladeShown ? 1 : -1;
+            _bladeShown = blade;
+            _listHome.SetShelves(_shelves, blade,
+                shelf.Kind == ShelfKind.Search ? $"“{_query}”" : shelf.Name, _count.Text, direction);
+            _listHome.SetList(_games, _games.Count == 0 ? $"Nothing matches “{_query}”" : null);
+            _info.IsVisible = _games.Count > 0;
+            if (_games.Count == 0) ClearArt();
+            if (_focus.Index >= 0) Show(_focus.Index, follow: true);
+            return;
+        }
+
         PaintChips();
         BuildRow();
 
@@ -574,7 +667,7 @@ internal sealed partial class BigPictureWindow : Window
         {
             var index = i;
             var game = _games[i];
-            var tile = new BigPictureTile(game)
+            var tile = new BigPictureTile(game, _style)
             {
                 Opacity = 0,
                 RenderTransform = At(0, 30),
@@ -712,8 +805,9 @@ internal sealed partial class BigPictureWindow : Window
     void Show(int index, bool follow)
     {
         if (index < 0 || index >= _games.Count) return;
+        _listHome?.SetFocus(index);
         for (int i = 0; i < _tiles.Count; i++) _tiles[i].SetFocused(i == index);
-        if (follow) ScrollTo(_layout.Follow(index, _offset, _tiles.Count));
+        if (follow && _listHome == null) ScrollTo(_layout.Follow(index, _offset, _tiles.Count));
         ShowBackdrop(index);
         ShowInfo(index);
         Prefetch(index);
@@ -758,11 +852,16 @@ internal sealed partial class BigPictureWindow : Window
         if (token != _backdropToken || _dismissing) return;
         if (icon != null)
         {
-            var big = BigPictureTile.IconImage(icon, 400);
-            big.Opacity = 0.5;
-            big.HorizontalAlignment = HorizontalAlignment.Right;
-            big.VerticalAlignment = VerticalAlignment.Top;
-            big.Margin = new Thickness(0, 70, 110, 0);
+            // Full screen it sits large off to the right; in a blade's art box it is centred.
+            bool small = _style.Layout == BigPictureLayout.Blades;
+            var big = BigPictureTile.IconImage(icon, small ? 150 : 400);
+            big.Opacity = small ? 0.9 : 0.5;
+            if (!small)
+            {
+                big.HorizontalAlignment = HorizontalAlignment.Right;
+                big.VerticalAlignment = VerticalAlignment.Top;
+                big.Margin = new Thickness(0, 70, 110, 0);
+            }
             AddSlide(new Grid { Children = { new Border { Background = icon.Ground() }, big } });
             return;
         }
@@ -774,6 +873,13 @@ internal sealed partial class BigPictureWindow : Window
                 new Border { Background = new SolidColorBrush(Color.FromArgb(90, 0, 0, 0)) },
             }
         });
+    }
+
+    /// <summary>An empty search leaves no game to show art for.</summary>
+    void ClearArt()
+    {
+        ++_backdropToken;
+        _backdrop.Children.Clear();
     }
 
     /// <summary>

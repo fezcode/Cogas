@@ -42,10 +42,10 @@ internal sealed partial class BigPictureWindow
 
     void Play(int index)
     {
-        if (!_ready || _busy || _dismissing || index < 0 || index >= _tiles.Count) return;
+        if (!_ready || _busy || _dismissing || index < 0 || index >= _games.Count) return;
         if (_focus.Select(index)) Show(index, follow: true);
         var game = _games[index];
-        _tiles[index].Pulse(Later);
+        if (index < _tiles.Count) _tiles[index].Pulse(Later);
 
         if (!game.Installed)
         {
@@ -77,9 +77,11 @@ internal sealed partial class BigPictureWindow
         _toastDot.VerticalAlignment = VerticalAlignment.Center;
         return new Border
         {
-            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-            // Under the now-playing pill, which has the spot below the status bar.
-            Margin = new Thickness(0, 128, 30, 0),
+            // Under the now-playing pill. Over the blades, both sit at the
+            // bottom right, on the blade's foot rather than across its header.
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = _style.Layout == BigPictureLayout.Blades ? VerticalAlignment.Bottom : VerticalAlignment.Top,
+            Margin = _style.Layout == BigPictureLayout.Blades ? new Thickness(0, 0, 90, 116) : new Thickness(0, 128, 30, 0),
             Padding = new Thickness(16, 11, 18, 12),
             CornerRadius = new CornerRadius(12),
             Background = new SolidColorBrush(Color.FromArgb(235, 22, 25, 34)),
@@ -122,8 +124,9 @@ internal sealed partial class BigPictureWindow
         _nowClock.Foreground = Soft;
         _nowPlaying = new Border
         {
-            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 72, 30, 0),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = _style.Layout == BigPictureLayout.Blades ? VerticalAlignment.Bottom : VerticalAlignment.Top,
+            Margin = _style.Layout == BigPictureLayout.Blades ? new Thickness(0, 0, 90, 60) : new Thickness(0, 72, 30, 0),
             Padding = new Thickness(16, 10, 18, 11),
             CornerRadius = new CornerRadius(22),
             Background = new SolidColorBrush(Color.FromArgb(235, 22, 25, 34)),

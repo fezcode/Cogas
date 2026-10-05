@@ -110,6 +110,13 @@ public sealed class SettingsService
         set => Set("hisashi_menubar", value ? "1" : "0");
     }
 
+    /// <summary>Big Picture's look: "playstation" (the default), "xbox" (the Xbox 360 blades) or "ps3" (the XMB).</summary>
+    public string? BigPictureTheme
+    {
+        get => Get("bigpicture_theme");
+        set => Set("bigpicture_theme", value);
+    }
+
     /// <summary>Whether the sidebar's recently-played list is expanded.</summary>
     public bool RecentExpanded
     {

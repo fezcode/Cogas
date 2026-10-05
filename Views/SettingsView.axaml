@@ -162,6 +162,114 @@
           </StackPanel>
         </Border>
 
+        <!-- CARD 0.6: BIG PICTURE LOOK -->
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <StackPanel Spacing="2">
+              <TextBlock Text="BIG PICTURE" Classes="eyebrow"/>
+              <TextBlock Text="Console Style" Classes="h3"/>
+            </StackPanel>
+
+            <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted"
+                       Text="How the full-screen Big Picture mode (F11) looks and lays itself out. Applies the next time Big Picture opens."/>
+
+            <StackPanel Orientation="Horizontal" Spacing="14">
+              <!-- PlayStation: logo and Play top left, row of games along the bottom -->
+              <RadioButton GroupName="BigPictureStyle" IsChecked="{Binding BigPictureIsPlayStation}">
+                <StackPanel Spacing="6" Margin="4,0,0,0">
+                  <Border Width="168" Height="94" CornerRadius="6" Background="#0B0D12" ClipToBounds="True">
+                    <Panel>
+                      <StackPanel Margin="12,12,0,0" Spacing="5" HorizontalAlignment="Left" VerticalAlignment="Top">
+                        <Border Width="58" Height="9" CornerRadius="2" Background="#E6FFFFFF"/>
+                        <Border Width="34" Height="5" CornerRadius="2" Background="#66FFFFFF"/>
+                        <Border Width="30" Height="10" CornerRadius="5" Background="#FFFFFF"/>
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal" Spacing="5" Margin="12,0,0,10"
+                                  HorizontalAlignment="Left" VerticalAlignment="Bottom">
+                        <Border Width="25" Height="25" CornerRadius="4" Background="#FFFFFF" BorderBrush="#FFFFFF" BorderThickness="1"/>
+                        <Border Width="21" Height="21" CornerRadius="4" Background="#4DFFFFFF" VerticalAlignment="Bottom"/>
+                        <Border Width="21" Height="21" CornerRadius="4" Background="#4DFFFFFF" VerticalAlignment="Bottom"/>
+                        <Border Width="21" Height="21" CornerRadius="4" Background="#4DFFFFFF" VerticalAlignment="Bottom"/>
+                        <Border Width="21" Height="21" CornerRadius="4" Background="#4DFFFFFF" VerticalAlignment="Bottom"/>
+                      </StackPanel>
+                    </Panel>
+                  </Border>
+                  <TextBlock Text="PlayStation" FontWeight="SemiBold" FontSize="13"/>
+                  <TextBlock Text="Row along the bottom, white focus" FontSize="11" Classes="dim"/>
+                </StackPanel>
+              </RadioButton>
+
+              <!-- Xbox 360: the 2005 "Blades" — folded blades either side, the open one green, a list inside -->
+              <RadioButton GroupName="BigPictureStyle" IsChecked="{Binding BigPictureIsXbox360}">
+                <StackPanel Spacing="6" Margin="4,0,0,0">
+                  <Border Width="168" Height="94" CornerRadius="6" Background="#050705" ClipToBounds="True">
+                    <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" Margin="6,8,6,6">
+                      <Border Grid.Column="0" Width="7" Margin="0,8,1,8" CornerRadius="2" Background="#2F5E17"/>
+                      <Border Grid.Column="1" Width="7" Margin="0,4,2,4" CornerRadius="2" Background="#3E7D1F"/>
+                      <Border Grid.Column="2" CornerRadius="4">
+                        <Border.Background>
+                          <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                            <GradientStop Color="#B5E655" Offset="0"/>
+                            <GradientStop Color="#4E9E25" Offset="0.35"/>
+                            <GradientStop Color="#245C10" Offset="1"/>
+                          </LinearGradientBrush>
+                        </Border.Background>
+                        <Grid ColumnDefinitions="*,*" Margin="6,16,6,6">
+                          <StackPanel Spacing="3">
+                            <Border Height="7" CornerRadius="1.5" Background="#FFFFFF"/>
+                            <Border Height="4" Margin="2,0,8,0" CornerRadius="1" Background="#B3FFFFFF"/>
+                            <Border Height="4" Margin="2,0,12,0" CornerRadius="1" Background="#B3FFFFFF"/>
+                            <Border Height="4" Margin="2,0,6,0" CornerRadius="1" Background="#B3FFFFFF"/>
+                          </StackPanel>
+                          <Border Grid.Column="1" Margin="5,0,0,0" CornerRadius="2" Background="#4D000000"/>
+                        </Grid>
+                      </Border>
+                      <Border Grid.Column="3" Width="7" Margin="2,4,0,4" CornerRadius="2" Background="#3E7D1F"/>
+                      <Border Grid.Column="4" Width="7" Margin="1,8,0,8" CornerRadius="2" Background="#2F5E17"/>
+                    </Grid>
+                  </Border>
+                  <TextBlock Text="Xbox 360" FontWeight="SemiBold" FontSize="13"/>
+                  <TextBlock Text="The 2005 blades, games as a list" FontSize="11" Classes="dim"/>
+                </StackPanel>
+              </RadioButton>
+
+              <!-- PlayStation 3: the XMB — icons across, games down, a wave over the month's colour -->
+              <RadioButton GroupName="BigPictureStyle" IsChecked="{Binding BigPictureIsPlayStation3}">
+                <StackPanel Spacing="6" Margin="4,0,0,0">
+                  <Border Width="168" Height="94" CornerRadius="6" ClipToBounds="True">
+                    <Border.Background>
+                      <LinearGradientBrush StartPoint="0%,0%" EndPoint="30%,100%">
+                        <GradientStop Color="#4A9CE0" Offset="0"/>
+                        <GradientStop Color="#1F4160" Offset="1"/>
+                      </LinearGradientBrush>
+                    </Border.Background>
+                    <Canvas>
+                      <!-- the wave -->
+                      <Path Data="M0,64 C30,52 60,76 92,62 C120,50 146,70 168,58 L168,74 C146,84 120,66 92,78 C60,90 30,68 0,80 Z"
+                            Fill="#33FFFFFF"/>
+                      <Path Data="M0,64 C30,52 60,76 92,62 C120,50 146,70 168,58" Stroke="#66FFFFFF" StrokeThickness="0.8"/>
+                      <!-- the bar of categories, the open one bright -->
+                      <Ellipse Canvas.Left="12" Canvas.Top="22" Width="7" Height="7" Fill="#80FFFFFF"/>
+                      <Ellipse Canvas.Left="31" Canvas.Top="20" Width="11" Height="11" Fill="#FFFFFF"/>
+                      <Ellipse Canvas.Left="56" Canvas.Top="22" Width="7" Height="7" Fill="#80FFFFFF"/>
+                      <Ellipse Canvas.Left="76" Canvas.Top="22" Width="7" Height="7" Fill="#80FFFFFF"/>
+                      <Ellipse Canvas.Left="96" Canvas.Top="22" Width="7" Height="7" Fill="#80FFFFFF"/>
+                      <!-- the column of games crossing it, the focused one large -->
+                      <Border Canvas.Left="26" Canvas.Top="8" Width="20" Height="9" CornerRadius="1" Background="#40FFFFFF"/>
+                      <Border Canvas.Left="22" Canvas.Top="38" Width="30" Height="17" CornerRadius="1.5" Background="#FFFFFF"/>
+                      <Border Canvas.Left="56" Canvas.Top="42" Width="44" Height="5" CornerRadius="1" Background="#E6FFFFFF"/>
+                      <Border Canvas.Left="26" Canvas.Top="61" Width="20" Height="11" CornerRadius="1" Background="#80FFFFFF"/>
+                      <Border Canvas.Left="26" Canvas.Top="77" Width="20" Height="11" CornerRadius="1" Background="#80FFFFFF"/>
+                    </Canvas>
+                  </Border>
+                  <TextBlock Text="PlayStation 3" FontWeight="SemiBold" FontSize="13"/>
+                  <TextBlock Text="The XMB, with its wave" FontSize="11" Classes="dim"/>
+                </StackPanel>
+              </RadioButton>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
         <!-- CARD 1: IsThereAnyDeal API -->
         <Border Classes="card">
           <StackPanel Spacing="12">

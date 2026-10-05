@@ -11,7 +11,7 @@ namespace Cogas.Services;
 /// backdrops in order of preference — each is tried until one loads, since a
 /// CDN guess can 404. Any part may be missing.
 /// </summary>
-public sealed record GameArt(IReadOnlyList<string> Heroes, string? Logo, string? Cover)
+public sealed record GameArt(IReadOnlyList<string> Heroes, string? Logo, string? Cover, string? Header = null)
 {
     public static readonly GameArt None = new(Array.Empty<string>(), null, null);
 }
@@ -70,7 +70,7 @@ public sealed partial class HeroArtService
         Add(ms.KeyArt);
         Add(matched?.Hero);
         Add(ms.Fallback);
-        return new GameArt(heroes, steam?.Logo, steam?.Cover);
+        return new GameArt(heroes, steam?.Logo, steam?.Cover, steam?.Header);
     }
 
     /// <summary>The game's own Steam appid, else the one its store link points at.</summary>

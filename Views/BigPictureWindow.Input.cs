@@ -79,6 +79,7 @@ internal sealed partial class BigPictureWindow
             Key.Space when _query.Length == 0 => Nav.Accept,
             Key.Tab => e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? Nav.PrevShelf : Nav.NextShelf,
             Key.S when e.KeyModifiers.HasFlag(KeyModifiers.Control) => Nav.Sort,
+            Key.I when e.KeyModifiers.HasFlag(KeyModifiers.Control) => Nav.Details,
             _ => null,
         };
         if (nav is { } n)
@@ -146,9 +147,14 @@ internal sealed partial class BigPictureWindow
     void UpdateHint()
     {
         bool install = Focused is { Installed: false };
-        _hint.Text = _padSeen
-            ? $"A  {(install ? "Install" : "Play")}   ·   Y  Details   ·   LB / RB  Shelves   ·   X  Sort   ·   B  Back"
-            : $"Enter to {(install ? "install" : "play")}  ·  Up for details  ·  Tab for shelves  ·  type to search  ·  Esc to close";
+        var inlines = _hint.Inlines ??= new Avalonia.Controls.Documents.InlineCollection();
+        inlines.Clear();
+        if (_padSeen)
+            inlines.AddRange(_style.PadHint(install ? "Install" : "Play", Faint));
+        else
+            inlines.Add(new Avalonia.Controls.Documents.Run(_listHome != null
+                ? $"Enter to {(install ? "install" : "play")}  ·  Up/Down to browse  ·  Left/Right for {(_style.Layout == BigPictureLayout.Blades ? "blades" : "categories")}  ·  Ctrl+I for details  ·  type to search  ·  Esc to close"
+                : $"Enter to {(install ? "install" : "play")}  ·  Up for details  ·  Tab for shelves  ·  type to search  ·  Esc to close"));
     }
 
     // ---- one set of moves ----
@@ -176,24 +182,39 @@ internal sealed partial class BigPictureWindow
         }
         if (!_ready || _busy) return;
 
+        // The blades turn the axes round: the list runs up and down, the blades
+        // (shelves) left and right, and details are Y or Ctrl+I only.
+        if (_listHome != null)
+            nav = nav switch
+            {
+                Nav.Up => Nav.Left,
+                Nav.Down => Nav.Right,
+                Nav.Left => Nav.PrevShelf,
+                Nav.Right => Nav.NextShelf,
+                _ => nav,
+            };
+        else if (nav == Nav.Up)
+            nav = Nav.Details;
+
         switch (nav)
         {
             case Nav.Accept: Play(_focus.Index); return;
-            case Nav.Up or Nav.Details: OpenDetails(); return;
+            case Nav.Details: OpenDetails(); return;
             case Nav.Sort: CycleSort(); return;
             case Nav.PrevShelf: StepShelf(-1); return;
             case Nav.NextShelf: StepShelf(1); return;
         }
 
-        if (_tiles.Count == 0) return;
+        if (_games.Count == 0) return;
+        int page = _listHome?.VisibleRows ?? _layout.VisibleCount;
         bool moved = nav switch
         {
             Nav.Left => _focus.Move(-1),
             Nav.Right => _focus.Move(1),
             Nav.Home => _focus.Home(),
             Nav.End => _focus.End(),
-            Nav.PageLeft => _focus.Move(-_layout.VisibleCount),
-            Nav.PageRight => _focus.Move(_layout.VisibleCount),
+            Nav.PageLeft => _focus.Move(-page),
+            Nav.PageRight => _focus.Move(page),
             _ => false,
         };
         if (moved) Show(_focus.Index, follow: true);
@@ -218,6 +239,14 @@ internal sealed partial class BigPictureWindow
         _lastPointer = p;
     }
 
+    /// <summary>A click on a row picks it; a click on the row already picked plays it.</summary>
+    void ClickRow(int index)
+    {
+        if (!_ready || _busy) return;
+        if (_focus.Index == index) Play(index);
+        else if (_focus.Select(index)) Show(index, follow: true);
+    }
+
     void PointAt(int index)
     {
         if (_details == null && _pointerArmed && _ready && !_busy && _focus.Select(index)) Show(index, follow: false);
@@ -226,7 +255,14 @@ internal sealed partial class BigPictureWindow
     void OnWheel(object? sender, PointerWheelEventArgs e)
     {
         e.Handled = true;
-        if (_tiles.Count == 0 || _details != null) return;
+        if (_details != null) return;
+        if (_listHome != null)
+        {
+            // In a list the wheel moves the focus, a row at a time.
+            if (_ready && !_busy && _focus.Move(e.Delta.Y > 0 ? -1 : 1)) Show(_focus.Index, follow: true);
+            return;
+        }
+        if (_tiles.Count == 0) return;
         var step = BigPictureTile.Size + TileGap;
         ScrollTo(_layout.Scroll(_offset, -(e.Delta.Y + e.Delta.X) * step, _tiles.Count));
     }
@@ -300,7 +336,7 @@ internal sealed partial class BigPictureWindow
             actions.Add(new DetailAction("Store page", "IconStore", () => Services.Launcher.OpenUrl(store)));
         actions.Add(new DetailAction("Back", "IconClose", CloseDetails));
 
-        var details = new BigPictureDetails(game, actions, Inset) { Opacity = 0 };
+        var details = new BigPictureDetails(game, actions, Inset, _style) { Opacity = 0 };
         // A click on the dimmed backdrop, not on the panel's content, closes it.
         details.PointerPressed += (_, e) =>
         {
@@ -330,6 +366,7 @@ internal sealed partial class BigPictureWindow
     void ShowHome(bool show)
     {
         if (_tabsHost != null) _tabsHost.IsVisible = show;
+        if (_listHome != null) _listHome.IsVisible = show;
         _strip.IsVisible = show;
         _info.IsVisible = show && _games.Count > 0;
         _noResults.IsVisible = show && _games.Count == 0;
