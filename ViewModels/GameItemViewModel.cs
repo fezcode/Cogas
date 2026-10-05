@@ -326,6 +326,27 @@ public ReactiveCommand<Unit, Unit> OpenSteamDbCommand { get; }
         }
     }
 
+    /// <summary>
+    /// What a game's store reported for its size, or null when it reported none and
+    /// the folder has to be measured instead.
+    /// </summary>
+    public long? StoreSizeBytes => Item.Entries
+        .Where(e => e.Installed)
+        .Select(e => e.SizeBytes)
+        .FirstOrDefault(b => b is > 0);
+
+    /// <summary>
+    /// A size measured off the UI thread (see <see cref="GameSizeService"/>). Once
+    /// set, <see cref="TotalSizeBytes"/> uses it instead of walking the folder itself.
+    /// </summary>
+    public void SetMeasuredSize(long bytes)
+    {
+        _computedSizeBytes = bytes;
+        this.RaisePropertyChanged(nameof(TotalSizeBytes));
+        this.RaisePropertyChanged(nameof(SizeText));
+        this.RaisePropertyChanged(nameof(Subtitle));
+    }
+
     public string SizeText
     {
         get

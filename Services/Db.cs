@@ -183,6 +183,10 @@ public sealed class Db
             -- different routes and want different arguments. exe_path is filled only
             -- for platforms whose launch URI has nowhere to put arguments (Ubisoft,
             -- Epic, packaged apps) — see LaunchPlan.
+            CREATE TABLE IF NOT EXISTS game_sizes(
+                path TEXT PRIMARY KEY,
+                bytes INTEGER NOT NULL,
+                measured_utc TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS launch_options(
                 source TEXT NOT NULL,
                 source_id TEXT NOT NULL,
@@ -272,6 +276,21 @@ public sealed class Db
         Query("SELECT title_norm, SUM(minutes), COUNT(*) FROM play_sessions GROUP BY title_norm",
                 r => (Key: r.GetString(0), Minutes: r.GetInt32(1), Sessions: r.GetInt32(2)))
             .ToDictionary(x => x.Key, x => (x.Minutes, x.Sessions), StringComparer.Ordinal);
+
+    // ---- measured install sizes ----
+
+    /// <summary>A folder's measured size and when it was measured, keyed by its normalised path.</summary>
+    public (long Bytes, DateTime MeasuredUtc)? GameSizeGet(string path) =>
+        Query("SELECT bytes, measured_utc FROM game_sizes WHERE path = $p",
+                r => (Bytes: r.GetInt64(0), Measured: Utc(r, 1)), ("$p", path))
+            .Where(x => x.Measured != null)
+            .Select(x => ((long, DateTime)?)(x.Bytes, x.Measured!.Value))
+            .FirstOrDefault();
+
+    public void GameSizeSet(string path, long bytes, DateTime measuredUtc) =>
+        Exec("INSERT INTO game_sizes(path, bytes, measured_utc) VALUES ($p, $b, $m) " +
+             "ON CONFLICT(path) DO UPDATE SET bytes = $b, measured_utc = $m",
+            ("$p", path), ("$b", bytes), ("$m", measuredUtc.ToString("o")));
 
     // ---- launch options ----
 

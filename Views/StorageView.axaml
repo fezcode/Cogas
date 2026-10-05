@@ -1,0 +1,281 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cogas.ViewModels"
+             xmlns:views="using:Cogas.Views"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="1060" d:DesignHeight="800"
+             x:Class="Cogas.Views.StorageView"
+             x:DataType="vm:StorageViewModel">
+
+  <UserControl.Styles>
+    <!-- A drive card or store row that is filtering the list wears the accent. -->
+    <Style Selector="Button.pick">
+      <Setter Property="Background" Value="{DynamicResource Surface}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="16,14"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+    </Style>
+    <!-- Text inside a card names its own colour rather than trusting what the
+         button template hands down, which left the legend's first label invisible. -->
+    <Style Selector="Button.pick TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+    </Style>
+    <Style Selector="Button.pick TextBlock.muted">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+    </Style>
+    <Style Selector="Button.pick TextBlock.dim">
+      <Setter Property="Foreground" Value="{DynamicResource Dim}"/>
+    </Style>
+    <Style Selector="Button.pick:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBright}"/>
+    </Style>
+    <Style Selector="Button.pick.active /template/ ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+      <Setter Property="Background" Value="{DynamicResource AccentMuted}"/>
+    </Style>
+    <Style Selector="Button.storeRow">
+      <Setter Property="Padding" Value="12,9"/>
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*">
+
+    <!-- ========================================================= -->
+    <!-- COMMAND BAR                                               -->
+    <!-- ========================================================= -->
+    <Border Grid.Row="0"
+            Background="{DynamicResource BgTopBar}"
+            BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,0,0,1"
+            Padding="24,14,24,14">
+      <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <TextBlock Text="Storage" Classes="h1" VerticalAlignment="Center"/>
+          <Border Background="{DynamicResource SurfaceHover}" CornerRadius="6" Padding="8,2.5"
+                  BorderBrush="{DynamicResource Line}" BorderThickness="1" VerticalAlignment="Center">
+            <TextBlock Text="{Binding SummaryText}" FontSize="11" FontWeight="SemiBold" Classes="muted"/>
+          </Border>
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding IsMeasuring}">
+            <Ellipse Width="7" Height="7" Fill="{DynamicResource Gold}" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding ProgressText}" FontSize="11" Classes="muted"
+                       MaxWidth="420" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+          </StackPanel>
+        </StackPanel>
+
+        <Button Grid.Column="1" Classes="Modern" Command="{Binding RemeasureCommand}"
+                ToolTip.Tip="Measure every folder again rather than using sizes measured in the last week. Sizes the stores report are always current.">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{StaticResource IconRefresh}" Width="12" Height="12" VerticalAlignment="Center"/>
+            <TextBlock Text="Re-measure" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+      </Grid>
+    </Border>
+
+    <!-- ========================================================= -->
+    <!-- BODY                                                      -->
+    <!-- ========================================================= -->
+    <ScrollViewer Grid.Row="1">
+      <StackPanel Margin="24,20,24,24" Spacing="22" MaxWidth="1100" HorizontalAlignment="Stretch">
+
+        <TextBlock Text="No installed games found. Install a game, or rescan from the Library."
+                   Classes="muted" IsVisible="{Binding !HasGames}"/>
+
+        <!-- The total -->
+        <StackPanel Spacing="2" IsVisible="{Binding HasGames}">
+          <TextBlock Text="INSTALLED GAMES TAKE" Classes="eyebrow"/>
+          <TextBlock Text="{Binding TotalText}" FontSize="38" FontWeight="Bold"/>
+        </StackPanel>
+
+        <!-- Drives -->
+        <StackPanel Spacing="10" IsVisible="{Binding HasGames}">
+          <TextBlock Text="DRIVES" Classes="eyebrow"/>
+          <ItemsControl ItemsSource="{Binding Drives}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal"/>
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:DriveRowViewModel">
+                <Button Classes="pick" Classes.active="{Binding IsSelected}" Width="340" Margin="0,0,12,12"
+                        Command="{Binding $parent[UserControl].((vm:StorageViewModel)DataContext).FilterDriveCommand}"
+                        CommandParameter="{Binding}"
+                        ToolTip.Tip="Show only the games on this drive (click again for all)">
+                  <StackPanel Spacing="9">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <TextBlock Text="{Binding Drive}" FontSize="22" FontWeight="Bold" VerticalAlignment="Bottom"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="12" Classes="muted"
+                                 Margin="10,0,0,3" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Grid.Column="2" Text="{Binding CountText}" FontSize="12" Classes="muted"
+                                 Margin="10,0,0,3" VerticalAlignment="Bottom"/>
+                    </Grid>
+
+                    <views:SegmentBar Height="10"
+                                      First="{Binding GamesFraction}" Second="{Binding OtherFraction}"
+                                      FirstBrush="{DynamicResource Cyan}"
+                                      SecondBrush="{DynamicResource Dim}"
+                                      Track="{DynamicResource SurfaceHover}"
+                                      IsVisible="{Binding HasCapacity}"/>
+
+                    <!-- Legend: games, everything else, free -->
+                    <WrapPanel Orientation="Horizontal" IsVisible="{Binding HasCapacity}">
+                      <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,14,0">
+                        <Ellipse Width="8" Height="8" Fill="{DynamicResource Cyan}" VerticalAlignment="Center"/>
+                        <TextBlock Text="Games" FontSize="11" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding GamesText}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,14,0">
+                        <Ellipse Width="8" Height="8" Fill="{DynamicResource Dim}" VerticalAlignment="Center"/>
+                        <TextBlock Text="Other" FontSize="11" Classes="muted" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding OtherText}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <Ellipse Width="8" Height="8" Fill="{DynamicResource SurfaceActive}"
+                                 Stroke="{DynamicResource Line}" StrokeThickness="1" VerticalAlignment="Center"/>
+                        <TextBlock Text="Free" FontSize="11" Classes="muted" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding FreeText}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </WrapPanel>
+
+                    <TextBlock Text="{Binding CapacityText}" FontSize="11" Classes="dim"/>
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <!-- Stores -->
+        <StackPanel Spacing="10" IsVisible="{Binding HasGames}">
+          <TextBlock Text="BY STORE" Classes="eyebrow"/>
+          <ItemsControl ItemsSource="{Binding Stores}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:StoreRowViewModel">
+                <Button Classes="pick storeRow" Classes.active="{Binding IsSelected}" Margin="0,0,0,6"
+                        Command="{Binding $parent[UserControl].((vm:StorageViewModel)DataContext).FilterStoreCommand}"
+                        CommandParameter="{Binding}"
+                        ToolTip.Tip="Show only this store's games (click again for all)">
+                  <Grid ColumnDefinitions="150,*,90,80,52" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <Ellipse Width="9" Height="9" Fill="{Binding DotBrush}" VerticalAlignment="Center"/>
+                      <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <views:SegmentBar Grid.Column="1" Height="8" VerticalAlignment="Center" Margin="0,0,16,0"
+                                      First="{Binding Fraction}"
+                                      FirstBrush="{Binding DotBrush}"
+                                      Track="{DynamicResource SurfaceHover}"/>
+                    <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontSize="13" FontWeight="SemiBold"
+                               HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="3" Text="{Binding CountText}" FontSize="11" Classes="muted"
+                               HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="4" Text="{Binding ShareText}" FontSize="11" Classes="dim"
+                               HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <!-- Games -->
+        <StackPanel Spacing="10" IsVisible="{Binding HasGames}">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Text="{Binding GamesHeader}" Classes="eyebrow" VerticalAlignment="Center"/>
+            <Button Classes="Ghost" Command="{Binding ClearFilterCommand}" IsVisible="{Binding HasFilter}"
+                    Padding="8,2" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <PathIcon Data="{StaticResource IconClose}" Width="8" Height="8" VerticalAlignment="Center"/>
+                <TextBlock Text="Show all" FontSize="11" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+
+          <ItemsControl ItemsSource="{Binding Groups}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:DriveGroupViewModel">
+                <StackPanel Spacing="6" Margin="0,0,0,18">
+                  <!-- The drive's section header -->
+                  <StackPanel Orientation="Horizontal" Spacing="10" Margin="2,0,0,2">
+                    <PathIcon Data="{StaticResource IconStorage}" Width="14" Height="14"
+                              Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Detail}" FontSize="12" Classes="muted" VerticalAlignment="Center"/>
+                  </StackPanel>
+                  <ItemsControl ItemsSource="{Binding Games}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:SizeRowViewModel">
+                    <Border Classes="row" Margin="0,0,0,4">
+                      <Grid ColumnDefinitions="38,2*,3*,90,112" VerticalAlignment="Center">
+                        <!-- Cover, or the exe icon, or initials -->
+                        <Border Width="26" Height="36" CornerRadius="3" ClipToBounds="True"
+                                Background="{Binding Game.TileBrush}" Margin="0,0,12,0">
+                          <Panel>
+                            <Border CornerRadius="3" IsVisible="{Binding Game.HasCover}">
+                              <Border.Background>
+                                <ImageBrush Source="{Binding Game.Cover}" Stretch="UniformToFill"/>
+                              </Border.Background>
+                            </Border>
+                            <Image Source="{Binding Game.Icon}" Width="20" Height="20" IsVisible="{Binding Game.ShowIcon}"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                          </Panel>
+                        </Border>
+    
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center" Margin="0,0,16,0">
+                          <TextBlock Text="{Binding Game.Title}" FontSize="13" FontWeight="SemiBold"
+                                     TextTrimming="CharacterEllipsis"/>
+                          <TextBlock Text="{Binding WhereText}" FontSize="11" Classes="muted"/>
+                        </StackPanel>
+    
+                        <views:SegmentBar Grid.Column="2" Height="8" VerticalAlignment="Center" Margin="0,0,16,0"
+                                          First="{Binding Fraction}"
+                                          FirstBrush="{DynamicResource Cyan}"
+                                          Track="{DynamicResource Line}"/>
+    
+                        <TextBlock Grid.Column="3" Text="{Binding SizeText}" FontSize="13" FontWeight="SemiBold"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center"
+                                   ToolTip.Tip="{Binding SourceTooltip}"/>
+    
+                        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" Margin="14,0,0,0" HorizontalAlignment="Left"
+                                    VerticalAlignment="Center">
+                          <Button Classes="Ghost" Padding="7"
+                                  Command="{Binding $parent[UserControl].((vm:StorageViewModel)DataContext).OpenFolderCommand}"
+                                  CommandParameter="{Binding}" IsVisible="{Binding CanOpenFolder}"
+                                  ToolTip.Tip="Open the install folder">
+                            <PathIcon Data="{StaticResource IconFolder}" Width="12" Height="12"/>
+                          </Button>
+                          <Button Classes="Ghost" Padding="7"
+                                  Command="{Binding $parent[UserControl].((vm:StorageViewModel)DataContext).ShowInLibraryCommand}"
+                                  CommandParameter="{Binding}"
+                                  ToolTip.Tip="Show in the library">
+                            <PathIcon Data="{StaticResource IconLibrary}" Width="12" Height="12"/>
+                          </Button>
+                          <Button Classes="Ghost" Padding="7"
+                                  Command="{Binding $parent[UserControl].((vm:StorageViewModel)DataContext).UninstallCommand}"
+                                  CommandParameter="{Binding}" IsVisible="{Binding CanUninstall}"
+                                  ToolTip.Tip="Uninstall — hands it to the store, which asks before removing anything">
+                            <PathIcon Data="{StaticResource IconTrash}" Width="12" Height="12"/>
+                          </Button>
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

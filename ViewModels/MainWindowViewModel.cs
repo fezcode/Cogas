@@ -27,6 +27,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     /// <summary>The native profile page behind the sidebar's player card. Not a nav
     /// item: it has exactly one way in, the card itself.</summary>
     public ProfileViewModel Profile { get; }
+    public StorageViewModel Storage { get; }
 
     public List<NavItem> NavItems { get; }
 
@@ -333,6 +334,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         Wishlist = new WishlistViewModel(services, ViewSteamApp);
         Settings = new SettingsViewModel(services, () => Library.RescanAsync());
         Profile = new ProfileViewModel(Library);
+        Storage = new StorageViewModel(Library, services, ShowInLibrary);
 
         Library.ScanCompleted += counts =>
         {
@@ -401,6 +403,7 @@ public sealed class MainWindowViewModel : ViewModelBase
             new() { Icon = StreamGeometry.Parse("M20 4H4v2h16V4zm1 10v-2l-1-5H4l-1 5v2h1v6h10v-6h4v6h2v-6h1zm-9 4H6v-4h6v4z"), Name = "Store", Vm = Store },
             new() { Icon = StreamGeometry.Parse("M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"), Name = "Deals", Vm = Deals },
             new() { Icon = StreamGeometry.Parse("M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"), Name = "Wishlist", Vm = Wishlist },
+            new() { Icon = StreamGeometry.Parse("M2 20h20v-4H2v4zm2-3h2v2H4v-2zM2 4v4h20V4H2zm4 3H4V5h2v2zm-4 7h20v-4H2v4zm2-3h2v2H4v-2z"), Name = "Storage", Vm = Storage },
             new() { Icon = StreamGeometry.Parse("M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54A.484.484 0 0 0 14 2h-4c-.25 0-.46.18-.49.42l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.63 8.5c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.49.41h4c.25 0 .46-.18.49-.42l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"), Name = "Settings", Vm = Settings },
         };
         _selectedNav = NavItems[0];
@@ -489,6 +492,14 @@ public sealed class MainWindowViewModel : ViewModelBase
         }
         if (vm == Wishlist) Wishlist.Load();
         if (vm == Settings) Settings.RefreshStorageSummary();
+        if (vm == Storage) Storage.Refresh();
+    }
+
+    /// <summary>Opens the library with this game selected, its details showing.</summary>
+    void ShowInLibrary(GameItemViewModel game)
+    {
+        SelectedNav = NavItems.First(n => n.Vm == Library);
+        Library.Selected = game;
     }
 
     /// <summary>

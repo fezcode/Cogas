@@ -76,6 +76,7 @@ public sealed class HisashiMenu : IAsyncDisposable
                 HoswlNode.Item("view.Store", "Store", check: page == "Store"),
                 HoswlNode.Item("view.Deals", "Deals", check: page == "Deals"),
                 HoswlNode.Item("view.Wishlist", "Wishlist", check: page == "Wishlist"),
+                HoswlNode.Item("view.Storage", "Storage", check: page == "Storage"),
                 HoswlNode.Item("view.Settings", "Settings", check: page == "Settings"),
                 HoswlNode.Separator(),
                 HoswlNode.Item("mode.Grid", "Grid View", check: lib.IsGridView),

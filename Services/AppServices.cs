@@ -9,6 +9,7 @@ public sealed class AppServices
     public SettingsService Settings { get; }
     public CoverCache Covers { get; }
     public HeroArtService HeroArt { get; }
+    public GameSizeService Sizes { get; }
     public LibraryService Library { get; }
     public SteamWebApi Steam { get; }
     public SteamStore SteamStore { get; }
@@ -73,6 +74,7 @@ public sealed class AppServices
         };
 
         HeroArt = new HeroArtService(Providers, MsStore);
+        Sizes = new GameSizeService(Db);
         Library = new LibraryService(Providers, Db, Settings, steam, Gog, Epic);
         Itad = new ItadClient(Settings);
     }
