@@ -11,7 +11,7 @@ Built with **Avalonia UI** and **C#**.
 ## Features
 
 - **Unified library** — scans every launcher's local installs (registry, Valve KeyValues manifests, Epic `.item` files, Game Pass folders, MSIX packages) and shows one cover grid. A game owned on several stores merges into a single entry carrying each platform's mark.
-- **Big Picture** — a full-screen, console-style home screen for the couch (**F11** or the Big Picture button), in three looks chosen in Settings: the PlayStation 5 home screen, the Xbox 360's 2005 Blades, or the PlayStation 3's XMB with its drifting wave. Steam hero art and logos, Xbox key art for Store games, and each game's own exe icon where no store has art. Browse by store, collection, genre or what is not yet installed; type to search; open a game's details; sort by recent, A to Z or most played. Works with keyboard, mouse or an Xbox-style controller, and shows what is playing with a live timer.
+- **Big Picture** — a full-screen, console-style home screen for the couch (**F11**, the Big Picture button, or launch with `--big-picture`), in three looks chosen in Settings: the PlayStation 5 home screen, the Xbox 360's 2005 Blades, or the PlayStation 3's XMB with its drifting wave. Steam hero art and logos, Xbox key art for Store games, and each game's own exe icon where no store has art. Browse by store, collection, genre or what is not yet installed; type to search; open a game's details; sort by recent, A to Z or most played. Works with keyboard, mouse or an Xbox-style controller, and shows what is playing with a live timer.
 - **One-click launch** — each game starts through its native platform (`steam://`, `com.epicgames.launcher://`, `uplay://`, GOG Galaxy, Battle.net, `origin2://`, `shell:AppsFolder` for Store games).
 - **Microsoft Store & Xbox Game Pass** — Game Pass installs are read from their `MicrosoftGame.config`, and every other MSIX package is classified against Microsoft's own storefront catalog, which is the only reliable way to tell a Store *game* from a Store *app*.
 - **Critic scores** — Metacritic aggregates on the cover art and in the detail pane, from Steam where it has them and Wikidata where it does not. No key required; an optional [RAWG](https://rawg.io) key widens coverage further.
@@ -34,6 +34,18 @@ The library itself needs no accounts — launch Cogas and everything installed l
 | GOG / Epic owned games | In **Settings**, open the login page, sign in, paste back the URL (GOG) or the JSON the page shows (Epic), *Connect*, then *Sync owned games* |
 
 Settings, the library index, cached art and encrypted keys all live in `%APPDATA%\fezcode\cogas`. **Settings → Local Data** shows the exact path and opens the folder.
+
+## Command line
+
+```powershell
+Cogas.exe --big-picture   # open straight into Big Picture once the library is ready
+Cogas.exe --help          # -h: print usage and exit
+Cogas.exe --version       # -v: print the version and exit
+```
+
+`--big-picture` is meant for launchers, shortcuts and couch setups: the library window starts minimised, and as soon as the first scan finishes Big Picture opens over it exactly as **F11** would. Closing Big Picture leaves the normal Cogas window behind. If the scan fails, the library window is shown instead so its error is visible. Cogas has no single-instance handling, so running `Cogas.exe --big-picture` while Cogas is already open starts a second copy rather than switching the running one into Big Picture.
+
+The installer records the install folder in `HKCU\Software\Fezcode\Cogas` (`InstallDir`), so a launcher can find `Cogas.exe` there; the default is `%LOCALAPPDATA%\Programs\Cogas`.
 
 ## Build requirements
 

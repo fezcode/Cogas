@@ -1,4 +1,5 @@
 ﻿using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
@@ -39,6 +40,12 @@ public partial class App : Application
             var window = new MainWindow();
             window.ShowStartupStatus(status);
             desktop.MainWindow = window;
+
+            // --big-picture: the library window is not what the user asked to see,
+            // so it starts minimised and Big Picture is opened over it once the
+            // library is ready (see BootAsync).
+            if (Program.Options.BigPicture)
+                window.WindowState = WindowState.Minimized;
 
             _ = BootAsync(desktop, window, status);
         }
@@ -83,6 +90,13 @@ public partial class App : Application
             StartHisashiMenu(desktop, services, vm);
 
             await vm.Library.RescanAsync();
+            if (Program.Options.BigPicture)
+            {
+                // A scan that failed leaves its reason on the startup overlay; show
+                // that rather than hiding it behind an empty Big Picture.
+                if (status.Failed) window.WindowState = WindowState.Normal;
+                else OpenBigPictureOnLaunch(window, vm);
+            }
             StartupTrace.Mark("boot complete");
             StartupTrace.Flush(services.DataDir);
         }
@@ -91,6 +105,30 @@ public partial class App : Application
             // A launch that could not finish still leaves a usable window; the
             // overlay stays behind to say what went wrong.
             status.Fail(ex.Message);
+            if (window.WindowState == WindowState.Minimized)
+                window.WindowState = WindowState.Normal;
+        }
+    }
+
+    /// <summary>
+    /// Opens Big Picture through the same path F11 uses. The library window is
+    /// restored first, in the same dispatcher turn, so Big Picture picks the monitor
+    /// Cogas is on and covers it; closing Big Picture then leaves the normal Cogas
+    /// window behind, exactly as F11 followed by exit does.
+    /// </summary>
+    static void OpenBigPictureOnLaunch(MainWindow window, MainWindowViewModel vm)
+    {
+        try
+        {
+            if (window.WindowState == WindowState.Minimized)
+                window.WindowState = WindowState.Normal;
+            vm.Library.OpenBigPicture();
+            StartupTrace.Mark("big picture opened (--big-picture)");
+        }
+        catch (Exception ex)
+        {
+            // The library window is already back on screen; that is a usable launch.
+            StartupTrace.Mark("big picture on launch failed: " + ex);
         }
     }
 

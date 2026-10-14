@@ -7,7 +7,7 @@
 
 [app]
 name    = "Cogas"
-version = "0.19.1"
+version = "0.20.0"
 id      = "com.fezcode.cogas"
 icon    = "Assets/icon.ico"
 
