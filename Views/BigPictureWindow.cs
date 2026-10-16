@@ -59,6 +59,7 @@ internal sealed partial class BigPictureWindow : Window
     static readonly IBrush ChipHover = new SolidColorBrush(Color.FromArgb(34, 255, 255, 255));
 
     readonly BigPictureStyle _style;
+    readonly ControllerScheme _scheme;
     readonly BigPictureContent _content;
     readonly LibraryViewModel _library;
     readonly AppServices _services;
@@ -114,6 +115,7 @@ internal sealed partial class BigPictureWindow : Window
     public BigPictureWindow(Window owner, BigPictureContent content, LibraryViewModel library, AppServices services)
     {
         _style = BigPictureStyle.Find(services.Settings.BigPictureTheme);
+        _scheme = ControllerScheme.Find(services.Settings.ControllerScheme);
         _content = content;
         _library = library;
         _services = services;

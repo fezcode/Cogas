@@ -17,7 +17,9 @@ public sealed class XInputPad
     static readonly TimeSpan Reprobe = TimeSpan.FromSeconds(1);
 
     readonly bool[] _connected = new bool[Slots];
-    TimeSpan _lastProbe = TimeSpan.MinValue;
+    // Null until the first poll, which always probes. (It was TimeSpan.MinValue,
+    // and "now - MinValue" overflows: every poll threw, and no pad was ever read.)
+    TimeSpan? _lastProbe;
     bool _unavailable;
 
     /// <summary>Whether any pad answered the last poll.</summary>
@@ -30,7 +32,7 @@ public sealed class XInputPad
         stickX = stickY = 0;
         if (_unavailable) return false;
 
-        bool probe = now - _lastProbe >= Reprobe;
+        bool probe = _lastProbe is not { } last || now - last >= Reprobe;
         if (probe) _lastProbe = now;
         bool any = false;
         try

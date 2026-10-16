@@ -183,6 +183,27 @@ public sealed class SettingsViewModel : ViewModelBase
         set { if (value) PickBigPicture(Views.BigPictureStyle.PlayStation3Key); }
     }
 
+    // Which buttons the hints name; saved at once, like the look.
+
+    public bool ControllerIsXbox
+    {
+        get => Views.ControllerScheme.Find(_services.Settings.ControllerScheme) == Views.ControllerScheme.Xbox;
+        set { if (value) PickController(Views.ControllerScheme.XboxKey); }
+    }
+
+    public bool ControllerIsPlayStation
+    {
+        get => Views.ControllerScheme.Find(_services.Settings.ControllerScheme) == Views.ControllerScheme.PlayStation;
+        set { if (value) PickController(Views.ControllerScheme.PlayStationKey); }
+    }
+
+    void PickController(string key)
+    {
+        _services.Settings.ControllerScheme = key;
+        this.RaisePropertyChanged(nameof(ControllerIsXbox));
+        this.RaisePropertyChanged(nameof(ControllerIsPlayStation));
+    }
+
     void PickBigPicture(string key)
     {
         if (BigPictureStyle.Key == key) return;

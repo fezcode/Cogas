@@ -21,8 +21,29 @@ public class BigPictureStyleTests
     {
         Assert.Equal(BigPictureLayout.Tiles, BigPictureStyle.PlayStation.Layout);
         Assert.Equal(BigPictureLayout.Blades, BigPictureStyle.Xbox360.Layout);
-        Assert.Equal("✕", BigPictureStyle.PlayStation.Accept.Glyph);
-        Assert.Equal("Ⓐ", BigPictureStyle.Xbox360.Accept.Glyph);
-        Assert.Equal("LB / RB", BigPictureStyle.Xbox360.Shoulders);
+        Assert.Equal("Shelves", BigPictureStyle.PlayStation.ShelvesWord);
+        Assert.Equal("Blades", BigPictureStyle.Xbox360.ShelvesWord);
+    }
+}
+
+public class ControllerSchemeTests
+{
+    [Theory]
+    [InlineData(null, "xbox")]
+    [InlineData("", "xbox")]
+    [InlineData("xbox", "xbox")]
+    [InlineData("PLAYSTATION", "playstation")]
+    [InlineData("gamecube", "xbox")]
+    public void Find_DefaultsToXbox(string? saved, string expected) =>
+        Assert.Equal(expected, ControllerScheme.Find(saved).Key);
+
+    [Fact]
+    public void EachSchemeNamesItsOwnButtons()
+    {
+        Assert.Equal("Ⓐ", ControllerScheme.Xbox.Accept.Glyph);
+        Assert.Equal("Ⓑ", ControllerScheme.Xbox.Back.Glyph);
+        Assert.Equal("LB / RB", ControllerScheme.Xbox.Shoulders);
+        Assert.Equal("✕", ControllerScheme.PlayStation.Accept.Glyph);
+        Assert.Equal("L1 / R1", ControllerScheme.PlayStation.Shoulders);
     }
 }

@@ -267,6 +267,29 @@
                 </StackPanel>
               </RadioButton>
             </StackPanel>
+
+            <!-- Controller buttons, chosen apart from the look -->
+            <StackPanel Orientation="Horizontal" Spacing="18" Margin="0,4,0,0">
+              <TextBlock Text="Controller buttons" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              <RadioButton GroupName="ControllerScheme" IsChecked="{Binding ControllerIsXbox}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="Xbox" VerticalAlignment="Center"/>
+                  <TextBlock VerticalAlignment="Center" FontWeight="Bold">
+                    <Run Text="Ⓐ" Foreground="#5DA312"/><Run Text=" Ⓑ" Foreground="#D2401A"/><Run Text=" Ⓧ" Foreground="#1F7FD0"/><Run Text=" Ⓨ" Foreground="#D99A00"/>
+                  </TextBlock>
+                </StackPanel>
+              </RadioButton>
+              <RadioButton GroupName="ControllerScheme" IsChecked="{Binding ControllerIsPlayStation}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="PlayStation" VerticalAlignment="Center"/>
+                  <TextBlock VerticalAlignment="Center" FontWeight="Bold">
+                    <Run Text="✕" Foreground="#4C7FD0"/><Run Text=" ○" Foreground="#D24C4C"/><Run Text=" △" Foreground="#24A586"/><Run Text=" □" Foreground="#C266B0"/>
+                  </TextBlock>
+                </StackPanel>
+              </RadioButton>
+            </StackPanel>
+            <TextBlock TextWrapping="Wrap" FontSize="11" Classes="dim"
+                       Text="Which buttons Big Picture's hints name. Every controller arrives as an Xbox pad — a PlayStation pad too, through Steam or DS4Windows — so Xbox is right for most; pick PlayStation to see the symbols on a DualSense."/>
           </StackPanel>
         </Border>
 

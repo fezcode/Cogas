@@ -152,7 +152,7 @@ internal sealed partial class BigPictureWindow
         var inlines = _hint.Inlines ??= new Avalonia.Controls.Documents.InlineCollection();
         inlines.Clear();
         if (_padSeen)
-            inlines.AddRange(_style.PadHint(install ? "Install" : "Play", Faint));
+            inlines.AddRange(_scheme.Hint(install ? "Install" : "Play", _style.ShelvesWord, Faint));
         else
             inlines.Add(new Avalonia.Controls.Documents.Run(_listHome != null
                 ? $"Enter to {(install ? "install" : "play")}  ·  Up/Down to browse  ·  Left/Right for {(_style.Layout == BigPictureLayout.Blades ? "blades" : "categories")}  ·  Ctrl+I for details  ·  type to search  ·  Esc to close"

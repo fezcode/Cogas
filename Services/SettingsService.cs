@@ -117,6 +117,13 @@ public sealed class SettingsService
         set => Set("bigpicture_theme", value);
     }
 
+    /// <summary>How Big Picture names controller buttons: "xbox" (the default) or "playstation".</summary>
+    public string? ControllerScheme
+    {
+        get => Get("controller_scheme");
+        set => Set("controller_scheme", value);
+    }
+
     /// <summary>Whether the sidebar's recently-played list is expanded.</summary>
     public bool RecentExpanded
     {

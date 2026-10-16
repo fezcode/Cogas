@@ -44,6 +44,8 @@ public sealed class PadNavigator
         (PadButton.A, PadAction.Accept),
         (PadButton.B, PadAction.Back),
         (PadButton.Y, PadAction.Details),
+        // The ☰ Menu button: a console's "options" for the focused game.
+        (PadButton.Start, PadAction.Details),
         (PadButton.X, PadAction.Sort),
         (PadButton.LeftShoulder, PadAction.PrevShelf),
         (PadButton.RightShoulder, PadAction.NextShelf),

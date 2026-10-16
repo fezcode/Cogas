@@ -36,12 +36,12 @@ public class XmbPaletteTests
 public class PlayStation3StyleTests
 {
     [Fact]
-    public void Ps3_IsTheCrossBar_WithPlayStationButtons()
+    public void Ps3_IsTheCrossBar()
     {
         var ps3 = BigPictureStyle.Find("ps3");
         Assert.Same(BigPictureStyle.PlayStation3, ps3);
         Assert.Equal(BigPictureLayout.CrossBar, ps3.Layout);
-        Assert.Equal("✕", ps3.Accept.Glyph);
+        Assert.Equal("Categories", ps3.ShelvesWord);
         Assert.Equal(3, BigPictureStyle.All.Select(s => s.Key).Distinct().Count());
     }
 

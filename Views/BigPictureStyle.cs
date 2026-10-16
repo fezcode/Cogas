@@ -1,4 +1,3 @@
-using Avalonia.Controls.Documents;
 using Avalonia.Media;
 
 namespace Cogas.Views;
@@ -28,8 +27,8 @@ public enum BigPictureLayout
 ///   across, games as a column crossing it, over the month's colour and the
 ///   drifting wave (see <see cref="XmbHome"/>).</item>
 /// </list>
-/// Each also speaks its own controller's language in the hints: ✕ ○ △ □ or
-/// Ⓐ Ⓑ Ⓧ Ⓨ, in their console's colours.
+/// The controller's buttons are named by a <see cref="ControllerScheme"/>,
+/// chosen separately: the pad in hand does not change with the look.
 /// </summary>
 public sealed class BigPictureStyle
 {
@@ -60,12 +59,13 @@ public sealed class BigPictureStyle
     /// <summary>The typeface, or null for the app's own.</summary>
     public FontFamily? Font { get; init; }
 
-    /// <summary>The face buttons as this console prints them: accept, back, details, sort, then the shoulders.</summary>
-    public required (string Glyph, Color Color) Accept { get; init; }
-    public required (string Glyph, Color Color) Back { get; init; }
-    public required (string Glyph, Color Color) Details { get; init; }
-    public required (string Glyph, Color Color) Sort { get; init; }
-    public required string Shoulders { get; init; }
+    /// <summary>What the look calls its shelves in the controller hint.</summary>
+    public string ShelvesWord => Layout switch
+    {
+        BigPictureLayout.Blades => "Blades",
+        BigPictureLayout.CrossBar => "Categories",
+        _ => "Shelves",
+    };
 
     public static readonly BigPictureStyle PlayStation = new()
     {
@@ -80,11 +80,6 @@ public sealed class BigPictureStyle
         TileGlow = true,
         TabCorner = 16,
         ButtonCorner = 27,
-        Accept = ("✕", Color.Parse("#7FA6E6")),
-        Back = ("○", Color.Parse("#F26D6D")),
-        Details = ("△", Color.Parse("#3FC8A8")),
-        Sort = ("□", Color.Parse("#E59AD6")),
-        Shoulders = "L1 / R1",
     };
 
     public static readonly BigPictureStyle Xbox360 = new()
@@ -102,11 +97,6 @@ public sealed class BigPictureStyle
         TabCorner = 6,
         ButtonCorner = 8,
         Font = new FontFamily("Segoe UI, avares://Avalonia.Fonts.Inter/Assets#Inter"),
-        Accept = ("Ⓐ", Color.Parse("#7ED321")),
-        Back = ("Ⓑ", Color.Parse("#F25022")),
-        Details = ("Ⓨ", Color.Parse("#FFB900")),
-        Sort = ("Ⓧ", Color.Parse("#2F9BF0")),
-        Shoulders = "LB / RB",
     };
 
     public static readonly BigPictureStyle PlayStation3 = new()
@@ -123,11 +113,6 @@ public sealed class BigPictureStyle
         TabCorner = 4,
         ButtonCorner = 6,
         Font = new FontFamily("Segoe UI, avares://Avalonia.Fonts.Inter/Assets#Inter"),
-        Accept = ("✕", Color.Parse("#7FA6E6")),
-        Back = ("○", Color.Parse("#F26D6D")),
-        Details = ("△", Color.Parse("#3FC8A8")),
-        Sort = ("□", Color.Parse("#E59AD6")),
-        Shoulders = "L1 / R1",
     };
 
     public static IReadOnlyList<BigPictureStyle> All { get; } = new[] { PlayStation, Xbox360, PlayStation3 };
@@ -135,32 +120,4 @@ public sealed class BigPictureStyle
     /// <summary>The style saved under <paramref name="key"/>; PlayStation, the original, for anything else.</summary>
     public static BigPictureStyle Find(string? key) =>
         All.FirstOrDefault(s => string.Equals(s.Key, key, StringComparison.OrdinalIgnoreCase)) ?? PlayStation;
-
-    /// <summary>
-    /// The controller hint: each button's glyph in its own colour, then what it does.
-    /// "Play" or "Install" depending on the focused game.
-    /// </summary>
-    public IEnumerable<Inline> PadHint(string accept, IBrush text)
-    {
-        var parts = new (string Glyph, Color Color, string What)[]
-        {
-            (Accept.Glyph, Accept.Color, accept),
-            (Details.Glyph, Details.Color, "Details"),
-            (Shoulders, Colors.White, Layout switch
-            {
-                BigPictureLayout.Blades => "Blades",
-                BigPictureLayout.CrossBar => "Categories",
-                _ => "Shelves",
-            }),
-            (Sort.Glyph, Sort.Color, "Sort"),
-            (Back.Glyph, Back.Color, "Back"),
-        };
-        for (int i = 0; i < parts.Length; i++)
-        {
-            var (glyph, color, what) = parts[i];
-            if (i > 0) yield return new Run("    ·    ") { Foreground = text };
-            yield return new Run(glyph) { Foreground = new SolidColorBrush(color), FontWeight = FontWeight.Bold };
-            yield return new Run("  " + what) { Foreground = text };
-        }
-    }
 }

@@ -3,6 +3,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Cogas.Models;
+using Cogas.Services;
 using Cogas.ViewModels;
 
 namespace Cogas.Views;
@@ -27,6 +30,31 @@ public partial class MainWindow : Window
         // The view model is attached after the constructor runs, so the remembered
         // sidebar width has to be applied when it arrives rather than here.
         DataContextChanged += (_, _) => ApplySidebarWidth();
+
+        // A controller's Start button opens Big Picture from here, so the couch
+        // never needs the keyboard to get there. Polled only while this window is
+        // in front; Big Picture reads the pad itself once it is open.
+        _padTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Input, (_, _) => PollPad());
+        Activated += (_, _) => _padTimer.Start();
+        Deactivated += (_, _) =>
+        {
+            _padTimer.Stop();
+            _padPrevious = PadButton.None;
+        };
+    }
+
+    readonly XInputPad _pad = new();
+    readonly System.Diagnostics.Stopwatch _padClock = System.Diagnostics.Stopwatch.StartNew();
+    readonly DispatcherTimer _padTimer;
+    PadButton _padPrevious;
+
+    void PollPad()
+    {
+        _pad.TryRead(_padClock.Elapsed, out var buttons, out _, out _);
+        var pressed = buttons & ~_padPrevious;
+        _padPrevious = buttons;
+        if (pressed.HasFlag(PadButton.Start) && DataContext is MainWindowViewModel vm)
+            vm.Library.OpenBigPicture();
     }
 
     /// <summary>
