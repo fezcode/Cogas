@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Reactive;
 using System.Reactive.Linq;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -80,12 +81,18 @@ public sealed class LibraryViewModel : ViewModelBase
     public event Action? CollectionsChanged;
 
     CollectionViewModel? _activeCollection;
+    long? _activeCollectionId;
     /// <summary>When set, the library shows only games in this collection.</summary>
     public CollectionViewModel? ActiveCollection
     {
         get => _activeCollection;
         set
         {
+            // A saved ID may still be waiting for the first scan. Clearing the
+            // filter before then must clear that pending selection as well.
+            if (ReferenceEquals(_activeCollection, value) && _activeCollectionId == value?.Id) return;
+            _activeCollectionId = value?.Id;
+            _services.Settings.Set("library.collection", _activeCollectionId?.ToString(CultureInfo.InvariantCulture));
             foreach (var c in Collections) c.IsActive = ReferenceEquals(c, value);
             this.RaiseAndSetIfChanged(ref _activeCollection, value);
             this.RaisePropertyChanged(nameof(HasActiveCollection));
@@ -137,7 +144,7 @@ public sealed class LibraryViewModel : ViewModelBase
     /// <summary>Fills the sidebar list and restores the filter. UI thread only.</summary>
     void PublishCollections(List<GameCollection> collections)
     {
-        var active = ActiveCollection?.Id;
+        var active = _activeCollectionId;
 
         Collections.Clear();
         foreach (var c in collections)
@@ -149,6 +156,8 @@ public sealed class LibraryViewModel : ViewModelBase
             });
 
         _activeCollection = active == null ? null : Collections.FirstOrDefault(c => c.Id == active);
+        _activeCollectionId = _activeCollection?.Id;
+        if (_activeCollectionId != active) _services.Settings.Set("library.collection", null);
         foreach (var c in Collections) c.IsActive = _activeCollection != null && c.Id == _activeCollection.Id;
         this.RaisePropertyChanged(nameof(ActiveCollection));
         this.RaisePropertyChanged(nameof(HasActiveCollection));
@@ -172,21 +181,39 @@ public sealed class LibraryViewModel : ViewModelBase
     public ObservableCollection<string> GenreOptions { get; } = new() { "All Genres" };
 
     string _selectedGenre = "All Genres";
-    public string SelectedGenre { get => _selectedGenre; set => this.RaiseAndSetIfChanged(ref _selectedGenre, value); }
+    public string SelectedGenre
+    {
+        get => _selectedGenre;
+        set
+        {
+            // ComboBox can briefly clear SelectedItem while its options change.
+            if (string.IsNullOrWhiteSpace(value) || _selectedGenre == value) return;
+            _services.Settings.Set("library.genre", value);
+            this.RaiseAndSetIfChanged(ref _selectedGenre, value);
+        }
+    }
 
     void RefreshGenreOptions()
     {
-        var current = SelectedGenre;
         var genres = _all
             .SelectMany(g => g.StoreMeta?.Genres ?? (IReadOnlyList<string>)Array.Empty<string>())
+            // Metadata can be missing or still unavailable. Keep the user's
+            // selection even when it currently matches no games.
+            .Prepend(SelectedGenre)
+            .Where(g => g != "All Genres")
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(g => g, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        GenreOptions.Clear();
-        GenreOptions.Add("All Genres");
-        foreach (var g in genres) GenreOptions.Add(g);
-        SelectedGenre = GenreOptions.Contains(current) ? current : "All Genres";
+        genres.Insert(0, "All Genres");
+        foreach (var old in GenreOptions.Where(g => !genres.Contains(g)).ToList())
+            GenreOptions.Remove(old);
+        for (int i = 0; i < genres.Count; i++)
+            if (!GenreOptions.Contains(genres[i])) GenreOptions.Insert(i, genres[i]);
+
+        // Restoring the same genre does not raise a selection change, but its
+        // matching games only became known when metadata finished loading.
+        ApplyFilter();
     }
 
     public List<string> SortOptions { get; } = new()
@@ -214,19 +241,48 @@ public sealed class LibraryViewModel : ViewModelBase
         get => _searchText;
         set
         {
+            if (value == null || _searchText == value) return;
+            _services.Settings.Set("library.search", value);
             this.RaiseAndSetIfChanged(ref _searchText, value);
             this.RaisePropertyChanged(nameof(SearchIsEmpty));
         }
     }
 
     string _selectedFilter = "All Platforms";
-    public string SelectedFilter { get => _selectedFilter; set => this.RaiseAndSetIfChanged(ref _selectedFilter, value); }
+    public string SelectedFilter
+    {
+        get => _selectedFilter;
+        set
+        {
+            if (!Filters.Contains(value) || _selectedFilter == value) return;
+            _services.Settings.Set("library.platform", value);
+            this.RaiseAndSetIfChanged(ref _selectedFilter, value);
+        }
+    }
 
     string _selectedSort = "Title (A → Z)";
-    public string SelectedSort { get => _selectedSort; set => this.RaiseAndSetIfChanged(ref _selectedSort, value); }
+    public string SelectedSort
+    {
+        get => _selectedSort;
+        set
+        {
+            if (!SortOptions.Contains(value) || _selectedSort == value) return;
+            _services.Settings.Set("library.sort", value);
+            this.RaiseAndSetIfChanged(ref _selectedSort, value);
+        }
+    }
 
     bool _installedOnly;
-    public bool InstalledOnly { get => _installedOnly; set => this.RaiseAndSetIfChanged(ref _installedOnly, value); }
+    public bool InstalledOnly
+    {
+        get => _installedOnly;
+        set
+        {
+            if (_installedOnly == value) return;
+            _services.Settings.Set("library.installed_only", value ? "1" : "0");
+            this.RaiseAndSetIfChanged(ref _installedOnly, value);
+        }
+    }
 
     string _status = "";
     public string Status { get => _status; set => this.RaiseAndSetIfChanged(ref _status, value); }
@@ -269,6 +325,8 @@ public sealed class LibraryViewModel : ViewModelBase
         get => _viewMode;
         set
         {
+            if (value is not ("Grid" or "Small" or "List") || _viewMode == value) return;
+            _services.Settings.Set("library.view_mode", value);
             this.RaiseAndSetIfChanged(ref _viewMode, value);
             this.RaisePropertyChanged(nameof(IsGridView));
             this.RaisePropertyChanged(nameof(IsSmallView));
@@ -358,6 +416,29 @@ public sealed class LibraryViewModel : ViewModelBase
     {
         _services = services;
         _startup = startup;
+
+        // Restore before bindings and reactive filtering can publish defaults.
+        // Save in the setters rather than the throttled filtering subscription,
+        // so closing immediately after a change still remembers it.
+        var settings = services.Settings;
+        var platform = settings.Get("library.platform");
+        if (platform != null && Filters.Contains(platform)) _selectedFilter = platform;
+        var sort = settings.Get("library.sort");
+        if (sort != null && SortOptions.Contains(sort)) _selectedSort = sort;
+        _installedOnly = settings.Get("library.installed_only") == "1";
+        _searchText = settings.Get("library.search") ?? "";
+        var mode = settings.Get("library.view_mode");
+        if (mode is "Grid" or "Small" or "List") _viewMode = mode;
+        var genre = settings.Get("library.genre");
+        if (!string.IsNullOrWhiteSpace(genre) && genre != "All Genres")
+        {
+            _selectedGenre = genre;
+            GenreOptions.Add(genre);
+        }
+        if (long.TryParse(settings.Get("library.collection"), NumberStyles.Integer,
+                CultureInfo.InvariantCulture, out var collectionId) && collectionId > 0)
+            _activeCollectionId = collectionId;
+
         RescanCommand = ReactiveCommand.CreateFromTask(RescanAsync);
         AddGameCommand = ReactiveCommand.CreateFromTask(AddGameAsync);
         LaunchCommand = ReactiveCommand.Create<GameItemViewModel?>(Launch);

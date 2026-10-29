@@ -31,15 +31,16 @@ public sealed class AppServices
 
     public string CoverDir { get; }
 
-    public AppServices()
+    /// <param name="dataDir">An isolated data folder, or null for the user's normal library.</param>
+    public AppServices(string? dataDir = null)
     {
         // %APPDATA%\fezcode\cogas
-        DataDir = Path.Combine(
+        DataDir = dataDir ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "fezcode", "cogas");
         Directory.CreateDirectory(DataDir);
         CoverDir = Path.Combine(DataDir, "covers");
 
-        MigrateLegacyData(DataDir);
+        if (dataDir == null) MigrateLegacyData(DataDir);
 
         Db = StartupTrace.Time("  new Db (open + schema)", () => new Db(Path.Combine(DataDir, "cogas.db")));
         Settings = new SettingsService(Db);
