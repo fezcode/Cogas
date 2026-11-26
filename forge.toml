@@ -18,8 +18,8 @@ support_url = "https://github.com/fezcode/Cogas/issues"
 comments    = "One library for every game store"
 
 [ui]
-# available themes: atelier, aurora, console, mica, vellum
-theme        = "mica"
+# available themes: glass, huh, console, mica
+theme        = "glass"
 window_title = "Cogas ${app.version} Setup"
 
 [install]
