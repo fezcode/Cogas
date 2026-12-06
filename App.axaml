@@ -898,6 +898,7 @@
         </Style>
 
         <!-- Chrome styles: the templates of the shell's structural parts. -->
+        <StyleInclude Source="avares://Cogas/Views/Shell/ShellBase.axaml"/>
         <StyleInclude Source="avares://Cogas/Views/Shell/ClassicChrome.axaml"/>
     </Application.Styles>
 </Application>

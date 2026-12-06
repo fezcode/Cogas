@@ -1,0 +1,43 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="using:Cogas.Views.Shell">
+
+  <!-- What a shell part looks like when no style of window dressing says otherwise:
+       nothing but its content. This is what the designer preview shows, what a
+       window without a class of its own falls back to, and what a style gets for
+       any part it leaves alone. Included first, so a style file after it wins. -->
+
+  <Style Selector="shell|SidebarFrame">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"/>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="shell|ContentFrame">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"/>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="shell|PageHeader">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                          Padding="{TemplateBinding Padding}"/>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="shell|PageFooter">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                          Padding="{TemplateBinding Padding}"/>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+</Styles>
