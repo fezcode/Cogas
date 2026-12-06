@@ -251,6 +251,20 @@ public sealed partial class GuidesViewModel : ViewModelBase
     /// <summary>Looks for the configured vault again, e.g. after a drive is plugged back in.</summary>
     public void LookAgain() => LoadVault();
 
+    string? _stamp;
+
+    /// <summary>
+    /// What the window does on coming back to the front: read the vault again only if
+    /// something in it changed meanwhile. Otherwise the reader keeps its place, its
+    /// scroll position and the spoilers already shown.
+    /// </summary>
+    public void ReloadIfChanged()
+    {
+        if (IsEditing) return;
+        if (_vault is { Exists: true } vault && _stamp != null && vault.Stamp() == _stamp) return;
+        Reload();
+    }
+
     /// <summary>
     /// Reads the vault from disk again, keeping the reader where it was. Called when the
     /// tab is shown and when the window comes back to the front, so edits made outside
@@ -273,6 +287,7 @@ public sealed partial class GuidesViewModel : ViewModelBase
         var gameKey = SelectedGame?.Key;
         var here = Guide != null ? new GuideLocation(Guide.Id, CurrentEntryId) : null;
 
+        _stamp = _vault.Stamp();
         _snapshot = _vault.Scan();
         _library = new GuideLibrary(_snapshot.Guides, _vault.ReadEntry);
         _backlinks = null;
@@ -430,7 +445,7 @@ public sealed partial class GuidesViewModel : ViewModelBase
             _pendingItem = item;
             return;
         }
-        if (IsEditing) FinishEditing();
+        if (IsEditing && !FinishEditing()) return;
         var game = GameFor(item);
         if (game == null) _pendingItem = item;
         RefreshGames();
@@ -490,7 +505,7 @@ public sealed partial class GuidesViewModel : ViewModelBase
 
     void Remap(VaultGame game, GameId id)
     {
-        if (IsEditing) FinishEditing();
+        if (IsEditing && !FinishEditing()) return;
         var item = ItemFor(game);
         try
         {
@@ -539,7 +554,7 @@ public sealed partial class GuidesViewModel : ViewModelBase
     public async Task NewGuideAsync()
     {
         if (_vault == null || SelectedGame is not { } row || IsBusy) return;
-        if (IsEditing) FinishEditing();
+        if (IsEditing && !FinishEditing()) return;
         IsBusy = true;
         try
         {
@@ -722,7 +737,7 @@ public sealed partial class GuidesViewModel : ViewModelBase
     /// <summary>Takes the reader somewhere and remembers it for Back.</summary>
     public void Go(GuideLocation location, bool remember = true)
     {
-        if (IsEditing) FinishEditing();
+        if (IsEditing && !FinishEditing()) return;
         if (!Show(location)) return;
 
         // What is remembered is where the reader actually landed.
@@ -793,7 +808,7 @@ public sealed partial class GuidesViewModel : ViewModelBase
 
     void CloseGuide()
     {
-        if (IsEditing) FinishEditing();
+        if (IsEditing && !FinishEditing()) return;
         Guide = null;
         Current = null;
         Outline.Clear();

@@ -347,20 +347,9 @@ public sealed class MarkdownView : StackPanel
         if (Uri.TryCreate(url, UriKind.Absolute, out _))
             return Note(alt.Length > 0 ? $"A picture from the web is not shown: {alt}" : "A picture from the web is not shown.");
 
-        var path = BaseFolder != null ? GuideFiles.Inside(BaseFolder, Uri.UnescapeDataString(url)) : null;
-        Bitmap? bitmap = null;
-        if (path != null && File.Exists(path))
-        {
-            try
-            {
-                using var stream = File.OpenRead(path);
-                bitmap = new Bitmap(stream);
-            }
-            catch
-            {
-                bitmap = null;
-            }
-        }
+        // Only the guide's own media folder holds pictures, whatever a guide's text names.
+        var path = BaseFolder != null ? GuideVault.MediaPath(BaseFolder, Uri.UnescapeDataString(url)) : null;
+        var bitmap = path != null ? Decoded(path) : null;
         if (bitmap == null)
             return Note(alt.Length > 0 ? $"Missing picture: {alt}" : "Missing picture.");
 
@@ -377,6 +366,31 @@ public sealed class MarkdownView : StackPanel
         if (alt.Length > 0) ToolTip.SetTip(button, alt);
         Avalonia.Automation.AutomationProperties.SetName(button, alt.Length > 0 ? alt : "Picture");
         return button;
+    }
+
+    // The preview redraws on every keystroke; a picture is read from disk once, not once per letter.
+    static readonly Dictionary<string, (DateTime Written, long Length, Bitmap Bitmap)> Pictures = new(StringComparer.OrdinalIgnoreCase);
+
+    static Bitmap? Decoded(string path)
+    {
+        try
+        {
+            var file = new FileInfo(path);
+            if (!file.Exists) return null;
+            if (Pictures.TryGetValue(path, out var kept) && kept.Written == file.LastWriteTimeUtc && kept.Length == file.Length)
+                return kept.Bitmap;
+            if (!GuideImages.Showable(path)) return null;
+
+            using var stream = File.OpenRead(path);
+            var bitmap = new Bitmap(stream);
+            if (Pictures.Count >= 64) Pictures.Clear(); // dropped ones are freed when nothing shows them any more
+            Pictures[path] = (file.LastWriteTimeUtc, file.Length, bitmap);
+            return bitmap;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     static TextBlock Note(string text)

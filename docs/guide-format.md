@@ -232,7 +232,7 @@ An entry is one stuck point and how it was handled: a title and a Markdown file.
 |---|---|---|
 | `id` | yes | Unique within the guide, matching `[a-z0-9][a-z0-9-]{0,31}`. Stable, so a correction or a link can point at it. |
 | `title` | yes | |
-| `file` | no | Path under `entries/`. An entry with no file is a pure section heading. |
+| `file` | no | Path of a `.md` file under `entries/`. An entry with no file is a pure section heading. A reader treats any other path, and a file already named by an earlier entry, as no file. |
 | `spoiler` | no | `true` hides the body until the reader asks for it. |
 | `tags` | no | List of short strings. These feed the index (3.5). |
 | `entries` | no | Child entries, same shape. This is how a guide gets chapters and sections. |
@@ -298,7 +298,7 @@ that is not listed is ignored by readers and left alone by writers.
 |---|---|---|
 | `id` | yes | Unique within the guide. |
 | `kind` | yes | `image`, `animation` or `video`. A reader shows a placeholder for a kind it cannot display. |
-| `file` | yes | Path under `media/`. |
+| `file` | yes | Path under `media/`; subfolders are allowed. A reader ignores any other path. |
 | `mime` | yes | e.g. `image/webp`, `image/jpeg`, `video/mp4`. |
 | `width`, `height` | yes | Pixels. |
 | `bytes` | yes | File size. |

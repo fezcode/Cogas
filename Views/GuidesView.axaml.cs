@@ -56,22 +56,33 @@ public partial class GuidesView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         _window = TopLevel.GetTopLevel(this) as Window;
-        if (_window != null) _window.Activated += OnWindowActivated;
+        if (_window != null)
+        {
+            _window.Activated += OnWindowActivated;
+            _window.Closing += OnWindowClosing;
+        }
         _runningPoll.Start();
         _vm?.PollRunning();
-        _vm?.Reload(); // guides edited outside Cogas show up when the tab is opened
+        _vm?.ReloadIfChanged(); // guides edited outside Cogas show up when the tab is opened
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        if (_window != null) _window.Activated -= OnWindowActivated;
+        if (_window != null)
+        {
+            _window.Activated -= OnWindowActivated;
+            _window.Closing -= OnWindowClosing;
+        }
         _window = null;
         _runningPoll.Stop();
         _vm?.SaveNow(); // leaving the tab mid-sentence loses nothing
     }
 
-    void OnWindowActivated(object? sender, EventArgs e) => _vm?.Reload();
+    void OnWindowActivated(object? sender, EventArgs e) => _vm?.ReloadIfChanged();
+
+    // Closing the app within a moment of the last keystroke must not lose that keystroke.
+    void OnWindowClosing(object? sender, WindowClosingEventArgs e) => _vm?.SaveNow();
 
     void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

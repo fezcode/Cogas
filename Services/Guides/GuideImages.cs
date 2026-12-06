@@ -69,6 +69,26 @@ public static class GuideImages
     }
 
     /// <summary>The first frame, upright: a photo's rotation lives in metadata that is about to be dropped.</summary>
+    /// <summary>
+    /// Whether a picture file in a vault is safe to put on screen: it opens as a picture
+    /// and is no bigger than a hand-placed one could reasonably be. Cogas's own are 1280 x 720
+    /// at most; a file far beyond that is not decoded at all.
+    /// </summary>
+    public static bool Showable(string path)
+    {
+        try
+        {
+            var file = new FileInfo(path);
+            if (!file.Exists || file.Length == 0 || file.Length > 16 * 1024 * 1024) return false;
+            using var codec = SKCodec.Create(path);
+            return codec != null && codec.Info.Width is > 0 and <= 4096 && codec.Info.Height is > 0 and <= 4096;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
     static SKBitmap Decode(byte[] input)
     {
         if (input.Length == 0) throw new ImageRefusedException("There is no picture there.");

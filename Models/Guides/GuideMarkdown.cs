@@ -17,7 +17,24 @@ public static class GuideMarkdown
 {
     static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().DisableHtml().Build();
 
-    public static MarkdownDocument Parse(string? markdown) => Markdown.Parse(markdown ?? "", Pipeline);
+    /// <summary>
+    /// Parses an entry. Text the parser gives up on (quotes or lists nested hundreds
+    /// deep, which no one writes by hand) is returned as one plain paragraph rather
+    /// than as an error: one bad file must not stop every other guide from opening.
+    /// </summary>
+    public static MarkdownDocument Parse(string? markdown)
+    {
+        try
+        {
+            return Markdown.Parse(markdown ?? "", Pipeline);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            var paragraph = new ParagraphBlock { Inline = new ContainerInline() };
+            paragraph.Inline.AppendChild(new LiteralInline(markdown ?? ""));
+            return new MarkdownDocument { paragraph };
+        }
+    }
 
     public static List<MarkdownHeading> Headings(string? markdown) =>
         Parse(markdown).Descendants<HeadingBlock>()

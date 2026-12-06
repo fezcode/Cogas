@@ -125,6 +125,7 @@ public sealed partial class GuideVault
     {
         var snapshot = new VaultSnapshot();
         if (!Directory.Exists(GamesDir)) return snapshot;
+        var ids = new Dictionary<Guid, string>();
 
         foreach (var dir in Folders(GamesDir))
         {
@@ -146,6 +147,14 @@ public sealed partial class GuideVault
                 try
                 {
                     var guide = ReadGuide(guideDir);
+                    if (!ids.TryAdd(guide.Id, guide.Title))
+                    {
+                        // Explorer copies and sync conflicts make these. Two folders with one id
+                        // cannot both be the guide; the first found is, the other is shown as a problem.
+                        game.Damaged.Add(new DamagedFile(guideDir, "guide.piml", null,
+                            $"This folder has the same id as the guide \"{ids[guide.Id]}\". It is probably a copy: remove it, or give it an id of its own."));
+                        continue;
+                    }
                     guide.Game = game;
                     game.Guides.Add(guide);
                 }
@@ -239,7 +248,11 @@ public sealed partial class GuideVault
         };
 
         var used = new HashSet<string>(StringComparer.Ordinal);
-        guide.Entries = ReadEntries(read, PimlRead.Items(root, "entries"), used, 0);
+        // Ids written in the file are honoured first; only then are the missing ones made up,
+        // so an entry without an id never takes one that a later entry already has.
+        var claimed = new HashSet<string>(StringComparer.Ordinal);
+        ClaimIds(read, PimlRead.Items(root, "entries"), claimed, 0);
+        guide.Entries = ReadEntries(read, PimlRead.Items(root, "entries"), used, claimed, 0);
 
         foreach (var item in PimlRead.Items(root, "media").OfType<PimlObject>())
         {
@@ -261,10 +274,27 @@ public sealed partial class GuideVault
                 Source = read.Str(item, "source"),
             });
         }
+
+        // A file named twice, or one that is not an entry file at all, belongs to no entry.
+        var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in guide.AllEntries)
+            if (entry.File != null && (EntryPath(guide, entry) == null || !files.Add(entry.File.Replace('\\', '/'))))
+                entry.File = null;
         return guide;
     }
 
-    static List<GuideEntry> ReadEntries(PimlRead read, IEnumerable<PimlNode> items, HashSet<string> used, int depth)
+    static void ClaimIds(PimlRead read, IEnumerable<PimlNode> items, HashSet<string> claimed, int depth)
+    {
+        if (depth > 32) return;
+        foreach (var item in items.OfType<PimlObject>())
+        {
+            if (read.Str(item, "id") is { } id && GuideSlug.IsEntryId(id)) claimed.Add(id);
+            ClaimIds(read, PimlRead.Items(item, "entries"), claimed, depth + 1);
+        }
+    }
+
+    static List<GuideEntry> ReadEntries(PimlRead read, IEnumerable<PimlNode> items, HashSet<string> used,
+        HashSet<string> claimed, int depth)
     {
         var list = new List<GuideEntry>();
         if (depth > 32) return list; // a file nested this deep is not a guide; stop rather than overflow
@@ -275,8 +305,8 @@ public sealed partial class GuideVault
             var id = read.Str(item, "id");
             if (!GuideSlug.IsEntryId(id) || used.Contains(id!))
             {
-                var n = used.Count + 1;
-                while (used.Contains("e" + n)) n++;
+                var n = 1;
+                while (used.Contains("e" + n) || claimed.Contains("e" + n)) n++;
                 id = "e" + n;
             }
             used.Add(id!);
@@ -290,16 +320,54 @@ public sealed partial class GuideVault
                 Tags = PimlRead.Items(item, "tags").Select(t => read.Text(t)).Where(t => !string.IsNullOrWhiteSpace(t))
                     .Select(t => t!).ToList(),
             };
-            entry.Children = ReadEntries(read, PimlRead.Items(item, "entries"), used, depth + 1);
+            entry.Children = ReadEntries(read, PimlRead.Items(item, "entries"), used, claimed, depth + 1);
             list.Add(entry);
         }
         return list;
     }
 
+    /// <summary>
+    /// Changes whenever a guide's text or structure changes on disk, so a reader can tell
+    /// "nothing happened while I was away" from "read it again" without reading it again.
+    /// </summary>
+    public string Stamp()
+    {
+        long count = 0, ticks = 0, bytes = 0;
+        void Add(string file)
+        {
+            var info = new FileInfo(file);
+            if (!info.Exists) return;
+            count++;
+            ticks = unchecked(ticks * 31 + info.LastWriteTimeUtc.Ticks);
+            bytes += info.Length;
+        }
+        try
+        {
+            Add(Path.Combine(Root, "vault.piml"));
+            foreach (var game in Folders(GamesDir))
+            {
+                Add(Path.Combine(game, "game.piml"));
+                foreach (var guide in Folders(Path.Combine(game, "guides")))
+                {
+                    Add(Path.Combine(guide, "guide.piml"));
+                    var entries = Path.Combine(guide, "entries");
+                    if (Directory.Exists(entries))
+                        foreach (var file in Directory.EnumerateFiles(entries, "*.md").OrderBy(f => f, StringComparer.Ordinal))
+                            Add(file);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return "unreadable";
+        }
+        return $"{count}:{ticks}:{bytes}";
+    }
+
     /// <summary>An entry's Markdown, or "" when it has no file or the file is gone.</summary>
     public string ReadEntry(VaultGuide guide, GuideEntry entry)
     {
-        var path = GuideFiles.Inside(guide.Folder, entry.File);
+        var path = EntryPath(guide, entry);
         if (path == null || !File.Exists(path)) return "";
         try
         {
@@ -314,8 +382,26 @@ public sealed partial class GuideVault
     /// <summary>The full path of a media file, or null when it is missing or outside the guide.</summary>
     public static string? MediaPath(VaultGuide guide, string? relative)
     {
-        var path = GuideFiles.Inside(guide.Folder, relative);
+        var path = MediaPath(guide.Folder, relative);
         return path != null && File.Exists(path) ? path : null;
+    }
+
+    /// <summary>Where a media file would be, or null unless it is named inside the guide's media folder.</summary>
+    public static string? MediaPath(string guideFolder, string? relative) =>
+        relative != null && relative.Replace('\\', '/').StartsWith("media/", StringComparison.OrdinalIgnoreCase)
+            ? GuideFiles.Inside(Path.Combine(guideFolder, "media"), relative.Replace('\\', '/')[6..])
+            : null;
+
+    /// <summary>
+    /// Where an entry's text is, or null unless it names a .md file inside entries/.
+    /// Anything else a guide.piml names (itself, a picture, another folder) is not an entry.
+    /// </summary>
+    static string? EntryPath(VaultGuide guide, GuideEntry entry)
+    {
+        var file = entry.File?.Replace('\\', '/');
+        if (file == null || !file.StartsWith("entries/", StringComparison.OrdinalIgnoreCase) ||
+            !file.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) return null;
+        return GuideFiles.Inside(Path.Combine(guide.Folder, "entries"), file[8..]);
     }
 
     // ---- writing ----
@@ -596,7 +682,7 @@ public sealed partial class GuideVault
     /// </summary>
     public void WriteEntry(VaultGuide guide, GuideEntry entry, string markdown)
     {
-        var path = GuideFiles.Inside(guide.Folder, entry.File);
+        var path = EntryPath(guide, entry);
         if (path == null)
         {
             var ordinal = guide.AllEntries
@@ -652,7 +738,7 @@ public sealed partial class GuideVault
 
     public void RemoveMedia(VaultGuide guide, MediaItem item)
     {
-        if (GuideFiles.Inside(guide.Folder, item.File) is { } path && File.Exists(path)) _recycle(path);
+        if (MediaPath(guide.Folder, item.File) is { } path && File.Exists(path)) _recycle(path);
         guide.Media.Remove(item);
         SaveGuide(guide);
     }
@@ -667,7 +753,7 @@ public sealed partial class GuideVault
     public void DeleteEntry(VaultGuide guide, GuideEntry entry)
     {
         foreach (var e in entry.SelfAndDescendants())
-            if (GuideFiles.Inside(guide.Folder, e.File) is { } path && File.Exists(path))
+            if (EntryPath(guide, e) is { } path && File.Exists(path))
                 _recycle(path);
         guide.SiblingsOf(entry).Remove(entry);
         SaveGuide(guide);

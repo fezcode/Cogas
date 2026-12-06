@@ -24,7 +24,7 @@ public sealed partial class GuidesViewModel
     void InitEditor()
     {
         EditCommand = ReactiveCommand.Create(StartEditing);
-        DoneCommand = ReactiveCommand.Create(FinishEditing);
+        DoneCommand = ReactiveCommand.Create(() => { FinishEditing(); });
         AddEntryCommand = ReactiveCommand.Create(() => AddEntry(asChild: false));
         AddChildCommand = ReactiveCommand.Create(() => AddEntry(asChild: true));
         MoveUpCommand = ReactiveCommand.Create(() => Move(-1));
@@ -292,7 +292,7 @@ public sealed partial class GuidesViewModel
             Go(new GuideLocation(Guide.Id, row.Entry.Id));
             return;
         }
-        SaveNow();
+        if (!SaveNow()) return; // the words on screen are the only copy: stay with them
         Current = row;
         LoadEntryFields();
     }
@@ -308,7 +308,7 @@ public sealed partial class GuidesViewModel
         SaveState = "Unsaved changes";
         if (_scheduleSave != null)
         {
-            _scheduleSave(SaveNow);
+            _scheduleSave(() => SaveNow());
             return;
         }
         // Save a short moment after typing stops.
@@ -321,12 +321,16 @@ public sealed partial class GuidesViewModel
         _saveTimer.Start();
     }
 
-    /// <summary>Writes whatever has changed. Safe to call at any time; does nothing when nothing has.</summary>
-    public void SaveNow()
+    /// <summary>
+    /// Writes whatever has changed. Safe to call at any time; does nothing when nothing has.
+    /// False when the vault could not be written: the changes are then still only in the
+    /// editor, and nothing that would replace them may go ahead.
+    /// </summary>
+    public bool SaveNow()
     {
         _saveTimer?.Stop();
-        if (_vault == null || _editGuide == null || !IsEditing) return;
-        if (!_bodyDirty && !_metaDirty) return;
+        if (_vault == null || _editGuide == null || !IsEditing) return true;
+        if (!_bodyDirty && !_metaDirty) return true;
 
         try
         {
@@ -343,16 +347,19 @@ public sealed partial class GuidesViewModel
             SaveState = "Saved";
             RefreshEditorLists();
             RaiseGuideHeader();
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Piml.PimlException)
         {
             SaveState = "Could not save: " + ex.Message;
+            return false;
         }
     }
 
-    public void FinishEditing()
+    /// <summary>Saves and goes back to reading. False, and still editing, when the save did not go through.</summary>
+    public bool FinishEditing()
     {
-        if (!IsEditing || _editGuide == null || _vault == null) return;
+        if (!IsEditing || _editGuide == null || _vault == null) return true;
         var guide = _editGuide;
 
         // A title left empty would make a nameless row; give it the plain default.
@@ -362,7 +369,11 @@ public sealed partial class GuidesViewModel
             if (string.IsNullOrWhiteSpace(e.Title)) { e.Title = "Untitled"; renamed = true; }
         if (renamed) _metaDirty = true;
 
-        SaveNow();
+        if (!SaveNow())
+        {
+            EditorMessage = "Your changes are not saved yet, so the editor stays open. " + SaveState;
+            return false;
+        }
         var keep = _editEntry?.Id ?? CurrentEntryId;
         IsEditing = false;
         _editEntry = null;
@@ -373,6 +384,8 @@ public sealed partial class GuidesViewModel
         RefreshGames();
         RaiseGuideHeader();
         if (_library.Guide(guide.Id) != null) Show(new GuideLocation(guide.Id, keep));
+        _stamp = _vault.Stamp(); // our own writes are not news
+        return true;
     }
 
     // ---- structure ----
@@ -382,13 +395,14 @@ public sealed partial class GuidesViewModel
     void AfterStructureChange(GuideEntry? select)
     {
         if (_editGuide == null || _vault == null) return;
+        string? failure = null;
         try
         {
             _vault.SaveGuide(_editGuide);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Piml.PimlException)
         {
-            SaveState = "Could not save: " + ex.Message;
+            failure = "Could not save: " + ex.Message;
         }
         BuildOutline();
         Current = Outline.FirstOrDefault(r => r.Entry == select) ?? Outline.FirstOrDefault();
@@ -396,13 +410,14 @@ public sealed partial class GuidesViewModel
         LoadEntryFields();
         RefreshEditorLists();
         RaiseReaderShape();
-        SaveState = "Saved";
+        _metaDirty = failure != null; // the new order is still only in memory: the next save writes it
+        SaveState = failure ?? "Saved";
     }
 
     void AddEntry(bool asChild)
     {
         if (!IsEditing || _editGuide == null) return;
-        SaveNow();
+        if (!SaveNow()) return;
         EditorMessage = null;
         var guide = _editGuide;
         if (guide.AllEntries.Count() >= _profile.MaxEntries)
@@ -437,7 +452,7 @@ public sealed partial class GuidesViewModel
     void Move(int by)
     {
         if (!IsEditing || _editGuide == null || _editEntry is not { } entry) return;
-        SaveNow();
+        if (!SaveNow()) return;
         var siblings = _editGuide.SiblingsOf(entry);
         var at = siblings.IndexOf(entry);
         var to = at + by;
@@ -451,7 +466,7 @@ public sealed partial class GuidesViewModel
     void Indent()
     {
         if (!IsEditing || _editGuide == null || _editEntry is not { } entry) return;
-        SaveNow();
+        if (!SaveNow()) return;
         EditorMessage = null;
         var siblings = _editGuide.SiblingsOf(entry);
         var at = siblings.IndexOf(entry);
@@ -470,7 +485,7 @@ public sealed partial class GuidesViewModel
     void Outdent()
     {
         if (!IsEditing || _editGuide == null || _editEntry is not { } entry) return;
-        SaveNow();
+        if (!SaveNow()) return;
         var parent = _editGuide.ParentOf(entry);
         if (parent == null) return;
         var outer = _editGuide.SiblingsOf(parent);

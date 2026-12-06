@@ -70,6 +70,65 @@ public class GuidesViewModelTests : IDisposable
         Assert.Contains(nameof(GuidesViewModel.IsReading), raised);
     }
 
+    [Fact]
+    public void ASaveThatFailsKeepsTheTypedWordsAndTheEditorWhereItIs()
+    {
+        var (elysium, _, _) = Seed();
+        var vm = Editing(elysium);
+        var file = Path.Combine(elysium.Folder, elysium.Entries[0].File!.Replace('/', Path.DirectorySeparatorChar));
+
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None)) // as a sync client holds it
+        {
+            vm.EntryBody = "Typed while the file was held.";
+
+            vm.SelectEntryCommand.Execute(vm.Outline.First(r => r.Entry.Id == "e2")).Subscribe();
+            Assert.Equal("e1", vm.Current!.Entry.Id);
+            Assert.Equal("Typed while the file was held.", vm.EntryBody);
+            Assert.StartsWith("Could not save", vm.SaveState);
+
+            vm.AddEntryCommand.Execute().Subscribe();
+            vm.MoveDownCommand.Execute().Subscribe();
+            Assert.Equal("Typed while the file was held.", vm.EntryBody);
+            Assert.StartsWith("Could not save", vm.SaveState);
+
+            vm.DoneCommand.Execute().Subscribe();
+            Assert.True(vm.IsEditing);
+            vm.Go(new GuideLocation(elysium.Id, "e2"));
+            Assert.True(vm.IsEditing);
+            Assert.Equal("Typed while the file was held.", vm.EntryBody);
+        }
+
+        vm.DoneCommand.Execute().Subscribe();
+        Assert.False(vm.IsEditing);
+        Assert.Equal("Typed while the file was held.", File.ReadAllText(file));
+    }
+
+    [Fact]
+    public void ComingBackToTheWindowLeavesTheReaderAloneUnlessTheVaultChanged()
+    {
+        var (elysium, _, _) = Seed();
+        var vm = NewVm();
+        vm.Go(new GuideLocation(elysium.Id, "e2"));
+        vm.RevealCommand.Execute(vm.Sections[0]).Subscribe();
+        var section = vm.Sections[0];
+        var scrolls = 0;
+        vm.ScrollRequested += _ => scrolls++;
+
+        vm.ReloadIfChanged();
+
+        Assert.Same(section, vm.Sections[0]);
+        Assert.True(vm.Sections[0].Revealed);
+        Assert.Equal(0, scrolls);
+
+        var file = Path.Combine(elysium.Folder, elysium.Entries[1].File!.Replace('/', Path.DirectorySeparatorChar));
+        File.WriteAllText(file, "Edited in another program.\n");
+        File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(2));
+
+        vm.ReloadIfChanged();
+
+        Assert.Equal("Edited in another program.\n", vm.Sections[0].Markdown);
+    }
+
     GuideVault Vault => GuideVault.Open(Path.Combine(_root, "docs", "CogasGuidesVault"), Trash);
 
     static LibraryItem Item(string title, params (GameSource Source, string Id, bool Installed)[] entries) => new()

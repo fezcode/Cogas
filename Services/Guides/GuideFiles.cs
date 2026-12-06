@@ -30,12 +30,29 @@ public static class GuideFiles
     public static string ReadText(string path) => File.ReadAllText(path, Utf8);
 
     /// <summary>Sends a file or folder to the Recycle Bin. Nothing in the vault is deleted outright.</summary>
-    public static void Recycle(string path)
+    /// <remarks>
+    /// Windows is left to ask its own questions: on a drive with no Recycle Bin (a USB
+    /// stick, a network share) it asks before deleting for good, and "No" there is honoured.
+    /// </remarks>
+    public static void Recycle(string path) => RecycleWith(path, p =>
     {
-        if (Directory.Exists(path))
-            FileSystem.DeleteDirectory(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
-        else if (File.Exists(path))
-            FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+        if (Directory.Exists(p))
+            FileSystem.DeleteDirectory(p, UIOption.AllDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException);
+        else if (File.Exists(p))
+            FileSystem.DeleteFile(p, UIOption.AllDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException);
+    });
+
+    /// <summary>Runs a delete and reports one the user or the shell called off as an ordinary file error.</summary>
+    public static void RecycleWith(string path, Action<string> delete)
+    {
+        try
+        {
+            delete(path);
+        }
+        catch (OperationCanceledException)
+        {
+            throw new IOException($"{Path.GetFileName(path)} was not removed: the delete was cancelled.");
+        }
     }
 
     /// <summary><paramref name="desired"/>, or it with -2, -3… when that name is taken in <paramref name="parent"/>.</summary>
