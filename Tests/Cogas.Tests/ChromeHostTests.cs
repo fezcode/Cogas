@@ -20,8 +20,9 @@ public class ChromeHostTests
     }
 
     [Fact]
-    public void EveryCatalogThemeIsClassic() =>
-        Assert.All(ThemeCatalog.Themes, t => Assert.Equal(ChromeStyle.Classic, t.Chrome));
+    public void EveryPaletteThemeIsClassic() =>
+        Assert.All(ThemeCatalog.Themes.Where(t => t.Key != "atelier-glass"),
+            t => Assert.Equal(ChromeStyle.Classic, t.Chrome));
 
     [Fact]
     public void SettingTheSameStyleRaisesNothing()

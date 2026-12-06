@@ -7,4 +7,10 @@ namespace Cogas.Models;
 public enum ChromeStyle
 {
     Classic,
+
+    /// <summary>
+    /// Atelier's: the whole window is tinted glass over the desktop, the sidebar is
+    /// a pane of it, pages sit on it with no card frame, and nothing casts a shadow.
+    /// </summary>
+    Glass,
 }

@@ -13,6 +13,11 @@ public static class ThemeManager
         if (Application.Current == null) return;
         var res = Application.Current.Resources;
 
+        // The glass is not a fixed palette: its colours come from the user's
+        // appearance, so the definition is rebuilt from that each time.
+        if (theme.Chrome == ChromeStyle.Glass)
+            theme = GlassPalette.Definition(GlassTheme.Current);
+
         // Switch the variant before the tokens so Fluent's built-in templates —
         // combo popups, text boxes, scrollbars, menus, tooltips — follow the palette
         // instead of staying light and rendering unreadable on a dark canvas.
@@ -41,6 +46,12 @@ public static class ThemeManager
             res["SystemControlHighlightListAccentHighBrush"] = new SolidColorBrush(Color.FromArgb(90, cyanColor.R, cyanColor.G, cyanColor.B));
         }
         catch { }
+
+        // Last, so the glass has the final word over the keys it shares with the
+        // tokens; and when another style is worn, what the glass added is removed.
+        if (theme.Chrome == ChromeStyle.Glass) GlassTheme.Write(res, GlassTheme.Current);
+        else GlassTheme.Clear(res);
+        GlassTheme.RaiseChanged();
     }
 
     /// <summary>Writes a chrome style's radii, paddings and shadows.</summary>

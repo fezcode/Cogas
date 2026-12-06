@@ -111,6 +111,25 @@ public class ThemeTokensTests
         Assert.Equal(new Thickness(20), s["PadCard"]);
     }
 
+    [Fact]
+    public void EveryChromeStyleDefinesTheSameShapeKeys()
+    {
+        var expected = ThemeTokens.Shape(ChromeStyle.Classic).Keys.OrderBy(k => k).ToArray();
+
+        foreach (var style in Enum.GetValues<ChromeStyle>())
+            Assert.Equal(expected, ThemeTokens.Shape(style).Keys.OrderBy(k => k).ToArray());
+    }
+
+    [Fact]
+    public void GlassCastsNoShadows()
+    {
+        var s = ThemeTokens.Shape(ChromeStyle.Glass);
+
+        Assert.Equal(0, ((BoxShadows)s["ShadowFrame"]).Count);
+        Assert.Equal(0, ((BoxShadows)s["ShadowOverlay"]).Count);
+        Assert.Equal(0, ((BoxShadows)s["ShadowOverlayStrong"]).Count);
+    }
+
     [Theory]
     [InlineData("RadiusControl")]
     [InlineData("RadiusFrame")]

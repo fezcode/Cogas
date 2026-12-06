@@ -330,7 +330,10 @@ public static class ThemeCatalog
             Red: "#C86A55",
             IsDark: true,
             OnAccent: "#1A1409"
-        )
+        ),
+        // The values here are the default appearance; ThemeManager rebuilds the
+        // definition from the user's own appearance each time it is applied.
+        GlassPalette.Definition(new GlassAppearance())
     };
 
     public static readonly IReadOnlyList<FontDefinition> Fonts = new List<FontDefinition>
