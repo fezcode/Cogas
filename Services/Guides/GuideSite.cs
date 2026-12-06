@@ -153,20 +153,40 @@ public sealed class GuideSite
         limit.CancelAfter(Long);
         using var response = await SendAsync(request, null, limit.Token, ct).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode) throw await ErrorAsync(response, limit.Token).ConfigureAwait(false);
-        if (response.Content.Headers.ContentLength > maxBytes) throw TooLarge();
+        return await ReadAsync(response, maxBytes, limit.Token, ct).ConfigureAwait(false)
+               ?? throw new SiteException("too_large", "The site sent a package larger than a guide may be.");
+    }
 
-        using var stream = await response.Content.ReadAsStreamAsync(limit.Token).ConfigureAwait(false);
-        var memory = new MemoryStream();
-        var buffer = new byte[81920];
-        int read;
-        while ((read = await stream.ReadAsync(buffer, limit.Token).ConfigureAwait(false)) > 0)
+    const int MaxJsonBytes = 1024 * 1024;
+
+    /// <summary>
+    /// The body, or null when it is longer than <paramref name="maxBytes"/>: nothing a site sends
+    /// is read without a limit. A connection cut half way is the site being unreachable.
+    /// </summary>
+    async Task<byte[]?> ReadAsync(HttpResponseMessage response, long maxBytes, CancellationToken limited, CancellationToken callers)
+    {
+        if (response.Content.Headers.ContentLength > maxBytes) return null;
+        try
         {
-            if (memory.Length + read > maxBytes) throw TooLarge();
-            memory.Write(buffer, 0, read);
+            using var stream = await response.Content.ReadAsStreamAsync(limited).ConfigureAwait(false);
+            var memory = new MemoryStream();
+            var buffer = new byte[81920];
+            int read;
+            while ((read = await stream.ReadAsync(buffer, limited).ConfigureAwait(false)) > 0)
+            {
+                if (memory.Length + read > maxBytes) return null;
+                memory.Write(buffer, 0, read);
+            }
+            return memory.ToArray();
         }
-        return memory.ToArray();
-
-        static SiteException TooLarge() => new("too_large", "The site sent a package larger than a guide may be.");
+        catch (OperationCanceledException) when (!callers.IsCancellationRequested)
+        {
+            throw new SiteException("unreachable", $"{Address.Host} took too long to answer.");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException)
+        {
+            throw new SiteException("unreachable", $"The connection to {Address.Host} was cut before it finished answering.");
+        }
     }
 
     Uri Api(string path) => new(Address, "api/v1/" + path);
@@ -186,9 +206,10 @@ public sealed class GuideSite
         limit.CancelAfter(timeout);
         using var response = await SendAsync(request, token, limit.Token, ct).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode) throw await ErrorAsync(response, limit.Token).ConfigureAwait(false);
+        var bytes = await ReadAsync(response, MaxJsonBytes, limit.Token, ct).ConfigureAwait(false)
+                    ?? throw new SiteException("bad_answer", "The site answered with far more than it should.", (int)response.StatusCode);
         try
         {
-            var bytes = await response.Content.ReadAsByteArrayAsync(limit.Token).ConfigureAwait(false);
             return JsonDocument.Parse(bytes);
         }
         catch (JsonException)
@@ -214,15 +235,15 @@ public sealed class GuideSite
         }
     }
 
-    static async Task<SiteException> ErrorAsync(HttpResponseMessage response, CancellationToken ct)
+    async Task<SiteException> ErrorAsync(HttpResponseMessage response, CancellationToken ct)
     {
         var status = (int)response.StatusCode;
         string? code = null, message = null, file = null;
         int? latest = null;
         try
         {
-            var bytes = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
-            if (bytes.Length is > 0 and < 65536)
+            var bytes = await ReadAsync(response, 65536, ct, ct).ConfigureAwait(false);
+            if (bytes is { Length: > 0 })
             {
                 using var doc = JsonDocument.Parse(bytes);
                 if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("error", out var error))
@@ -244,7 +265,7 @@ public sealed class GuideSite
                 }
             }
         }
-        catch (Exception ex) when (ex is JsonException or HttpRequestException or IOException)
+        catch (Exception ex) when (ex is JsonException or SiteException or OperationCanceledException)
         {
             // Not the site's JSON (a proxy's page, a cut connection): the status is all there is.
         }

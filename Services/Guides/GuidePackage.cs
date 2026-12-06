@@ -43,7 +43,10 @@ public static partial class GuidePackage
         if (entries.Count == 0) Add("The guide has no entries.");
         if (entries.Count > profile.MaxEntries) Add($"A guide holds at most {profile.MaxEntries} entries; this one has {entries.Count}.");
 
-        var media = guide.Media.ToDictionary(m => m.File.Replace('\\', '/'), StringComparer.Ordinal);
+        var media = new Dictionary<string, MediaItem>(StringComparer.Ordinal);
+        foreach (var item in guide.Media)
+            if (!media.TryAdd(item.File.Replace('\\', '/'), item))
+                Add($"The guide lists the picture {item.File} twice. Remove one of them from guide.piml.");
         var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         long text = 0;
         foreach (var entry in entries)
@@ -195,7 +198,9 @@ public static partial class GuidePackage
             {
                 if (archive.Entries.Count > MaxFiles) throw new InvalidDataException("The package holds too many files.");
                 var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var entry in archive.Entries)
+                // A zip may list its folders as entries of their own; they hold nothing and are passed over.
+                var files = archive.Entries.Where(e => !(e.FullName.EndsWith('/') && e.Length == 0 && AllowedName(e.FullName.TrimEnd('/') + "/x"))).ToList();
+                foreach (var entry in files)
                     if (!AllowedName(entry.FullName) || !names.Add(entry.FullName))
                         throw new InvalidDataException($"The package holds a file it should not: {entry.FullName}");
                 if (!names.Contains("guide.piml") || !names.Contains("game.piml"))
@@ -204,7 +209,7 @@ public static partial class GuidePackage
                 Directory.CreateDirectory(temp);
                 long total = 0;
                 var buffer = new byte[81920];
-                foreach (var entry in archive.Entries)
+                foreach (var entry in files)
                 {
                     var path = GuideFiles.Inside(temp, entry.FullName)
                                ?? throw new InvalidDataException($"The package holds a file it should not: {entry.FullName}");

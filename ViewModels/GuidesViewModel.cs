@@ -261,7 +261,7 @@ public sealed partial class GuidesViewModel : ViewModelBase
     /// </summary>
     public void ReloadIfChanged()
     {
-        if (IsEditing) return;
+        if (IsEditing || IsPublishing) return;
         if (_vault is { Exists: true } vault && _stamp != null && vault.Stamp() == _stamp) return;
         Reload();
     }
@@ -273,7 +273,9 @@ public sealed partial class GuidesViewModel : ViewModelBase
     /// </summary>
     public void Reload()
     {
-        if (IsEditing) return;
+        // Not while editing (the editor's text is newer than the disk) and not while a guide is
+        // being sent: the guide on screen is the one whose file is about to record the publish.
+        if (IsEditing || (IsPublishing && !_replacing)) return;
         if (_vault == null)
         {
             if (State != VaultState.NotSet) LoadVault();

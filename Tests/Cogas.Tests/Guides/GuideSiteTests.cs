@@ -231,6 +231,38 @@ public class GuideSiteTests
         await Assert.ThrowsAsync<SiteException>(() => site.PackageAsync(id, 4, maxBytes: 1000));
     }
 
+    sealed class Breaking : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => 0; set { } }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new IOException("The connection was cut.");
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) { }
+        public override void Write(byte[] buffer, int offset, int count) { }
+    }
+
+    [Fact]
+    public async Task AnAnswerCutOffHalfWayIsASiteError()
+    {
+        var (site, http) = New();
+        http.Answer = _ => new HttpResponseMessage(HttpStatusCode.Created) { Content = new StreamContent(new Breaking()) };
+        Assert.Equal("unreachable", (await Assert.ThrowsAsync<SiteException>(() => site.PublishAsync("tok123", new byte[] { 1 }))).Code);
+        Assert.Equal("unreachable", (await Assert.ThrowsAsync<SiteException>(() => site.PackageAsync(Guid.NewGuid(), 1))).Code);
+    }
+
+    [Fact]
+    public async Task AnAnswerFarLargerThanAnyRealOneIsNotReadToTheEnd()
+    {
+        var (site, http) = New();
+        http.Answer = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[3_000_000]) };
+        var ex = await Assert.ThrowsAsync<SiteException>(() => site.MeAsync("tok123"));
+        Assert.Equal("bad_answer", ex.Code);
+    }
+
     // ---- sign-in pieces ----
 
     [Fact]

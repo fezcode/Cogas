@@ -268,6 +268,40 @@ public class GuidePackageTests : IDisposable
         Assert.Equal(2, Directory.GetDirectories(Path.GetDirectoryName(guide.Folder)!).Length);
     }
 
+    [Fact]
+    public void FolderEntriesInAPackageArePassedOver()
+    {
+        var into = Path.Combine(_root, "unpacked");
+        GuidePackage.Unpack(ZipOf(("entries/", ""), ("media/", ""), ("media/shots/", ""), ("guide.piml", "g"), ("game.piml", "x"), ("entries/a.md", "1")), into);
+        Assert.Equal("1", File.ReadAllText(Path.Combine(into, "entries", "a.md")));
+        Assert.Throws<InvalidDataException>(() => GuidePackage.Unpack(ZipOf(("guide.piml", "g"), ("game.piml", "x"), ("other/", "")), into + "2"));
+    }
+
+    [Fact]
+    public void ARefusedPackageLeavesNothingBesideTheTarget()
+    {
+        var into = Path.Combine(_root, "unpacked");
+        Assert.Throws<InvalidDataException>(() => GuidePackage.Unpack(ZipOf(("guide.piml", "x"), ("game.piml", "x"), ("../evil.md", "x")), into));
+        Assert.Empty(Directory.GetFileSystemEntries(_root, "unpacked*"));
+    }
+
+    [Fact]
+    public void WhileTheSitesRevisionIsUnpackedNoSecondGuideAppearsInTheVault()
+    {
+        var (vault, guide) = Sample();
+        var package = GuidePackage.Build(guide);
+        var guides = Path.GetDirectoryName(guide.Folder)!;
+        var seen = new List<int>();
+        var watching = GuideVault.Open(vault.Root, p => { seen.Add(Directory.GetDirectories(guides).Length); Trash(p); });
+        guide = watching.Scan().Guides.Single();
+
+        watching.ReplaceGuide(guide, package, new GuideOrigin("https://cogas.fezcode.studio", "u", 1, DateTime.UtcNow));
+
+        Assert.Equal(new[] { 1 }, seen); // at the moment the old copy is binned, it is still the only folder among the guides
+        Assert.Single(Directory.GetDirectories(guides));
+        Assert.DoesNotContain(Directory.GetDirectories(guide.Game!.Folder), d => Path.GetFileName(d).StartsWith('.'));
+    }
+
     static byte[] ZipOf(params (string Name, string Text)[] files)
     {
         var stream = new MemoryStream();

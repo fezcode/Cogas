@@ -13,6 +13,7 @@ public partial class GuidesViewModel
     readonly HashSet<Guid> _lookedUp = new();
     readonly Dictionary<Guid, int> _siteRevision = new();
     CancellationTokenSource? _signInCancel;
+    bool _replacing;
 
     void InitPublish()
     {
@@ -120,6 +121,10 @@ public partial class GuidesViewModel
         {
             SignInMessage = "Cogas could not wait for the browser on this PC: " + ex.Message;
         }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            SignInMessage = "The browser could not be opened: " + ex.Message;
+        }
         finally
         {
             _signInCancel.Dispose();
@@ -155,13 +160,20 @@ public partial class GuidesViewModel
         : $"Revision {Origin!.PublishedRevision} is on {SiteHost} since {Origin.Published.ToLocalTime():d MMM yyyy}" +
           (IsUnpublished ? ", taken down for now." : ".");
 
+    /// <summary>
+    /// The site holds a revision this PC has no record of: a later one, or any at all for a
+    /// copy that does not know it was published (the answer to an upload never arrived, say).
+    /// </summary>
     public bool HasNewerRevision =>
-        Guide != null && IsPublished && _siteRevision.TryGetValue(Guide.Id, out var n) && n > Origin!.PublishedRevision;
+        Guide != null && (Origin == null || OriginIsThisSite) &&
+        _siteRevision.TryGetValue(Guide.Id, out var n) && n > (Origin?.PublishedRevision ?? 0);
 
-    public string NewerRevisionText => HasNewerRevision
-        ? $"The site has revision {_siteRevision[Guide!.Id]} of this guide; this PC has {Origin!.PublishedRevision}. " +
-          "A correction was accepted there, or it was published from another PC."
-        : "";
+    public string NewerRevisionText => !HasNewerRevision ? ""
+        : Origin == null
+            ? $"The site already has revision {_siteRevision[Guide!.Id]} of this guide, and this copy has no record of publishing it. " +
+              "Take the site's revision first; then your changes can go on top of it."
+            : $"The site has revision {_siteRevision[Guide!.Id]} of this guide; this PC has {Origin.PublishedRevision}. " +
+              "A correction was accepted there, or it was published from another PC.";
 
     bool _isPublishOpen;
     public bool IsPublishOpen { get => _isPublishOpen; private set => this.RaiseAndSetIfChanged(ref _isPublishOpen, value); }
@@ -330,7 +342,6 @@ public partial class GuidesViewModel
             {
                 // Recorded against what this PC last published, so the offer to fetch it shows.
                 _siteRevision[guide.Id] = latest;
-                if (guide.Origin == null) PublishMessage += " It was published from somewhere else; this copy has no record of it.";
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -419,10 +430,13 @@ public partial class GuidesViewModel
                         ?? throw new SiteException("gone", "The guide is not on the site any more.");
             var package = await _account.Site.PackageAsync(guide.Id, there.Revision);
             var origin = new GuideOrigin(_account.Site.AddressText, there.Url, there.Revision, DateTime.UtcNow);
-            await Task.Run(() => vault.ReplaceGuide(guide, package, origin));
+            // On this thread: the Recycle Bin may ask a question, and the game's list of guides is what the page shows.
+            vault.ReplaceGuide(guide, package, origin);
 
             _siteRevision[guide.Id] = there.Revision;
-            Reload();
+            _replacing = true;
+            try { Reload(); }
+            finally { _replacing = false; }
             PublishMessage = $"This PC now has revision {there.Revision} from the site. The copy it replaced is in the Recycle Bin.";
         }
         catch (SiteException ex)

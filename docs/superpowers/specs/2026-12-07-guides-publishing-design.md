@@ -71,8 +71,7 @@ published revision plus one. A guide whose revision equals its published
 revision has nothing new to publish.
 
 **Before uploading** Cogas checks what the site will check and stops with a
-plain list when something fails: the game has a Wikidata id (a `local:` id is
-looked up once more; without a match the guide cannot be published); the
+plain list when something fails: the game has a Wikidata id (a guide for a game still on a `local:` id cannot be published; the message points at "Wrong game?"); the
 guide's `author.id` is empty or the signed-in account (empty is filled in);
 entry and media counts, nesting, file sizes and picture formats are inside
 profile `v1`; every picture in the text is a listed media item whose file
@@ -130,3 +129,14 @@ revision rule, `origin` round trip, the client against a fake HTTP handler
 (every error code, 401, 429 with Retry-After), PKCE and the callback listener
 (state mismatch, timeout, cancel), and the view model flows. Then a pass
 against the site running locally with a faked Wikidata answer.
+
+## After the review (7 December 2026)
+
+- The vault is not re-read and a guide cannot be opened for editing while it is being sent.
+- A copy with no record of being published that the site refuses as behind is offered the
+  site's revision, like any other copy that fell behind.
+- The site's revision is unpacked beside the game's `guides` folder. If it cannot be moved
+  into place after the old copy went to the Recycle Bin, it is left where it is and named.
+- Nothing the site sends is read without a size limit; a cut-off answer is "unreachable".
+- Not handled: the site refusing a revision number as too high (`revision`), which needs a
+  site that lost revisions. The site's words are shown and nothing else is offered.

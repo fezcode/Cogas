@@ -791,8 +791,11 @@ public sealed partial class GuideVault
     public VaultGuide ReplaceGuide(VaultGuide guide, byte[] package, GuideOrigin origin)
     {
         var folder = guide.Folder;
-        var incoming = folder + ".incoming-" + Guid.NewGuid().ToString("N")[..8];
+        // Unpacked beside the game's guides folder, not inside it, so a scan never sees two copies of one guide.
+        var gameFolder = Path.GetDirectoryName(Path.GetDirectoryName(folder)!)!;
+        var incoming = Path.Combine(gameFolder, ".incoming-" + Guid.NewGuid().ToString("N")[..8]);
         VaultGuide fresh;
+        var binned = false;
         try
         {
             GuidePackage.Unpack(package, incoming);
@@ -809,10 +812,15 @@ public sealed partial class GuideVault
 
             if (Directory.Exists(folder)) _recycle(folder);
             if (Directory.Exists(folder)) throw new IOException("The old copy could not be moved to the Recycle Bin.");
-            Directory.Move(incoming, folder);
+            binned = true;
+            MoveWithPatience(incoming, folder);
         }
-        catch
+        catch (Exception ex)
         {
+            // Once the old copy is in the bin, the unpacked one is the only copy here: it stays.
+            if (binned)
+                throw new IOException($"The site's revision was unpacked to {incoming} but could not be moved into place ({ex.Message}). " +
+                                      "Rename that folder by hand, or restore the old copy from the Recycle Bin.");
             try { if (Directory.Exists(incoming)) Directory.Delete(incoming, true); } catch { }
             throw;
         }
@@ -827,6 +835,23 @@ public sealed partial class GuideVault
             if (at >= 0) guide.Game.Guides[at] = fresh;
         }
         return fresh;
+    }
+
+    /// <summary>A scanner or indexer may hold a fresh folder for a moment; a few tries get past it.</summary>
+    static void MoveWithPatience(string from, string to)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                Directory.Move(from, to);
+                return;
+            }
+            catch (Exception ex) when (attempt < 4 && ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(150 * (attempt + 1));
+            }
+        }
     }
 
     public void DeleteGuide(VaultGuide guide)

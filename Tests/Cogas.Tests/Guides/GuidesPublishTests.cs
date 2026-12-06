@@ -26,6 +26,7 @@ public class GuidesPublishTests : IDisposable
     {
         public readonly List<string> Asked = new();
         public readonly List<byte[]> Uploads = new();
+        public Func<HttpRequestMessage, Task<HttpResponseMessage?>?>? Hold;
         public Func<HttpRequestMessage, HttpResponseMessage?>? Instead;
         public int Latest;
         public byte[]? Package;
@@ -34,6 +35,7 @@ public class GuidesPublishTests : IDisposable
         {
             var path = request.RequestUri!.AbsolutePath;
             Asked.Add(request.Method + " " + path);
+            if (Hold?.Invoke(request) is { } held && await held is { } late) return late;
             if (Instead?.Invoke(request) is { } other) return other;
             if (request.Method == HttpMethod.Post && path == "/api/v1/guides")
             {
@@ -287,6 +289,104 @@ public class GuidesPublishTests : IDisposable
         Assert.True(vm.IsReading);
         Assert.Equal(guide.Id, vm.Guide!.Id);
         Assert.Equal("On the site", vm.PublishButtonText);
+    }
+
+    /// <summary>Holds the upload open until the test lets it finish, as a slow connection would.</summary>
+    TaskCompletionSource<HttpResponseMessage?> HoldUploads()
+    {
+        var gate = new TaskCompletionSource<HttpResponseMessage?>();
+        _site.Hold = r => r.Method == HttpMethod.Post && r.RequestUri!.AbsolutePath == "/api/v1/guides" ? gate.Task : null;
+        return gate;
+    }
+
+    [Fact]
+    public async Task ComingBackToTheWindowDuringAnUploadDoesNotLoseThePublish()
+    {
+        var guide = Seed();
+        SignIn();
+        var vm = Reading(guide);
+        var gate = HoldUploads();
+
+        var publishing = vm.PublishAsync();
+        Assert.True(vm.IsPublishing);
+        vm.ReloadIfChanged(); // what the window does when it comes back to the front
+        vm.Reload();
+        gate.SetResult(null);
+        await publishing;
+
+        Assert.True(vm.IsPublished);
+        Assert.Equal("On the site", vm.PublishButtonText);
+
+        // An edit afterwards keeps the record of the publish.
+        vm.EditCommand.Execute().Subscribe();
+        vm.EntryBody = "Both at once, edited after publishing.";
+        vm.DoneCommand.Execute().Subscribe();
+        Assert.Equal(1, OnDisk(guide).Origin!.PublishedRevision);
+        Assert.Equal(2, OnDisk(guide).Revision);
+    }
+
+    [Fact]
+    public async Task AGuideCannotBeEditedWhileItIsBeingSent()
+    {
+        var guide = Seed();
+        SignIn();
+        var vm = Reading(guide);
+        var gate = HoldUploads();
+
+        var publishing = vm.PublishAsync();
+        vm.EditCommand.Execute().Subscribe();
+        Assert.False(vm.IsEditing);
+
+        gate.SetResult(Site.Error(HttpStatusCode.UnprocessableEntity, "markdown", "Refused."));
+        await publishing;
+        vm.EditCommand.Execute().Subscribe();
+        Assert.True(vm.IsEditing);
+    }
+
+    [Fact]
+    public async Task ACopyWithNoRecordOfBeingPublishedCanStillTakeTheSitesRevision()
+    {
+        var guide = Seed();
+        SignIn();
+        var vm = Reading(guide);
+        await vm.PublishAsync();
+        _site.Package = GuidePackage.Build(WithGame(OnDisk(guide)));
+
+        // The record is lost (the answer to an upload never arrived, or the file was restored from a backup).
+        var copy = OnDisk(guide);
+        copy.Origin = null;
+        Vault.SaveGuide(copy, touch: false);
+        _site.Instead = r => r.Method == HttpMethod.Post && r.RequestUri!.AbsolutePath == "/api/v1/guides"
+            ? Site.Error(HttpStatusCode.Conflict, "behind", "This guide is at revision 1 on the site.", "{\"latest\":1}")
+            : null;
+        var fresh = Reading(guide);
+        await fresh.PublishAsync();
+
+        Assert.True(fresh.HasNewerRevision);
+        Assert.Contains("revision 1", fresh.NewerRevisionText);
+        await fresh.GetSiteRevisionAsync();
+
+        Assert.Equal(1, OnDisk(guide).Origin!.PublishedRevision);
+        Assert.False(fresh.HasNewerRevision);
+        Assert.Equal("On the site", fresh.PublishButtonText);
+    }
+
+    [Fact]
+    public void AGuideFileThatListsOnePictureTwiceIsAProblemNotACrash()
+    {
+        var guide = Seed();
+        var file = Path.Combine(guide.Folder, "guide.piml");
+        var item = "  > (item)\n    (id) {0}\n    (kind) image\n    (file) media/a.webp\n    (mime) image/webp\n    (width) 10\n    (height) 10\n    (bytes) 4\n    (sha256) 00\n";
+        var text = File.ReadAllText(file);
+        Assert.Contains("(media) nil", text);
+        File.WriteAllText(file, text.Replace("(media) nil", "(media)\n" + string.Format(item, "m1") + string.Format(item, "m2")));
+        SignIn();
+
+        var vm = Reading(guide);
+        vm.OpenPublishCommand.Execute().Subscribe();
+
+        Assert.Equal(2, vm.Guide!.Media.Count);
+        Assert.Contains(vm.PublishProblems, p => p.Contains("media/a.webp") && p.Contains("twice"));
     }
 
     VaultGuide WithGame(VaultGuide guide)
