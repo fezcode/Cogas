@@ -37,6 +37,18 @@ public partial class App : Application
             // its view from the view model, so an empty one keeps LibraryView's XAML
             // — the largest file in the project — off the pre-window path; it is
             // parsed later, while the startup overlay is up.
+            // The one disk read allowed before the window: a small file holding
+            // the saved look, so a glass or acrylic theme is worn from the first
+            // frame instead of flashing the built-in one.
+            StartupTrace.Time("Appearance file", () =>
+            {
+                if (AppearanceFile.Read(AppearanceFile.DefaultPath) is not { } saved) return;
+                GlassTheme.Set(GlassAppearance.Load(saved));
+                FinderTheme.Set(FinderAppearance.Load(saved));
+                ThemeManager.ApplyTheme(ThemeCatalog.FindTheme(Program.Options.Theme ?? saved("theme")));
+                ThemeManager.ApplyFont(ThemeCatalog.FindFont(saved("font")));
+            });
+
             var window = new MainWindow();
             window.ShowStartupStatus(status);
             desktop.MainWindow = window;
@@ -79,6 +91,10 @@ public partial class App : Application
                     Program.Options.Theme ?? services.Settings.Theme));
                 ThemeManager.ApplyFont(ThemeCatalog.FindFont(services.Settings.Font));
             });
+            // Kept in step with the database, so the next start can dress the
+            // window before the database is open.
+            _ = Task.Run(() => AppearanceFile.Write(
+                Path.Combine(services.DataDir, AppearanceFile.FileName), services.Settings.Get));
 
             status.Begin("Preparing the interface");
             await YieldFrame();

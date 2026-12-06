@@ -662,6 +662,7 @@ public sealed class SettingsViewModel : ViewModelBase
         _savedGlass = _glass.Clone();
         _finder.Save(_services.Settings.Set);
         _savedFinder = _finder.Clone();
+        AppearanceFile.Write(Path.Combine(_services.DataDir, AppearanceFile.FileName), _services.Settings.Get);
 
         _savedItadKey = _services.Settings.ItadKey ?? "";
         _savedRawgKey = _services.Settings.RawgKey ?? "";
