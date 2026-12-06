@@ -79,7 +79,7 @@
       <Setter Property="BorderBrush" Value="Transparent"/>
     </Style>
     <Style Selector="ListBox.swatches ListBoxItem:selected Border.swatchRing">
-      <Setter Property="BorderBrush" Value="White"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Text}"/>
     </Style>
   </UserControl.Styles>
 
@@ -284,6 +284,89 @@
               </Grid>
               <TextBlock Text="How strongly the tint colours the glass." FontSize="12" Classes="dim" Margin="0,3,0,0"/>
               <Slider Minimum="0" Maximum="100" Value="{Binding GlassColorLevel}"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- CARD 0.3: BINDER APPEARANCE (only while that theme is worn) -->
+        <Border Classes="card" IsVisible="{Binding IsFinderSelected}">
+          <StackPanel Spacing="14">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="2">
+                <TextBlock Text="BINDER APPEARANCE" Classes="eyebrow"/>
+                <TextBlock Text="Theme, accent and transparency" Classes="h3"/>
+                <TextBlock Text="Changes show as you go." FontSize="12" Classes="muted"/>
+              </StackPanel>
+              <Button Grid.Column="1" Classes="Modern" Content="Reset" VerticalAlignment="Top"
+                      Command="{Binding ResetFinderCommand}"/>
+            </Grid>
+
+            <StackPanel Spacing="8">
+              <TextBlock Text="THEME" Classes="eyebrow"/>
+              <Border Classes="segmentTrack" HorizontalAlignment="Left">
+                <ListBox Classes="segments" ItemsSource="{Binding FinderThemes}"
+                         SelectedItem="{Binding FinderThemeChoice}">
+                  <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Orientation="Horizontal" Spacing="2"/>
+                    </ItemsPanelTemplate>
+                  </ListBox.ItemsPanel>
+                </ListBox>
+              </Border>
+            </StackPanel>
+
+            <StackPanel Spacing="8">
+              <TextBlock Text="ACCENT" Classes="eyebrow"/>
+              <ListBox Classes="swatches" ItemsSource="{Binding FinderAccents}"
+                       SelectedItem="{Binding SelectedFinderAccent}">
+                <ListBox.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal"/>
+                  </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:GlassTintOption">
+                    <Border Classes="swatchRing" Width="30" Height="30" CornerRadius="15"
+                            BorderThickness="2" Padding="3" ToolTip.Tip="{Binding Name}">
+                      <Ellipse Fill="{Binding Brush}" Stroke="#40808080" StrokeThickness="1"/>
+                    </Border>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </StackPanel>
+
+            <StackPanel Width="480" HorizontalAlignment="Left" IsEnabled="{Binding FinderTransparencyEnabled}">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="WINDOW TRANSPARENCY" Classes="eyebrow"/>
+                <TextBlock Grid.Column="1" Text="{Binding FinderWindowTransparencyText}" FontSize="12"
+                           FontWeight="SemiBold" Classes="cyan"/>
+              </Grid>
+              <Slider Minimum="0" Maximum="100" Value="{Binding FinderWindowTransparency}"/>
+            </StackPanel>
+
+            <StackPanel Width="480" HorizontalAlignment="Left" IsEnabled="{Binding FinderTransparencyEnabled}">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="SIDEBAR TRANSPARENCY" Classes="eyebrow"/>
+                <TextBlock Grid.Column="1" Text="{Binding FinderSidebarTransparencyText}" FontSize="12"
+                           FontWeight="SemiBold" Classes="cyan"/>
+              </Grid>
+              <Slider Minimum="0" Maximum="100" Value="{Binding FinderSidebarTransparency}"/>
+            </StackPanel>
+
+            <CheckBox Content="Reduce transparency" IsChecked="{Binding FinderReduceTransparency}"/>
+
+            <StackPanel Spacing="8">
+              <TextBlock Text="WINDOW BUTTONS" Classes="eyebrow"/>
+              <Border Classes="segmentTrack" HorizontalAlignment="Left">
+                <ListBox Classes="segments" ItemsSource="{Binding FinderButtonPlacements}"
+                         SelectedItem="{Binding FinderWindowButtons}">
+                  <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Orientation="Horizontal" Spacing="2"/>
+                    </ItemsPanelTemplate>
+                  </ListBox.ItemsPanel>
+                </ListBox>
+              </Border>
             </StackPanel>
           </StackPanel>
         </Border>

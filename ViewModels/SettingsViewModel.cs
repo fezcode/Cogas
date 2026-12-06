@@ -90,6 +90,7 @@ public sealed class SettingsViewModel : ViewModelBase
                 ThemeManager.ApplyTheme(value);
             }
             this.RaisePropertyChanged(nameof(IsGlassSelected));
+            this.RaisePropertyChanged(nameof(IsFinderSelected));
             UpdateDirtyState();
         }
     }
@@ -194,6 +195,99 @@ public sealed class SettingsViewModel : ViewModelBase
         finally
         {
             _glassSyncing = false;
+        }
+    }
+
+    // ---- Binder appearance ---------------------------------------------------
+    // Binder's own preferences: theme, accent, the two transparencies, reduce
+    // transparency, and where the window buttons go. Same rule as the glass:
+    // live as they move, written on Save, put back on Discard.
+
+    FinderAppearance _finder;
+    FinderAppearance _savedFinder;
+    bool _finderSyncing;
+
+    public bool IsFinderSelected => ChromeHost.Current == ChromeStyle.Finder;
+
+    public IReadOnlyList<FinderThemeChoice> FinderThemes { get; } = Enum.GetValues<FinderThemeChoice>();
+    public IReadOnlyList<WindowButtonsPlacement> FinderButtonPlacements { get; } = Enum.GetValues<WindowButtonsPlacement>();
+
+    public IReadOnlyList<GlassTintOption> FinderAccents { get; } =
+        FinderPalette.Accents.Select(p => new GlassTintOption(p.Name, p.Color)).ToList();
+
+    public FinderThemeChoice FinderThemeChoice
+    {
+        get => _finder.Theme;
+        set { if (value != _finder.Theme) ChangeFinder(a => a.Theme = value); }
+    }
+
+    public GlassTintOption? SelectedFinderAccent
+    {
+        get => FinderAccents.FirstOrDefault(t => t.Color == _finder.AccentColor);
+        set
+        {
+            if (value == null || _finderSyncing || value.Color == _finder.AccentColor) return;
+            ChangeFinder(a => a.Accent = $"#{value.Color.R:X2}{value.Color.G:X2}{value.Color.B:X2}");
+        }
+    }
+
+    public double FinderWindowTransparency
+    {
+        get => Math.Round(_finder.WindowTransparency * 100);
+        set { if (Math.Round(value) != FinderWindowTransparency) ChangeFinder(a => a.WindowTransparency = Math.Round(value) / 100); }
+    }
+
+    public double FinderSidebarTransparency
+    {
+        get => Math.Round(_finder.SidebarTransparency * 100);
+        set { if (Math.Round(value) != FinderSidebarTransparency) ChangeFinder(a => a.SidebarTransparency = Math.Round(value) / 100); }
+    }
+
+    public bool FinderReduceTransparency
+    {
+        get => _finder.ReduceTransparency;
+        set { if (value != _finder.ReduceTransparency) ChangeFinder(a => a.ReduceTransparency = value); }
+    }
+
+    public WindowButtonsPlacement FinderWindowButtons
+    {
+        get => _finder.WindowButtons;
+        set { if (value != _finder.WindowButtons) ChangeFinder(a => a.WindowButtons = value); }
+    }
+
+    public string FinderWindowTransparencyText => $"{FinderWindowTransparency:0}%";
+    public string FinderSidebarTransparencyText => $"{FinderSidebarTransparency:0}%";
+    public bool FinderTransparencyEnabled => !_finder.ReduceTransparency;
+
+    public ReactiveCommand<Unit, Unit> ResetFinderCommand { get; }
+
+    void ChangeFinder(Action<FinderAppearance> change)
+    {
+        change(_finder);
+        _finder = _finder.Normalised();
+        FinderTheme.Apply(_finder);
+        RaiseFinder();
+        UpdateDirtyState();
+    }
+
+    void RaiseFinder()
+    {
+        _finderSyncing = true;
+        try
+        {
+            foreach (var name in new[]
+                     {
+                         nameof(FinderThemeChoice), nameof(SelectedFinderAccent),
+                         nameof(FinderWindowTransparency), nameof(FinderSidebarTransparency),
+                         nameof(FinderReduceTransparency), nameof(FinderWindowButtons),
+                         nameof(FinderWindowTransparencyText), nameof(FinderSidebarTransparencyText),
+                         nameof(FinderTransparencyEnabled),
+                     })
+                this.RaisePropertyChanged(name);
+        }
+        finally
+        {
+            _finderSyncing = false;
         }
     }
 
@@ -374,6 +468,8 @@ public sealed class SettingsViewModel : ViewModelBase
         _savedThemeKey = services.Settings.Theme;
         _savedFontKey = services.Settings.Font;
         _savedGlass = GlassAppearance.Load(services.Settings.Get);
+        _savedFinder = FinderAppearance.Load(services.Settings.Get);
+        _finder = _savedFinder.Clone();
         _glass = _savedGlass.Clone();
 
         _itadKey = _savedItadKey;
@@ -396,6 +492,11 @@ public sealed class SettingsViewModel : ViewModelBase
         // has any content to repaint; Save and Revert apply their own.
 
         SaveCommand = ReactiveCommand.Create(Save);
+        ResetFinderCommand = ReactiveCommand.Create(() =>
+        {
+            _finder = new FinderAppearance();
+            ChangeFinder(_ => { });
+        });
         ResetGlassCommand = ReactiveCommand.Create(() =>
         {
             _glass = new GlassAppearance();
@@ -544,7 +645,8 @@ public sealed class SettingsViewModel : ViewModelBase
                   (SelectedCountry?.Code ?? "") != _savedCountryCode ||
                   (SelectedTheme?.Key ?? "") != _savedThemeKey ||
                   (SelectedFont?.Key ?? "") != _savedFontKey ||
-                  !_glass.Same(_savedGlass);
+                  !_glass.Same(_savedGlass) ||
+                  !_finder.Same(_savedFinder);
     }
 
     public void Save()
@@ -558,6 +660,8 @@ public sealed class SettingsViewModel : ViewModelBase
         _services.Settings.Font = SelectedFont?.Key ?? "neo-grotesque";
         _glass.Save(_services.Settings.Set);
         _savedGlass = _glass.Clone();
+        _finder.Save(_services.Settings.Set);
+        _savedFinder = _finder.Clone();
 
         _savedItadKey = _services.Settings.ItadKey ?? "";
         _savedRawgKey = _services.Settings.RawgKey ?? "";
@@ -585,6 +689,9 @@ public sealed class SettingsViewModel : ViewModelBase
         _glass = _savedGlass.Clone();
         GlassTheme.Set(_glass);
         RaiseGlass();
+        _finder = _savedFinder.Clone();
+        FinderTheme.Set(_finder);
+        RaiseFinder();
         SelectedTheme = ThemeCatalog.FindTheme(_savedThemeKey);
         SelectedFont = ThemeCatalog.FindFont(_savedFontKey);
 
