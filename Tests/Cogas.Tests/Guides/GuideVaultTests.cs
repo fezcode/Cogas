@@ -288,6 +288,33 @@ public class GuideVaultTests : IDisposable
     }
 
     [Fact]
+    public void SavingAGuideWhoseFolderIsGoneDoesNotBringItBack()
+    {
+        var vault = NewVault();
+        var guide = WriteSample(vault);
+        Directory.Delete(guide.Folder, true);
+
+        Assert.ThrowsAny<IOException>(() => vault.WriteEntry(guide, guide.Entries[0], "typed after the delete"));
+        Assert.ThrowsAny<IOException>(() => vault.SaveGuide(guide));
+        Assert.ThrowsAny<IOException>(() => vault.AddMedia(guide, Picture(), null, "paste"));
+        Assert.False(Directory.Exists(guide.Folder));
+    }
+
+    [Theory]
+    [InlineData("-0")]
+    [InlineData("-0.0")]
+    [InlineData("007")]
+    public void ATitleThatLooksLikeANumberStaysAsWritten(string title)
+    {
+        var vault = NewVault();
+        var guide = WriteSample(vault);
+        guide.Title = title;
+        vault.SaveGuide(guide);
+
+        Assert.Equal(title, vault.Scan().Guides.Single().Title);
+    }
+
+    [Fact]
     public void TheSamePictureAddedTwiceIsStoredOnce()
     {
         var vault = NewVault();

@@ -370,13 +370,22 @@ public sealed partial class GuidesViewModel : ViewModelBase
     {
         var keys = game.Stores.Select(s => s.Key).ToHashSet(StringComparer.Ordinal);
         return _libraryItems().FirstOrDefault(i =>
-            i.Entries.Any(e => keys.Contains(StoreKeys.Of(e.Source) + ":" + e.SourceId)) ||
+            StoreKeysOf(i).Any(keys.Contains) ||
             _services.GameIds.Known(i) == game.Id);
     }
 
+    /// <summary>
+    /// The store listings that say which game this is. A custom game's number only means
+    /// something in the library that gave it, so it never ties a game to a vault folder:
+    /// a vault from another computer would otherwise claim an unrelated game.
+    /// </summary>
+    static IEnumerable<string> StoreKeysOf(LibraryItem item) => item.Entries
+        .Where(e => e.Source != GameSource.Custom)
+        .Select(e => StoreKeys.Of(e.Source) + ":" + e.SourceId);
+
     VaultGame? GameFor(LibraryItem item)
     {
-        var keys = item.Entries.Select(e => StoreKeys.Of(e.Source) + ":" + e.SourceId).ToHashSet(StringComparer.Ordinal);
+        var keys = StoreKeysOf(item).ToHashSet(StringComparer.Ordinal);
         var known = _services.GameIds.Known(item);
         return _snapshot.Games.FirstOrDefault(g => known != null && g.Id == known)
                ?? _snapshot.Games.FirstOrDefault(g => g.Stores.Any(s => keys.Contains(s.Key)));

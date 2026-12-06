@@ -277,8 +277,16 @@ public partial class GuidesView : UserControl
     async Task AddPictureAsync(byte[] bytes, string source)
     {
         if (Vm is not { } vm) return;
-        var markdown = await vm.AddImageAsync(bytes, source);
-        if (markdown != null) InsertPicture(markdown);
+        try
+        {
+            var markdown = await vm.AddImageAsync(bytes, source);
+            if (markdown != null) InsertPicture(markdown);
+        }
+        catch (Exception ex)
+        {
+            // Nothing awaits this from a key press or a drop, so a failure is said here or nowhere.
+            vm.EditorMessage = "The picture could not be added: " + ex.Message;
+        }
     }
 
     async void OnPickImage(object? sender, RoutedEventArgs e)

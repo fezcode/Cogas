@@ -177,6 +177,21 @@ public class GuidesViewModelTests : IDisposable
         Assert.Contains(nameof(GuidesViewModel.CanFixGame), raised);
     }
 
+    [Fact]
+    public void ACustomGameNumberFromSomeoneElsesVaultIsNotTakenForOurOwnCustomGame()
+    {
+        Seed();
+        var theirs = Vault.EnsureGame(GameId.Parse("wd:Q22442597")!, "Hollow Knight",
+            new[] { new StoreListing("custom", "7", "Hollow Knight") });
+        var ours = Item("My own launcher entry", (GameSource.Custom, "7", true));
+        _library.Add(ours);
+
+        var vm = NewVm();
+
+        Assert.Null(vm.ItemFor(theirs));
+        Assert.DoesNotContain(vm.Games, g => g.Title == "Hollow Knight" && g.Item == ours);
+    }
+
     GuideVault Vault => GuideVault.Open(Path.Combine(_root, "docs", "CogasGuidesVault"), Trash);
 
     static LibraryItem Item(string title, params (GameSource Source, string Id, bool Installed)[] entries) => new()

@@ -52,6 +52,8 @@ public sealed class MarkdownView : StackPanel
 
     readonly Dictionary<string, Control> _anchors = new(StringComparer.Ordinal);
     readonly Dictionary<TextBlock, List<MarkdownLink>> _links = new();
+    // Colour bindings on runs; released when the text is drawn again so old runs can be collected.
+    readonly List<IDisposable> _runBindings = new();
     Dictionary<string, int> _anchorCounts = new(StringComparer.Ordinal);
 
     public MarkdownView() => Classes.Add("md");
@@ -109,6 +111,8 @@ public sealed class MarkdownView : StackPanel
         Children.Clear();
         _anchors.Clear();
         _links.Clear();
+        foreach (var binding in _runBindings) binding.Dispose();
+        _runBindings.Clear();
         _anchorCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         if (string.IsNullOrWhiteSpace(Markdown)) return;
         RenderBlocks(GuideMarkdown.Parse(Markdown), this);
@@ -233,12 +237,12 @@ public sealed class MarkdownView : StackPanel
             if (target != null)
             {
                 run.TextDecorations = TextDecorations.Underline;
-                run.Bind(TextElement.ForegroundProperty, this.GetResourceObservable("Cyan"));
+                _runBindings.Add(run.Bind(TextElement.ForegroundProperty, this.GetResourceObservable("Cyan")));
             }
             else
             {
                 run.TextDecorations = TextDecorations.Strikethrough;
-                run.Bind(TextElement.ForegroundProperty, this.GetResourceObservable("Dim"));
+                _runBindings.Add(run.Bind(TextElement.ForegroundProperty, this.GetResourceObservable("Dim")));
             }
             if (!_links.TryGetValue(block, out var list))
             {
@@ -269,7 +273,7 @@ public sealed class MarkdownView : StackPanel
                     break;
                 case CodeInline code:
                     var run = new Run(code.Content) { FontFamily = Mono };
-                    run.Bind(TextElement.BackgroundProperty, this.GetResourceObservable("SurfaceHover"));
+                    _runBindings.Add(run.Bind(TextElement.BackgroundProperty, this.GetResourceObservable("SurfaceHover")));
                     Add(run);
                     break;
                 case LineBreakInline br:

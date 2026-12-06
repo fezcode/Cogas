@@ -516,6 +516,7 @@ public sealed partial class GuideVault
     /// </summary>
     public void SaveGuide(VaultGuide guide, bool touch = true)
     {
+        RequireFolder(guide);
         if (touch) guide.Updated = Now();
         var path = Path.Combine(guide.Folder, "guide.piml");
         var old = File.Exists(path) ? PimlDocument.Parse(GuideFiles.ReadText(path)) : null;
@@ -661,7 +662,8 @@ public sealed partial class GuideVault
     static PimlNode Scalar(string text)
     {
         if (WholeNumber().IsMatch(text) &&
-            long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n))
+            long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n) &&
+            n.ToString(CultureInfo.InvariantCulture) == text) // "-0" is not the number 0
             return new PimlInteger(n);
         if (Decimal().IsMatch(text) &&
             double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) &&
@@ -682,6 +684,7 @@ public sealed partial class GuideVault
     /// </summary>
     public void WriteEntry(VaultGuide guide, GuideEntry entry, string markdown)
     {
+        RequireFolder(guide);
         var path = EntryPath(guide, entry);
         if (path == null)
         {
@@ -706,8 +709,19 @@ public sealed partial class GuideVault
     [GeneratedRegex(@"^entries/(\d{1,6})-")]
     private static partial Regex EntryNumber();
 
+    /// <summary>
+    /// A guide whose folder was deleted or moved while it was open is not quietly
+    /// written back: the editor keeps the text and says the save failed.
+    /// </summary>
+    static void RequireFolder(VaultGuide guide)
+    {
+        if (!Directory.Exists(guide.Folder))
+            throw new DirectoryNotFoundException($"The folder of \"{guide.Title}\" is no longer there.");
+    }
+
     public MediaItem AddMedia(VaultGuide guide, ProcessedImage image, string? alt, string? source)
     {
+        RequireFolder(guide);
         var relative = "media/" + image.FileName;
         var full = Path.Combine(guide.Folder, "media", image.FileName);
         if (!File.Exists(full)) GuideFiles.WriteAtomic(full, image.Bytes);

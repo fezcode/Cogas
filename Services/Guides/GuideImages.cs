@@ -58,6 +58,9 @@ public static class GuideImages
             if (data.Size > profile.MaxFileBytes) continue;
 
             var bytes = data.ToArray();
+            // What goes into a guide is checked the way the site will check it, not assumed.
+            if (!(format == GuideImageFormat.Jpeg ? IsCleanJpeg(bytes) : IsCleanWebp(bytes)))
+                throw new ImageRefusedException("This picture could not be saved without extra data in it, so it was not added.");
             return new ProcessedImage(bytes,
                 format == GuideImageFormat.Jpeg ? "image/jpeg" : "image/webp",
                 format == GuideImageFormat.Jpeg ? ".jpg" : ".webp",
