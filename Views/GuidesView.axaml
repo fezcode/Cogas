@@ -840,7 +840,7 @@
     <!-- ========================================================= -->
     <!-- A PICTURE, LARGE                                           -->
     <!-- ========================================================= -->
-    <Border IsVisible="{Binding HasLightbox}" Background="#D9000000" PointerPressed="OnLightboxPressed" Cursor="Hand">
+    <Border IsVisible="{Binding HasLightbox}" Background="{DynamicResource PictureScrim}" PointerPressed="OnLightboxPressed" Cursor="Hand">
       <Grid Margin="36">
         <Image x:Name="LightboxImage" Stretch="Uniform" StretchDirection="DownOnly"/>
         <Button Classes="Icon" HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding CloseLightboxCommand}"

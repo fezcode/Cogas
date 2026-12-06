@@ -433,6 +433,11 @@ public sealed partial class GuidesViewModel : ViewModelBase
         _selectedGame = Games.FirstOrDefault(g => g.Key == selected);
         this.RaisePropertyChanged(nameof(SelectedGame));
         this.RaisePropertyChanged(nameof(HasGame));
+        this.RaisePropertyChanged(nameof(GameIdText));
+        this.RaisePropertyChanged(nameof(GameStoresText));
+        this.RaisePropertyChanged(nameof(GameIsLocal));
+        this.RaisePropertyChanged(nameof(CanFixGame));
+        this.RaisePropertyChanged(nameof(GameWikidataUrl));
         this.RaisePropertyChanged(nameof(HasNoGames));
         RefreshGuideRows();
     }
@@ -565,6 +570,8 @@ public sealed partial class GuidesViewModel : ViewModelBase
                 if (item == null) return;
                 // Only now, when a guide is first written for it, is the game looked up.
                 var id = await _services.GameIds.ResolveAsync(item);
+                // The lookup can take seconds; whatever was opened for editing meanwhile is saved first.
+                if (IsEditing && !FinishEditing()) return;
                 game = _vault.EnsureGame(id, item.Title, PlayedOnPicker.Listings(item));
             }
             else if (item != null)

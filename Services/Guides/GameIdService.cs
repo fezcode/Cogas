@@ -24,12 +24,25 @@ public sealed class GameIdService
     }
 
     /// <summary>The id already on record for any of this game's listings; a Wikidata id wins over a local one.</summary>
+    // The Guides page asks about every library game each time its list is rebuilt, which
+    // is on every letter typed into its filter. Answers are kept; only this class writes them.
+    readonly Dictionary<string, (string GameId, DateTime ResolvedUtc)?> _rows = new(StringComparer.Ordinal);
+
+    (string GameId, DateTime ResolvedUtc)? Row(string entryKey)
+    {
+        lock (_rows)
+        {
+            if (!_rows.TryGetValue(entryKey, out var row)) _rows[entryKey] = row = _db.GameIdGet(entryKey);
+            return row;
+        }
+    }
+
     public GameId? Known(LibraryItem item)
     {
         GameId? local = null;
         foreach (var entry in item.Entries)
         {
-            if (_db.GameIdGet(entry.Key) is not { } row || GameId.Parse(row.GameId) is not { } id) continue;
+            if (Row(entry.Key) is not { } row || GameId.Parse(row.GameId) is not { } id) continue;
             if (!id.IsLocal) return id;
             local ??= id;
         }
@@ -60,7 +73,7 @@ public sealed class GameIdService
     /// </summary>
     public async Task<GameId?> RetryLocalAsync(LibraryItem item, CancellationToken ct = default)
     {
-        var rows = item.Entries.Select(e => _db.GameIdGet(e.Key)).Where(r => r != null).Select(r => r!.Value).ToList();
+        var rows = item.Entries.Select(e => Row(e.Key)).Where(r => r != null).Select(r => r!.Value).ToList();
         if (rows.Count == 0) return null;
         if (rows.Any(r => GameId.Parse(r.GameId) is { IsLocal: false })) return null;
         if (_now() - rows.Max(r => r.ResolvedUtc) < RetryAfter) return null;
@@ -109,11 +122,19 @@ public sealed class GameIdService
 
     void Remember(LibraryItem item, GameId id, DateTime when)
     {
-        foreach (var entry in item.Entries) _db.GameIdSet(entry.Key, id.Value, when);
+        foreach (var entry in item.Entries)
+        {
+            _db.GameIdSet(entry.Key, id.Value, when);
+            lock (_rows) _rows[entry.Key] = (id.Value, when);
+        }
     }
 
     public void Forget(LibraryItem item)
     {
-        foreach (var entry in item.Entries) _db.GameIdRemove(entry.Key);
+        foreach (var entry in item.Entries)
+        {
+            _db.GameIdRemove(entry.Key);
+            lock (_rows) _rows[entry.Key] = null;
+        }
     }
 }

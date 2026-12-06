@@ -129,6 +129,54 @@ public class GuidesViewModelTests : IDisposable
         Assert.Equal("Edited in another program.\n", vm.Sections[0].Markdown);
     }
 
+    sealed class SlowWikidata : IWikidataGames
+    {
+        public TaskCompletionSource<WikidataMatch> Answer { get; } = new();
+        public Task<WikidataMatch> ByStoreIdAsync(string property, string storeId, CancellationToken ct = default) => Answer.Task;
+        public Task<WikidataMatch> ByTitleAsync(string title, CancellationToken ct = default) => Answer.Task;
+    }
+
+    [Fact]
+    public async Task AGuideOpenedForEditingWhileANewOneIsLookedUpIsSavedAndTheNewOneOpens()
+    {
+        var (elysium, _, _) = Seed();
+        var slow = new SlowWikidata();
+        _services.GameIds = new GameIdService(_services.Db, slow);
+        var item = Item("Outer Wilds", (GameSource.Steam, "753640", true));
+        _library.Add(item);
+        var vm = NewVm();
+
+        var starting = vm.StartGuideForAsync(item); // waits on the lookup
+        vm.Go(new GuideLocation(elysium.Id, "e1"));
+        vm.EditCommand.Execute().Subscribe();
+        vm.EntryBody = "Written while the lookup was out.";
+        slow.Answer.SetResult(new WikidataMatch(LookupOutcome.Found, "Q54497595"));
+        await starting;
+
+        Assert.True(vm.IsEditing);
+        Assert.Equal("Untitled guide", vm.EditTitle);
+        Assert.Equal("Outer Wilds", vm.SelectedGame!.Title);
+        Assert.Equal("First entry", vm.EntryTitle);
+        var file = Path.Combine(elysium.Folder, elysium.Entries[0].File!.Replace('/', Path.DirectorySeparatorChar));
+        Assert.Equal("Written while the lookup was out.", File.ReadAllText(file));
+    }
+
+    [Fact]
+    public void ReadingTheVaultAgainRefreshesWhatIsShownAboutTheChosenGame()
+    {
+        Seed();
+        var vm = NewVm();
+        vm.SelectedGame = vm.Games.First(g => g.Title == "Hades");
+        var raised = new List<string?>();
+        vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        vm.Reload();
+
+        Assert.Contains(nameof(GuidesViewModel.GameIdText), raised);
+        Assert.Contains(nameof(GuidesViewModel.GameStoresText), raised);
+        Assert.Contains(nameof(GuidesViewModel.CanFixGame), raised);
+    }
+
     GuideVault Vault => GuideVault.Open(Path.Combine(_root, "docs", "CogasGuidesVault"), Trash);
 
     static LibraryItem Item(string title, params (GameSource Source, string Id, bool Installed)[] entries) => new()

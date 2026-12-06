@@ -111,6 +111,22 @@ public class GameIdTests : IDisposable
     }
 
     [Fact]
+    public void AKnownIdIsAnsweredFromMemoryNotFromTheDatabaseEachTime()
+    {
+        var item = Item(Entry(GameSource.Steam, "1145360"));
+        var service = Service();
+        service.Remember(item, GameId.Parse("wd:Q59756366")!);
+        Assert.Equal("wd:Q59756366", service.Known(item)!.Value);
+
+        _db.GameIdRemove(item.Entries[0].Key); // behind the service's back: it has no reason to look again
+
+        Assert.Equal("wd:Q59756366", service.Known(item)!.Value);
+        service.Forget(item);
+        Assert.Null(service.Known(item));
+        Assert.Null(Service().Known(item));
+    }
+
+    [Fact]
     public async Task ALocalGameIsRetriedAfterAWeekAndNotBefore()
     {
         var item = Item(Entry(GameSource.Steam, "1145360"));

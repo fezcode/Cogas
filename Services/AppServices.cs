@@ -27,7 +27,8 @@ public sealed class AppServices
     public LaunchOptionsService LaunchOptions { get; }
     public RunningGame Running { get; }
     public WikidataClient Wikidata { get; }
-    public GameIdService GameIds { get; }
+    /// <summary>Replaceable so a test can stand in for Wikidata.</summary>
+    public GameIdService GameIds { get; set; }
     public IReadOnlyList<IGameProvider> Providers { get; }
 
     /// <summary>Folder holding the SQLite database and the cover-art cache.</summary>

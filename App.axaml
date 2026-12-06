@@ -144,6 +144,8 @@
         <CornerRadius x:Key="RadiusRow">8</CornerRadius>
         <CornerRadius x:Key="RadiusTile">10</CornerRadius>
         <CornerRadius x:Key="RadiusCard">12</CornerRadius>
+        <!-- Behind a picture shown large: dark in every theme, as a picture needs. -->
+        <SolidColorBrush x:Key="PictureScrim" Color="#D9000000"/>
         <CornerRadius x:Key="RadiusHero">14</CornerRadius>
         <CornerRadius x:Key="RadiusFrame">16</CornerRadius>
         <CornerRadius x:Key="RadiusFrameTop">15,15,0,0</CornerRadius>
