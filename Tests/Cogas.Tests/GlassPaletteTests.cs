@@ -82,3 +82,92 @@ public class GlassPaletteTests
         Assert.True(glass.IsDark);
     }
 }
+
+public class GlassAppearanceStoreTests
+{
+    [Fact]
+    public void AnAppearanceSurvivesASaveAndReload()
+    {
+        var store = new Dictionary<string, string?>();
+        var a = new GlassAppearance
+        {
+            Material = BackdropMaterial.Acrylic, Tint = "#6CC3F2",
+            Glassiness = 0.25, Transparency = 0.8, ColorLevel = 0.1,
+        };
+
+        a.Save((k, v) => store[k] = v);
+        var b = GlassAppearance.Load(k => store.TryGetValue(k, out var v) ? v : null);
+
+        Assert.Equal(BackdropMaterial.Acrylic, b.Material);
+        Assert.Equal("#6CC3F2", b.Tint);
+        Assert.Equal(0.25, b.Glassiness);
+        Assert.Equal(0.8, b.Transparency);
+        Assert.Equal(0.1, b.ColorLevel);
+        Assert.Equal(new[]
+        {
+            "glass_color_level", "glass_glassiness", "glass_material", "glass_tint", "glass_transparency",
+        }, store.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray());
+    }
+
+    [Fact]
+    public void NothingSavedGivesAteliersDefaults()
+    {
+        var a = GlassAppearance.Load(_ => null);
+
+        Assert.Equal(BackdropMaterial.Mica, a.Material);
+        Assert.Equal(0.6, a.Glassiness);
+        Assert.Equal(0.55, a.Transparency);
+        Assert.Equal(0.5, a.ColorLevel);
+        Assert.Equal("#8B6CF0", a.Tint);
+    }
+
+    [Fact]
+    public void GarbageIsClampedNotTrusted()
+    {
+        var a = GlassAppearance.Load(k => k switch
+        {
+            "glass_material" => "Plasma",
+            "glass_glassiness" => "900",
+            "glass_transparency" => "abc",
+            "glass_tint" => "zzz",
+            _ => null,
+        });
+
+        Assert.Equal(BackdropMaterial.Mica, a.Material);
+        Assert.Equal(1, a.Glassiness);
+        Assert.Equal(0.55, a.Transparency);
+        Assert.Equal("#8B6CF0", a.Tint);
+    }
+
+    [Fact]
+    public void NumbersAreWrittenTheSameInEveryLocale()
+    {
+        var store = new Dictionary<string, string?>();
+        var was = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+        try { new GlassAppearance { Glassiness = 0.25 }.Save((k, v) => store[k] = v); }
+        finally { System.Globalization.CultureInfo.CurrentCulture = was; }
+
+        Assert.Equal("0.25", store["glass_glassiness"]);
+    }
+
+    [Fact]
+    public void TurningTheHueKeepsAColourfulTintsStrength()
+    {
+        var turned = GlassPalette.WithHue(Color.Parse("#8B6CF0"), 200).ToHsv();
+        var before = Color.Parse("#8B6CF0").ToHsv();
+
+        Assert.Equal(200, turned.H, 0);
+        Assert.Equal(before.S, turned.S, 2);
+        Assert.Equal(before.V, turned.V, 2);
+    }
+
+    [Fact]
+    public void AGreyTintIsGivenColourToTurn()
+    {
+        var turned = GlassPalette.WithHue(Color.Parse("#404040"), 120).ToHsv();
+
+        Assert.Equal(0.55, turned.S, 2);
+        Assert.Equal(0.94, turned.V, 2);
+    }
+}

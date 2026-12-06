@@ -89,7 +89,111 @@ public sealed class SettingsViewModel : ViewModelBase
             {
                 ThemeManager.ApplyTheme(value);
             }
+            this.RaisePropertyChanged(nameof(IsGlassSelected));
             UpdateDirtyState();
+        }
+    }
+
+    // ---- Atelier Glass appearance -------------------------------------------
+    // The same five controls as Atelier's Appearance dialog. Each applies as it
+    // moves, so the window itself is the preview; Save writes them, Discard
+    // puts the saved ones back.
+
+    GlassAppearance _glass;
+    GlassAppearance _savedGlass;
+    bool _glassSyncing;
+
+    // What is worn, not what is selected: the two differ only under --theme, and
+    // the controls act on the glass that is on screen.
+    public bool IsGlassSelected => ChromeHost.Current == ChromeStyle.Glass;
+
+    public IReadOnlyList<BackdropMaterial> GlassMaterials { get; } = Enum.GetValues<BackdropMaterial>();
+
+    public IReadOnlyList<GlassTintOption> GlassTints { get; } =
+        GlassPalette.Presets.Select(p => new GlassTintOption(p.Name, p.Color)).ToList();
+
+    public BackdropMaterial GlassMaterial
+    {
+        get => _glass.Material;
+        set { if (value != _glass.Material) ChangeGlass(a => a.Material = value); }
+    }
+
+    /// <summary>The preset the tint matches, or none once the hue has been turned by hand.</summary>
+    public GlassTintOption? SelectedGlassTint
+    {
+        get => GlassTints.FirstOrDefault(t => t.Color == _glass.TintColor);
+        set
+        {
+            if (value == null || _glassSyncing || value.Color == _glass.TintColor) return;
+            ChangeGlass(a => a.Tint = value.Color.ToString());
+        }
+    }
+
+    public double GlassHue
+    {
+        get => _glass.TintColor.ToHsv().H;
+        set
+        {
+            if (_glassSyncing || Math.Abs(value - GlassHue) < 0.5) return;
+            ChangeGlass(a => a.Tint = GlassPalette.WithHue(a.TintColor, value).ToString());
+        }
+    }
+
+    public double GlassGlassiness
+    {
+        get => Math.Round(_glass.Glassiness * 100);
+        set { if (Math.Round(value) != GlassGlassiness) ChangeGlass(a => a.Glassiness = Math.Round(value) / 100); }
+    }
+
+    public double GlassTransparency
+    {
+        get => Math.Round(_glass.Transparency * 100);
+        set { if (Math.Round(value) != GlassTransparency) ChangeGlass(a => a.Transparency = Math.Round(value) / 100); }
+    }
+
+    public double GlassColorLevel
+    {
+        get => Math.Round(_glass.ColorLevel * 100);
+        set { if (Math.Round(value) != GlassColorLevel) ChangeGlass(a => a.ColorLevel = Math.Round(value) / 100); }
+    }
+
+    public string GlassGlassinessText => $"{GlassGlassiness:0}%";
+    public string GlassTransparencyText => $"{GlassTransparency:0}%";
+    public string GlassColorLevelText => $"{GlassColorLevel:0}%";
+
+    /// <summary>Transparency means nothing on a solid backdrop.</summary>
+    public bool GlassTransparencyEnabled => _glass.Material != BackdropMaterial.Solid;
+
+    public ReactiveCommand<Unit, Unit> ResetGlassCommand { get; }
+
+    void ChangeGlass(Action<GlassAppearance> change)
+    {
+        change(_glass);
+        _glass = _glass.Normalised();
+        GlassTheme.Apply(_glass);
+        RaiseGlass();
+        UpdateDirtyState();
+    }
+
+    void RaiseGlass()
+    {
+        // The controls answer a raise by writing their value back; that echo is
+        // not a change.
+        _glassSyncing = true;
+        try
+        {
+            foreach (var name in new[]
+                     {
+                         nameof(GlassMaterial), nameof(SelectedGlassTint), nameof(GlassHue),
+                         nameof(GlassGlassiness), nameof(GlassTransparency), nameof(GlassColorLevel),
+                         nameof(GlassGlassinessText), nameof(GlassTransparencyText),
+                         nameof(GlassColorLevelText), nameof(GlassTransparencyEnabled),
+                     })
+                this.RaisePropertyChanged(name);
+        }
+        finally
+        {
+            _glassSyncing = false;
         }
     }
 
@@ -269,6 +373,8 @@ public sealed class SettingsViewModel : ViewModelBase
         _savedCountryCode = services.Settings.Country;
         _savedThemeKey = services.Settings.Theme;
         _savedFontKey = services.Settings.Font;
+        _savedGlass = GlassAppearance.Load(services.Settings.Get);
+        _glass = _savedGlass.Clone();
 
         _itadKey = _savedItadKey;
         _rawgKey = _savedRawgKey;
@@ -290,6 +396,11 @@ public sealed class SettingsViewModel : ViewModelBase
         // has any content to repaint; Save and Revert apply their own.
 
         SaveCommand = ReactiveCommand.Create(Save);
+        ResetGlassCommand = ReactiveCommand.Create(() =>
+        {
+            _glass = new GlassAppearance();
+            ChangeGlass(_ => { });
+        });
         CancelCommand = ReactiveCommand.Create(Revert);
         TestItadKeyCommand = ReactiveCommand.CreateFromTask(TestItadKeyAsync);
         OpenItadAppsCommand = ReactiveCommand.Create(() => Launcher.OpenUrl("https://isthereanydeal.com/apps/"));
@@ -432,7 +543,8 @@ public sealed class SettingsViewModel : ViewModelBase
                   (SteamId ?? "") != _savedSteamId ||
                   (SelectedCountry?.Code ?? "") != _savedCountryCode ||
                   (SelectedTheme?.Key ?? "") != _savedThemeKey ||
-                  (SelectedFont?.Key ?? "") != _savedFontKey;
+                  (SelectedFont?.Key ?? "") != _savedFontKey ||
+                  !_glass.Same(_savedGlass);
     }
 
     public void Save()
@@ -444,6 +556,8 @@ public sealed class SettingsViewModel : ViewModelBase
         _services.Settings.Country = SelectedCountry.Code;
         _services.Settings.Theme = SelectedTheme?.Key ?? "default";
         _services.Settings.Font = SelectedFont?.Key ?? "neo-grotesque";
+        _glass.Save(_services.Settings.Set);
+        _savedGlass = _glass.Clone();
 
         _savedItadKey = _services.Settings.ItadKey ?? "";
         _savedRawgKey = _services.Settings.RawgKey ?? "";
@@ -467,6 +581,10 @@ public sealed class SettingsViewModel : ViewModelBase
         SteamApiKey = _savedSteamApiKey;
         SteamId = _savedSteamId;
         SelectedCountry = Countries.Find(_savedCountryCode);
+        // The glass goes back first, so a theme applied below draws the saved one.
+        _glass = _savedGlass.Clone();
+        GlassTheme.Set(_glass);
+        RaiseGlass();
         SelectedTheme = ThemeCatalog.FindTheme(_savedThemeKey);
         SelectedFont = ThemeCatalog.FindFont(_savedFontKey);
 
@@ -550,4 +668,10 @@ public sealed class SettingsViewModel : ViewModelBase
         catch (Exception ex) { Status = $"{label} sync failed: " + ex.Message; }
         finally { Busy = false; }
     }
+}
+
+/// <summary>One of Atelier's tint presets, as the Settings page shows it.</summary>
+public sealed record GlassTintOption(string Name, Avalonia.Media.Color Color)
+{
+    public Avalonia.Media.IBrush Brush { get; } = new Avalonia.Media.SolidColorBrush(Color);
 }

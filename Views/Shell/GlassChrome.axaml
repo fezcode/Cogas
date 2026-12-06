@@ -1,0 +1,205 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="using:Cogas.Views.Shell">
+
+  <!-- Glass chrome, after Atelier: the whole window is tinted glass over the
+       desktop. A 40px title strip names the app, the sidebar is a pane of the
+       glass, pages sit on it with no frame, and the system draws the window
+       buttons. The Atelier.* brushes are written by Services/GlassTheme. -->
+
+  <Style Selector="Window.chrome-glass">
+    <Setter Property="FontWeight" Value="Normal"/>
+  </Style>
+
+  <!-- The two layers every window sits on: tinted glass, then the iridescent sheen. -->
+  <Style Selector="Window.chrome-glass shell|WindowBackdrop">
+    <Setter Property="IsHitTestVisible" Value="False"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Border Background="{DynamicResource Atelier.BackdropBrush}"/>
+          <Border Background="{DynamicResource Atelier.SheenBrush}"/>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- The sidebar: the left end of the title strip, then a pane with Atelier's
+       pane header (accent bar and eyebrow label). -->
+  <Style Selector="Window.chrome-glass shell|SidebarFrame">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid RowDefinitions="40,*">
+          <Border Grid.Row="0" Background="{DynamicResource Atelier.ChromeBrush}"
+                  BorderBrush="{DynamicResource Atelier.DividerBrush}" BorderThickness="0,0,0,1">
+            <StackPanel Orientation="Horizontal" Spacing="9" Margin="16,0,0,0"
+                        VerticalAlignment="Center" IsHitTestVisible="False">
+              <Image Source="avares://Cogas/Assets/icon-32.png" Width="18" Height="18"
+                     RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              <TextBlock Text="Cogas" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"
+                         Foreground="{DynamicResource Atelier.TextBrush}" LetterSpacing="0.3"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Row="1" Background="{DynamicResource Atelier.PaneBrush}"
+                  BorderBrush="{DynamicResource Atelier.DividerBrush}" BorderThickness="0,0,1,0">
+            <Grid RowDefinitions="Auto,*">
+              <Border Grid.Row="0" Background="Transparent" Padding="18,12,10,8">
+                <Grid ColumnDefinitions="Auto,*">
+                  <Border Width="3" Height="14" CornerRadius="2" Margin="0,0,10,0"
+                          Background="{DynamicResource Atelier.AccentGradientBrush}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Text="NAVIGATE" VerticalAlignment="Center"
+                             Foreground="{DynamicResource Atelier.TextSecondaryBrush}"
+                             FontSize="11" FontWeight="SemiBold" LetterSpacing="1.2"/>
+                </Grid>
+              </Border>
+              <ContentPresenter Grid.Row="1" Name="PART_ContentPresenter" Content="{TemplateBinding Content}"/>
+            </Grid>
+          </Border>
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- The title strip already names the app, so the sidebar's own lockup goes. -->
+  <Style Selector="Window.chrome-glass Border.brand">
+    <Setter Property="IsVisible" Value="False"/>
+  </Style>
+
+  <!-- The rest of the title strip. The right 150px stay clear for the system's
+       window buttons. -->
+  <Style Selector="Window.chrome-glass shell|ShellBar">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Height="40" Background="{DynamicResource Atelier.ChromeBrush}"
+                BorderBrush="{DynamicResource Atelier.DividerBrush}" BorderThickness="0,0,0,1">
+          <Grid ColumnDefinitions="*,Auto,Auto">
+            <ContentPresenter Content="{TemplateBinding Lead}" Margin="16,0,0,0" VerticalAlignment="Center"/>
+            <ContentPresenter Grid.Column="1" Content="{TemplateBinding Status}" Margin="0,0,12,0"
+                              VerticalAlignment="Center"/>
+            <ContentPresenter Grid.Column="2" Content="{TemplateBinding Buttons}"/>
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Window.chrome-glass shell|WindowButtons">
+    <Setter Property="IsHitTestVisible" Value="False"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Width="150"/>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- Page bands: Atelier's chrome bar, the chrome brush over a 1px divider. -->
+  <Style Selector="Window.chrome-glass shell|PageHeader">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{DynamicResource Atelier.ChromeBrush}"
+                BorderBrush="{DynamicResource Atelier.DividerBrush}" BorderThickness="0,0,0,1"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Window.chrome-glass shell|PageFooter">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{DynamicResource Atelier.ChromeBrush}"
+                BorderBrush="{DynamicResource Atelier.DividerBrush}" BorderThickness="0,1,0,0"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- Navigation rows, after Atelier's menu items. -->
+  <Style Selector="Window.chrome-glass ListBox.nav ListBoxItem">
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="Padding" Value="12,7"/>
+    <Setter Property="MinHeight" Value="30"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+  </Style>
+  <Style Selector="Window.chrome-glass ListBox.nav ListBoxItem Rectangle.ind">
+    <Setter Property="IsVisible" Value="False"/>
+  </Style>
+  <Style Selector="Window.chrome-glass ListBox.nav ListBoxItem PathIcon.chevron">
+    <Setter Property="IsVisible" Value="False"/>
+  </Style>
+  <Style Selector="Window.chrome-glass ListBox.nav ListBoxItem:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Atelier.CardHoverBrush}"/>
+  </Style>
+  <Style Selector="Window.chrome-glass ListBox.nav ListBoxItem:selected /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Atelier.AccentSoftBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Atelier.AccentStrokeBrush}"/>
+  </Style>
+  <Style Selector="Window.chrome-glass ListBox.nav ListBoxItem:selected PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource Atelier.TextBrush}"/>
+  </Style>
+
+  <!-- Controls, from Atelier's App.axaml, on Cogas's class names. -->
+  <Style Selector="Window.chrome-glass Border.card">
+    <Setter Property="BorderBrush" Value="{DynamicResource Atelier.RimBrush}"/>
+  </Style>
+
+  <Style Selector="Window.chrome-glass Button.Modern">
+    <Setter Property="BorderBrush" Value="{DynamicResource Atelier.RimBrush}"/>
+    <Setter Property="FontWeight" Value="Normal"/>
+    <Setter Property="RenderTransform" Value="none"/>
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.15"/>
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.15"/>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.1"/>
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Window.chrome-glass Button.Modern:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Atelier.CardHoverBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Atelier.StrokeStrongBrush}"/>
+  </Style>
+  <Style Selector="Window.chrome-glass Button.Modern:pressed">
+    <Setter Property="RenderTransform" Value="scale(0.96)"/>
+  </Style>
+
+  <Style Selector="Window.chrome-glass Button.Accent">
+    <Setter Property="BorderBrush" Value="{DynamicResource Atelier.StrokeBrush}"/>
+    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style Selector="Window.chrome-glass Button.Accent:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Atelier.AccentSolidPressedBrush}"/>
+    <Setter Property="Foreground" Value="#E6FFFFFF"/>
+  </Style>
+
+  <Style Selector="Window.chrome-glass Button.Danger">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Atelier.DangerSoftBrush}"/>
+  </Style>
+  <Style Selector="Window.chrome-glass Button.Danger:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Atelier.DangerSoftBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Atelier.DangerSoftBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Atelier.DangerBrush}"/>
+  </Style>
+
+  <Style Selector="Window.chrome-glass Button.Icon">
+    <Setter Property="Foreground" Value="{DynamicResource Atelier.TextSecondaryBrush}"/>
+    <Setter Property="CornerRadius" Value="6"/>
+  </Style>
+  <Style Selector="Window.chrome-glass Button.Icon:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Atelier.CardHoverBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Atelier.TextBrush}"/>
+  </Style>
+
+  <Style Selector="Window.chrome-glass TextBlock.eyebrow">
+    <Setter Property="Foreground" Value="{DynamicResource Atelier.TextMutedBrush}"/>
+    <Setter Property="FontSize" Value="10.5"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="LetterSpacing" Value="1.2"/>
+  </Style>
+</Styles>

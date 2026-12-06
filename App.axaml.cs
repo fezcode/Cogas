@@ -72,6 +72,7 @@ public partial class App : Application
             // so the saved theme has to land before any content is revealed.
             StartupTrace.Time("ApplyTheme", () =>
             {
+                GlassTheme.Set(GlassAppearance.Load(services.Settings.Get));
                 // --theme dresses this run only; the saved choice is not touched.
                 ThemeManager.ApplyTheme(ThemeCatalog.FindTheme(
                     Program.Options.Theme ?? services.Settings.Theme));

@@ -34,11 +34,11 @@
       <!-- ========================================================= -->
       <!-- FULL-HEIGHT THEMED SIDEBAR                                -->
       <!-- ========================================================= -->
-      <shell:SidebarFrame Grid.Column="0">
+      <shell:SidebarFrame Grid.Column="0" PointerPressed="OnSidebarPointerPressed">
         <Grid RowDefinitions="Auto,*,Auto">
           
           <!-- Sidebar Header / Cog-C Brand Lockup (Draggable Area) -->
-          <Border Grid.Row="0" Background="Transparent"
+          <Border Grid.Row="0" Classes="brand" Background="Transparent"
                   PointerPressed="OnTitleBarPointerPressed"
                   Padding="20,22,20,10">
             <StackPanel Spacing="14">

@@ -52,6 +52,7 @@ public static class ThemeManager
         if (theme.Chrome == ChromeStyle.Glass) GlassTheme.Write(res, GlassTheme.Current);
         else GlassTheme.Clear(res);
         GlassTheme.RaiseChanged();
+        if (_font != null) ApplyFont(_font);
     }
 
     /// <summary>Writes a chrome style's radii, paddings and shadows.</summary>
@@ -63,10 +64,17 @@ public static class ThemeManager
             res[key] = value;
     }
 
+    public const string GlassFont = "Segoe UI Variable Text, Segoe UI, Arial, sans-serif";
+    static FontDefinition? _font;
+
     public static void ApplyFont(FontDefinition font)
     {
+        _font = font;
         if (Application.Current == null) return;
         var res = Application.Current.Resources;
-        res["AppFontFamily"] = new FontFamily(font.FontFamilyString);
+        // Glass wears Atelier's own font; the chosen font is kept for the other styles.
+        res["AppFontFamily"] = new FontFamily(ChromeHost.Current == ChromeStyle.Glass
+            ? GlassFont
+            : font.FontFamilyString);
     }
 }

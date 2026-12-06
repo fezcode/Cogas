@@ -16,6 +16,10 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Cogas.Services.ChromeHost.Attach(this);
+        GlassTheme.Attach(this);
+        ChromeHost.Changed += SyncWindowButtons;
+        Closed += (_, _) => ChromeHost.Changed -= SyncWindowButtons;
+        SyncWindowButtons();
 
         // Windows adds an ~8px off-screen border when maximized in extended client area mode.
         // Adjusting margin when maximized ensures edges and padding are pixel-perfect.
@@ -42,6 +46,25 @@ public partial class MainWindow : Window
             _padTimer.Stop();
             _padPrevious = PadButton.None;
         };
+    }
+
+    // Classic draws its own window buttons; Glass, like Atelier, leaves them to
+    // the system, which needs the window's own title bar back.
+    void SyncWindowButtons()
+    {
+        bool system = ChromeHost.Current == ChromeStyle.Glass;
+        ExtendClientAreaChromeHints = system
+            ? Avalonia.Platform.ExtendClientAreaChromeHints.Default
+            : Avalonia.Platform.ExtendClientAreaChromeHints.NoChrome;
+        ExtendClientAreaTitleBarHeightHint = system ? -1 : 0;
+    }
+
+    // Under Glass the top of the sidebar is the left end of the title strip.
+    void OnSidebarPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (ChromeHost.Current == ChromeStyle.Glass && sender is Control sidebar
+            && e.GetPosition(sidebar).Y <= 40)
+            OnTitleBarPointerPressed(sender, e);
     }
 
     readonly XInputPad _pad = new();

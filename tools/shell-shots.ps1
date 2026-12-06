@@ -11,6 +11,8 @@
 #   tools\shell-shots.ps1 -Out C:\shots\after -Compare C:\shots\before
 #   tools\shell-shots.ps1 -Out C:\shots\after -Compare C:\shots\before -Quick
 #
+# -OnlyThemes and -OnlyPages replace the built-in lists, for a look at one combination.
+#
 # -Quick captures every theme on Library, and every page in one light and one dark
 # theme: the combinations that exercise each token and each view once.
 param(
@@ -19,6 +21,8 @@ param(
     [string]$Exe,
     [int]$WaitSeconds = 12,
     [double]$MaxPercent = 0.5,
+    [string[]]$OnlyThemes,
+    [string[]]$OnlyPages,
     [switch]$Quick,
     [switch]$CompareOnly
 )
@@ -129,6 +133,10 @@ public static class ShellShots
 $themes = 'default', 'tuscan-vine', 'sunlit-forest', 'midnight-teal', 'deep-harbor',
           'orchid-dusk', 'blueprint', 'harbor-night', 'lantern-oak'
 $pages = 'library', 'store', 'deals', 'wishlist', 'storage', 'settings'
+
+# Under -File a list arrives as one comma-joined string.
+if ($OnlyThemes) { $themes = @($OnlyThemes -split ',') }
+if ($OnlyPages) { $pages = @($OnlyPages -split ',') }
 
 $shots = New-Object System.Collections.Generic.List[object]
 foreach ($t in $themes) {

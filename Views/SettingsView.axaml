@@ -23,6 +23,64 @@
     <Style Selector="ListBox.themeList ListBoxItem:pointerover Border.themeCard">
       <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
     </Style>
+
+    <!-- Atelier's segmented choice: a row of options inside one glass track. -->
+    <Style Selector="Border.segmentTrack">
+      <Setter Property="Background" Value="{DynamicResource Surface}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="3"/>
+    </Style>
+    <Style Selector="ListBox.segments">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+    </Style>
+    <Style Selector="ListBox.segments ListBoxItem">
+      <Setter Property="MinWidth" Value="78"/>
+      <Setter Property="Padding" Value="10,6"/>
+      <Setter Property="CornerRadius" Value="7"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="ListBox.segments ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+    </Style>
+    <Style Selector="ListBox.segments ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource CyanMuted}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Cyan}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+    </Style>
+
+    <!-- Tint swatches: a ring that turns white around the one in use. -->
+    <Style Selector="ListBox.swatches">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+    </Style>
+    <Style Selector="ListBox.swatches ListBoxItem">
+      <Setter Property="Padding" Value="2"/>
+      <Setter Property="Margin" Value="0,0,4,4"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="ListBox.swatches ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="ListBox.swatches Border.swatchRing">
+      <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style Selector="ListBox.swatches ListBoxItem:selected Border.swatchRing">
+      <Setter Property="BorderBrush" Value="White"/>
+    </Style>
   </UserControl.Styles>
 
   <Grid RowDefinitions="Auto,*,Auto">
@@ -132,6 +190,101 @@
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
+          </StackPanel>
+        </Border>
+
+        <!-- CARD 0.25: ATELIER GLASS APPEARANCE (only while that theme is worn) -->
+        <Border Classes="card" IsVisible="{Binding IsGlassSelected}">
+          <StackPanel Spacing="14">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="2">
+                <TextBlock Text="GLASS APPEARANCE" Classes="eyebrow"/>
+                <TextBlock Text="Tune the glass Cogas sits on" Classes="h3"/>
+                <TextBlock Text="Changes show as you go." FontSize="12" Classes="muted"/>
+              </StackPanel>
+              <Button Grid.Column="1" Classes="Modern" Content="Reset" VerticalAlignment="Top"
+                      Command="{Binding ResetGlassCommand}"/>
+            </Grid>
+
+            <StackPanel Spacing="8">
+              <TextBlock Text="MATERIAL" Classes="eyebrow"/>
+              <Border Classes="segmentTrack" HorizontalAlignment="Left">
+                <ListBox Classes="segments" ItemsSource="{Binding GlassMaterials}"
+                         SelectedItem="{Binding GlassMaterial}">
+                  <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Orientation="Horizontal" Spacing="2"/>
+                    </ItemsPanelTemplate>
+                  </ListBox.ItemsPanel>
+                </ListBox>
+              </Border>
+            </StackPanel>
+
+            <StackPanel Spacing="8" MaxWidth="480" HorizontalAlignment="Left">
+              <TextBlock Text="TINT" Classes="eyebrow"/>
+              <ListBox Classes="swatches" ItemsSource="{Binding GlassTints}"
+                       SelectedItem="{Binding SelectedGlassTint}">
+                <ListBox.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal"/>
+                  </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:GlassTintOption">
+                    <Border Classes="swatchRing" Width="30" Height="30" CornerRadius="15"
+                            BorderThickness="2" Padding="3" ToolTip.Tip="{Binding Name}">
+                      <Ellipse Fill="{Binding Brush}" Stroke="#40FFFFFF" StrokeThickness="1"/>
+                    </Border>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <!-- A rainbow over the hue slider, so it reads as a hue control at a glance. -->
+              <Border Height="6" CornerRadius="3" Margin="0,4,0,0" Width="480">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+                    <GradientStop Color="#F07070" Offset="0"/>
+                    <GradientStop Color="#F0D070" Offset="0.17"/>
+                    <GradientStop Color="#80E090" Offset="0.33"/>
+                    <GradientStop Color="#70D8F0" Offset="0.5"/>
+                    <GradientStop Color="#7080F0" Offset="0.67"/>
+                    <GradientStop Color="#D070E8" Offset="0.83"/>
+                    <GradientStop Color="#F07070" Offset="1"/>
+                  </LinearGradientBrush>
+                </Border.Background>
+              </Border>
+              <Slider Minimum="0" Maximum="360" Value="{Binding GlassHue}" Margin="0,-6,0,0"/>
+            </StackPanel>
+
+            <StackPanel MaxWidth="480" HorizontalAlignment="Left" Width="480">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="GLASSINESS" Classes="eyebrow"/>
+                <TextBlock Grid.Column="1" Text="{Binding GlassGlassinessText}" FontSize="12"
+                           FontWeight="SemiBold" Classes="cyan"/>
+              </Grid>
+              <TextBlock Text="Frost and edge light on the panes." FontSize="12" Classes="dim" Margin="0,3,0,0"/>
+              <Slider Minimum="0" Maximum="100" Value="{Binding GlassGlassiness}"/>
+            </StackPanel>
+
+            <StackPanel MaxWidth="480" HorizontalAlignment="Left" Width="480"
+                        IsEnabled="{Binding GlassTransparencyEnabled}">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="TRANSPARENCY" Classes="eyebrow"/>
+                <TextBlock Grid.Column="1" Text="{Binding GlassTransparencyText}" FontSize="12"
+                           FontWeight="SemiBold" Classes="cyan"/>
+              </Grid>
+              <TextBlock Text="How much of the backdrop shows through." FontSize="12" Classes="dim" Margin="0,3,0,0"/>
+              <Slider Minimum="0" Maximum="100" Value="{Binding GlassTransparency}"/>
+            </StackPanel>
+
+            <StackPanel MaxWidth="480" HorizontalAlignment="Left" Width="480">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="COLOUR LEVEL" Classes="eyebrow"/>
+                <TextBlock Grid.Column="1" Text="{Binding GlassColorLevelText}" FontSize="12"
+                           FontWeight="SemiBold" Classes="cyan"/>
+              </Grid>
+              <TextBlock Text="How strongly the tint colours the glass." FontSize="12" Classes="dim" Margin="0,3,0,0"/>
+              <Slider Minimum="0" Maximum="100" Value="{Binding GlassColorLevel}"/>
+            </StackPanel>
           </StackPanel>
         </Border>
 

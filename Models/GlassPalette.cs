@@ -44,6 +44,40 @@ public sealed class GlassAppearance
         return a;
     }
 
+    /// <summary>Reads the appearance from settings; anything missing or malformed takes its default.</summary>
+    public static GlassAppearance Load(Func<string, string?> get)
+    {
+        var a = new GlassAppearance();
+        if (Enum.TryParse<BackdropMaterial>(get("glass_material"), true, out var m)) a.Material = m;
+        if (get("glass_tint") is { } tint) a.Tint = tint;
+        a.Glassiness = Number(get("glass_glassiness"), a.Glassiness);
+        a.Transparency = Number(get("glass_transparency"), a.Transparency);
+        a.ColorLevel = Number(get("glass_color_level"), a.ColorLevel);
+        return a.Normalised();
+    }
+
+    public void Save(Action<string, string?> set)
+    {
+        var a = Normalised();
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        set("glass_material", a.Material.ToString());
+        set("glass_tint", a.Tint);
+        set("glass_glassiness", a.Glassiness.ToString("0.###", inv));
+        set("glass_transparency", a.Transparency.ToString("0.###", inv));
+        set("glass_color_level", a.ColorLevel.ToString("0.###", inv));
+    }
+
+    /// <summary>Whether two appearances would draw the same glass.</summary>
+    public bool Same(GlassAppearance other) =>
+        Material == other.Material && TintColor == other.TintColor &&
+        Math.Abs(Glassiness - other.Glassiness) < 0.0005 &&
+        Math.Abs(Transparency - other.Transparency) < 0.0005 &&
+        Math.Abs(ColorLevel - other.ColorLevel) < 0.0005;
+
+    static double Number(string? text, double fallback) =>
+        double.TryParse(text, System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : fallback;
+
     public Color TintColor => Color.TryParse(Tint, out var c) ? c : Color.Parse(GlassPalette.DefaultTint);
 
     static double Clamp01(double v) => double.IsFinite(v) ? Math.Clamp(v, 0, 1) : 0.5;
@@ -92,6 +126,18 @@ public static class GlassPalette
 
     /// <summary>The accent as text and icon colour: the tint, lifted enough to read on dark glass.</summary>
     public static Color AccentOf(GlassAppearance a) => Mix(a.TintColor, Avalonia.Media.Colors.White, 0.28);
+
+    /// <summary>
+    /// The tint with its hue turned. A grey tint has no hue to turn, so it is
+    /// given some colour to work with, as Atelier's hue slider does.
+    /// </summary>
+    public static Color WithHue(Color tint, double hue)
+    {
+        var hsv = tint.ToHsv();
+        double s = hsv.S < 0.2 ? 0.55 : hsv.S;
+        double v = hsv.V < 0.5 ? 0.94 : hsv.V;
+        return HsvColor.ToRgb(Math.Clamp(hue, 0, 360), s, v);
+    }
 
     /// <summary>Every flat <c>Atelier.*</c> brush colour, by resource key.</summary>
     public static IReadOnlyDictionary<string, Color> Colors(GlassAppearance a)
