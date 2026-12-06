@@ -41,6 +41,27 @@
     </Setter>
   </Style>
 
+  <!-- Pieces of the shell whose measurements a style may change. The values here
+       are the ones they have always had. -->
+  <Style Selector="ListBox.nav PathIcon.navIcon">
+    <Setter Property="Width" Value="15"/>
+    <Setter Property="Height" Value="15"/>
+    <Setter Property="Margin" Value="0,0,10,0"/>
+  </Style>
+  <Style Selector="ListBox.nav TextBlock.navLabel">
+    <Setter Property="FontSize" Value="13"/>
+  </Style>
+  <Style Selector="Border.syncPill">
+    <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}"/>
+    <Setter Property="Padding" Value="8,3"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+  </Style>
+  <Style Selector="StackPanel.pageTitle">
+    <Setter Property="IsVisible" Value="False"/>
+  </Style>
+
   <!-- The space a dialog window keeps around its content. -->
   <Style Selector="Grid.dialogRoot">
     <Setter Property="Margin" Value="24,20"/>

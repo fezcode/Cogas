@@ -13,7 +13,7 @@ public partial class AddGameWindow : Window
     {
         InitializeComponent();
         Cogas.Services.ChromeHost.Attach(this);
-        Cogas.Services.GlassTheme.AttachDialog(this);
+        Cogas.Services.WindowMaterial.AttachDialog(this);
 
         TitleBox.TextChanged += (s, e) => UpdateTitlePreview(TitleBox.Text);
         CoverBox.TextChanged += (s, e) => UpdateCoverPreview(CoverBox.Text);

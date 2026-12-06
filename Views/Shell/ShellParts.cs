@@ -108,9 +108,56 @@ public sealed class WindowButtons : TemplatedControl
         if (_close != null) _close.Click += OnClose;
     }
 
-    void OnMinimize(object? sender, RoutedEventArgs e) => MinimizeRequested?.Invoke(this, EventArgs.Empty);
-    void OnMaximize(object? sender, RoutedEventArgs e) => MaximizeRequested?.Invoke(this, EventArgs.Empty);
-    void OnClose(object? sender, RoutedEventArgs e) => CloseRequested?.Invoke(this, EventArgs.Empty);
+    // A set of buttons nobody listens to (one a chrome template placed itself)
+    // acts on its own window.
+    void OnMinimize(object? sender, RoutedEventArgs e)
+    {
+        if (MinimizeRequested != null) MinimizeRequested(this, EventArgs.Empty);
+        else if (_window != null) _window.WindowState = WindowState.Minimized;
+    }
+
+    void OnMaximize(object? sender, RoutedEventArgs e)
+    {
+        if (MaximizeRequested != null) MaximizeRequested(this, EventArgs.Empty);
+        else if (_window != null)
+            _window.WindowState = _window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    }
+
+    void OnClose(object? sender, RoutedEventArgs e)
+    {
+        if (CloseRequested != null) CloseRequested(this, EventArgs.Empty);
+        else _window?.Close();
+    }
+
+    Window? _window;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _window = TopLevel.GetTopLevel(this) as Window;
+        if (_window == null) return;
+        _window.Activated += OnWindowActivity;
+        _window.Deactivated += OnWindowActivity;
+        IsWindowActive = _window.IsActive;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        if (_window == null) return;
+        _window.Activated -= OnWindowActivity;
+        _window.Deactivated -= OnWindowActivity;
+        _window = null;
+    }
+
+    void OnWindowActivity(object? sender, EventArgs e) => IsWindowActive = _window?.IsActive ?? true;
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsWindowActiveProperty)
+            PseudoClasses.Set(":inactive", !IsWindowActive);
+    }
 }
 
 /// <summary>

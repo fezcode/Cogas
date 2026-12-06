@@ -8,6 +8,9 @@ namespace Cogas.Services;
 
 public static class ThemeManager
 {
+    /// <summary>Raised after a theme has been written, so windows can re-pick their OS backdrop.</summary>
+    public static event Action? Applied;
+
     public static void ApplyTheme(ThemeDefinition theme)
     {
         if (Application.Current == null) return;
@@ -17,6 +20,8 @@ public static class ThemeManager
         // appearance, so the definition is rebuilt from that each time.
         if (theme.Chrome == ChromeStyle.Glass)
             theme = GlassPalette.Definition(GlassTheme.Current);
+        else if (theme.Chrome == ChromeStyle.Finder)
+            theme = FinderPalette.Definition(FinderTheme.Current, FinderTheme.SystemIsDark());
 
         // Switch the variant before the tokens so Fluent's built-in templates —
         // combo popups, text boxes, scrollbars, menus, tooltips — follow the palette
@@ -47,12 +52,13 @@ public static class ThemeManager
         }
         catch { }
 
-        // Last, so the glass has the final word over the keys it shares with the
-        // tokens; and when another style is worn, what the glass added is removed.
+        // Last, so a style has the final word over the keys it shares with the
+        // tokens. What the previous style added is removed first.
+        ChromeKeys.Clear(res);
         if (theme.Chrome == ChromeStyle.Glass) GlassTheme.Write(res, GlassTheme.Current);
-        else GlassTheme.Clear(res);
-        GlassTheme.RaiseChanged();
+        else if (theme.Chrome == ChromeStyle.Finder) FinderTheme.Write(res, FinderTheme.Current, FinderTheme.SystemIsDark());
         if (_font != null) ApplyFont(_font);
+        Applied?.Invoke();
     }
 
     /// <summary>Writes a chrome style's radii, paddings and shadows.</summary>
@@ -65,6 +71,7 @@ public static class ThemeManager
     }
 
     public const string GlassFont = "Segoe UI Variable Text, Segoe UI, Arial, sans-serif";
+    public const string FinderFont = "avares://Avalonia.Fonts.Inter/Assets#Inter, Segoe UI Variable Text, Segoe UI, sans-serif";
     static FontDefinition? _font;
 
     public static void ApplyFont(FontDefinition font)
@@ -72,9 +79,12 @@ public static class ThemeManager
         _font = font;
         if (Application.Current == null) return;
         var res = Application.Current.Resources;
-        // Glass wears Atelier's own font; the chosen font is kept for the other styles.
-        res["AppFontFamily"] = new FontFamily(ChromeHost.Current == ChromeStyle.Glass
-            ? GlassFont
-            : font.FontFamilyString);
+        // Glass and Binder wear their own apps' fonts; the chosen font is kept for Classic.
+        res["AppFontFamily"] = new FontFamily(ChromeHost.Current switch
+        {
+            ChromeStyle.Glass => GlassFont,
+            ChromeStyle.Finder => FinderFont,
+            _ => font.FontFamilyString,
+        });
     }
 }

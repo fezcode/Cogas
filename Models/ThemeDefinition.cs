@@ -333,7 +333,8 @@ public static class ThemeCatalog
         ),
         // The values here are the default appearance; ThemeManager rebuilds the
         // definition from the user's own appearance each time it is applied.
-        GlassPalette.Definition(new GlassAppearance())
+        GlassPalette.Definition(new GlassAppearance()),
+        FinderPalette.Definition(new FinderAppearance(), systemIsDark: true)
     };
 
     public static readonly IReadOnlyList<FontDefinition> Fonts = new List<FontDefinition>

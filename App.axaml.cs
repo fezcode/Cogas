@@ -73,6 +73,7 @@ public partial class App : Application
             StartupTrace.Time("ApplyTheme", () =>
             {
                 GlassTheme.Set(GlassAppearance.Load(services.Settings.Get));
+                FinderTheme.Set(FinderAppearance.Load(services.Settings.Get));
                 // --theme dresses this run only; the saved choice is not touched.
                 ThemeManager.ApplyTheme(ThemeCatalog.FindTheme(
                     Program.Options.Theme ?? services.Settings.Theme));

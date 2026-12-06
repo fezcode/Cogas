@@ -13,4 +13,10 @@ public enum ChromeStyle
     /// a pane of it, pages sit on it with no card frame, and nothing casts a shadow.
     /// </summary>
     Glass,
+
+    /// <summary>
+    /// Binder's: a floating rounded sidebar, a toolbar of pills, traffic-light
+    /// window buttons, and pages sitting directly on an acrylic window.
+    /// </summary>
+    Finder,
 }

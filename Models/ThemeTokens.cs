@@ -138,6 +138,24 @@ public static class ThemeTokens
     /// </summary>
     public static IReadOnlyDictionary<string, object> Shape(ChromeStyle style) => style switch
     {
+        // Binder's: rows and controls at 8, tiles at 12, cards and dialogs at 14,
+        // no frame around the page.
+        ChromeStyle.Finder => new Dictionary<string, object>(StringComparer.Ordinal)
+        {
+            ["RadiusControl"] = new CornerRadius(8),
+            ["RadiusRow"] = new CornerRadius(8),
+            ["RadiusTile"] = new CornerRadius(12),
+            ["RadiusCard"] = new CornerRadius(14),
+            ["RadiusHero"] = new CornerRadius(14),
+            ["RadiusFrame"] = new CornerRadius(0),
+            ["RadiusFrameTop"] = new CornerRadius(13, 13, 0, 0),
+            ["RadiusFrameBottom"] = new CornerRadius(0, 0, 13, 13),
+            ["ShadowFrame"] = new BoxShadows(),
+            ["ShadowOverlay"] = BoxShadows.Parse("0 16 48 #66000000"),
+            ["ShadowOverlayStrong"] = BoxShadows.Parse("0 24 64 #80000000"),
+            ["PadControl"] = new Thickness(14, 7),
+            ["PadCard"] = new Thickness(20),
+        },
         // Atelier's own radii and paddings. It has no shadows anywhere, and no
         // frame around the page, so those tokens are empty.
         ChromeStyle.Glass => new Dictionary<string, object>(StringComparer.Ordinal)

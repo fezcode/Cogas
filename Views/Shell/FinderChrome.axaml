@@ -1,0 +1,295 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="using:Cogas.Views.Shell">
+
+  <!-- Finder chrome, after Binder: an acrylic window, a floating rounded sidebar
+       with the traffic lights at its top, a 60px toolbar of pills, and pages
+       sitting directly on the window. The Finder.* brushes are written by
+       Services/FinderTheme; the wb-* window classes say where the window
+       buttons go. Nothing here animates: Binder's hover and selection are
+       instant. -->
+
+  <Style Selector="Window.chrome-finder shell|WindowBackdrop">
+    <Setter Property="IsHitTestVisible" Value="False"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{DynamicResource Finder.WindowBrush}"/>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- The floating sidebar. Its top 44px are the slot for the window buttons. -->
+  <Style Selector="Window.chrome-finder shell|SidebarFrame">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Margin="8,8,0,8" CornerRadius="12" ClipToBounds="True"
+                Background="{DynamicResource Finder.SidebarBrush}"
+                BorderBrush="{DynamicResource Finder.SidebarBorder}" BorderThickness="1">
+          <Grid RowDefinitions="44,*">
+            <Border Grid.Row="0" Padding="16,0,0,0" Background="Transparent">
+              <shell:WindowButtons Classes="lights" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+            </Border>
+            <ContentPresenter Grid.Row="1" Name="PART_ContentPresenter" Content="{TemplateBinding Content}"/>
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- Binder has no brand in its sidebar; the slot is followed by the navigation. -->
+  <Style Selector="Window.chrome-finder Border.brand">
+    <Setter Property="IsVisible" Value="False"/>
+  </Style>
+
+  <!-- The toolbar: title, then pills, then the right-hand window-button slot. -->
+  <Style Selector="Window.chrome-finder shell|ShellBar">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Height="60" Padding="12,10" Background="Transparent">
+          <Grid ColumnDefinitions="*,Auto,Auto">
+            <ContentPresenter Content="{TemplateBinding Lead}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+            <Border Grid.Column="1" Height="40" CornerRadius="20" Padding="14,0"
+                    Background="{DynamicResource Finder.PillBackground}"
+                    BorderBrush="{DynamicResource Finder.PillBorder}" BorderThickness="1">
+              <ContentPresenter Content="{TemplateBinding Status}" VerticalAlignment="Center"/>
+            </Border>
+            <ContentPresenter Grid.Column="2" Content="{TemplateBinding Buttons}" VerticalAlignment="Center"/>
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Window.chrome-finder StackPanel.crumb">
+    <Setter Property="IsVisible" Value="False"/>
+  </Style>
+  <Style Selector="Window.chrome-finder StackPanel.pageTitle">
+    <Setter Property="IsVisible" Value="True"/>
+  </Style>
+  <!-- The sync indicator is the pill's content, so it gives up its own outline. -->
+  <Style Selector="Window.chrome-finder Border.syncPill">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Padding" Value="0"/>
+  </Style>
+
+  <!-- ===== Window buttons ===== -->
+
+  <!-- A traffic light: a 12px circle whose glyph shows while the group is hovered. -->
+  <Style Selector="Window.chrome-finder Button.light">
+    <Setter Property="Width" Value="12"/>
+    <Setter Property="Height" Value="12"/>
+    <Setter Property="MinWidth" Value="0"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Ellipse Fill="{TemplateBinding Background}"/>
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Window.chrome-finder Button.light.close"><Setter Property="Background" Value="#FF5F57"/></Style>
+  <Style Selector="Window.chrome-finder Button.light.minimize"><Setter Property="Background" Value="#FEBC2E"/></Style>
+  <Style Selector="Window.chrome-finder Button.light.maximize"><Setter Property="Background" Value="#28C840"/></Style>
+  <Style Selector="Window.chrome-finder TextBlock.lightGlyph">
+    <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+    <Setter Property="Foreground" Value="#5A1A12"/>
+    <Setter Property="Opacity" Value="0"/>
+    <Setter Property="IsHitTestVisible" Value="False"/>
+  </Style>
+  <!-- All grey while the window is in the background; hovering the group brings
+       the colours and the glyphs back. -->
+  <Style Selector="Window.chrome-finder shell|WindowButtons:inactive Button.light">
+    <Setter Property="Background" Value="{DynamicResource Finder.InactiveButtonFill}"/>
+  </Style>
+  <Style Selector="Window.chrome-finder shell|WindowButtons:pointerover Button.light.close"><Setter Property="Background" Value="#FF5F57"/></Style>
+  <Style Selector="Window.chrome-finder shell|WindowButtons:pointerover Button.light.minimize"><Setter Property="Background" Value="#FEBC2E"/></Style>
+  <Style Selector="Window.chrome-finder shell|WindowButtons:pointerover Button.light.maximize"><Setter Property="Background" Value="#28C840"/></Style>
+  <Style Selector="Window.chrome-finder shell|WindowButtons:pointerover TextBlock.lightGlyph">
+    <Setter Property="Opacity" Value="1"/>
+  </Style>
+
+  <!-- The toolbar's slot: empty while the lights are on the left. -->
+  <Style Selector="Window.chrome-finder shell|WindowButtons">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel/>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- Lights on the right, mirrored: close ends up outermost. -->
+  <Style Selector="Window.chrome-finder.wb-right shell|WindowButtons">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Orientation="Horizontal" Spacing="8" Margin="14,0,6,0" Height="28" Background="Transparent">
+          <Button Name="PART_Maximize" Classes="light maximize" VerticalAlignment="Center">
+            <TextBlock Classes="lightGlyph" Text="&#xE740;" FontSize="6"/>
+          </Button>
+          <Button Name="PART_Minimize" Classes="light minimize" VerticalAlignment="Center">
+            <TextBlock Classes="lightGlyph" Text="&#xE921;" FontSize="7"/>
+          </Button>
+          <Button Name="PART_Close" Classes="light close" VerticalAlignment="Center">
+            <TextBlock Classes="lightGlyph" Text="&#xE8BB;" FontSize="6"/>
+          </Button>
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- Windows-style: 46x32, red close on hover, dimmed while inactive. -->
+  <Style Selector="Window.chrome-finder.wb-windows shell|WindowButtons">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Orientation="Horizontal" Margin="10,0,0,0">
+          <Button Name="PART_Minimize" Classes="caption">
+            <TextBlock Classes="captionGlyph" Text="&#xE921;"/>
+          </Button>
+          <Button Name="PART_Maximize" Classes="caption">
+            <TextBlock Classes="captionGlyph" Text="&#xE922;"/>
+          </Button>
+          <Button Name="PART_Close" Classes="caption closeCaption">
+            <TextBlock Classes="captionGlyph" Text="&#xE8BB;"/>
+          </Button>
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Window.chrome-finder.wb-windows shell|WindowButtons:inactive">
+    <Setter Property="Opacity" Value="0.55"/>
+  </Style>
+  <Style Selector="Window.chrome-finder Button.caption">
+    <Setter Property="Width" Value="46"/>
+    <Setter Property="Height" Value="32"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Window.chrome-finder TextBlock.captionGlyph">
+    <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+    <Setter Property="FontSize" Value="10"/>
+    <Setter Property="Foreground" Value="{DynamicResource Finder.PrimaryText}"/>
+  </Style>
+  <Style Selector="Window.chrome-finder Button.caption:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Finder.PillHover}"/>
+  </Style>
+  <Style Selector="Window.chrome-finder Button.closeCaption:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#C42B1C"/>
+  </Style>
+  <Style Selector="Window.chrome-finder Button.closeCaption:pointerover TextBlock.captionGlyph">
+    <Setter Property="Foreground" Value="White"/>
+  </Style>
+
+  <!-- The sidebar's own set: the lights in their usual order, shown only while
+       that is where the user wants them. Last, so it wins over the slot's. -->
+  <Style Selector="Window.chrome-finder shell|WindowButtons.lights">
+    <Setter Property="IsVisible" Value="False"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,0" Height="28" Background="Transparent">
+          <Button Name="PART_Close" Classes="light close" VerticalAlignment="Center">
+            <TextBlock Classes="lightGlyph" Text="&#xE8BB;" FontSize="6"/>
+          </Button>
+          <Button Name="PART_Minimize" Classes="light minimize" VerticalAlignment="Center">
+            <TextBlock Classes="lightGlyph" Text="&#xE921;" FontSize="7"/>
+          </Button>
+          <Button Name="PART_Maximize" Classes="light maximize" VerticalAlignment="Center">
+            <TextBlock Classes="lightGlyph" Text="&#xE740;" FontSize="6"/>
+          </Button>
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Window.chrome-finder.wb-left shell|WindowButtons.lights">
+    <Setter Property="IsVisible" Value="True"/>
+  </Style>
+
+  <!-- ===== Pages ===== -->
+
+  <!-- Binder draws no band behind a page's header; its status bar is set off by
+       a divider alone. -->
+  <Style Selector="Window.chrome-finder shell|PageHeader">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                          Padding="{TemplateBinding Padding}"/>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Window.chrome-finder shell|PageFooter">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border BorderBrush="{DynamicResource Finder.Divider}" BorderThickness="0,1,0,0"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- Dialog windows take Binder's popup colour. -->
+  <Style Selector="Window.chrome-finder shell|DialogBackdrop">
+    <Setter Property="IsHitTestVisible" Value="False"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{DynamicResource Finder.PopupBackground}"/>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- ===== Sidebar rows: 32 high, radius 8, icon 17, label 14 ===== -->
+  <Style Selector="Window.chrome-finder ListBox.nav ListBoxItem">
+    <Setter Property="Height" Value="32"/>
+    <Setter Property="MinHeight" Value="32"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="Padding" Value="10,0"/>
+    <Setter Property="Margin" Value="0"/>
+  </Style>
+  <Style Selector="Window.chrome-finder ListBox.nav PathIcon.navIcon">
+    <Setter Property="Width" Value="17"/>
+    <Setter Property="Height" Value="17"/>
+    <Setter Property="Margin" Value="0,0,12,0"/>
+  </Style>
+  <Style Selector="Window.chrome-finder ListBox.nav TextBlock.navLabel">
+    <Setter Property="FontSize" Value="14"/>
+  </Style>
+  <Style Selector="Window.chrome-finder ListBox.nav ListBoxItem Rectangle.ind">
+    <Setter Property="IsVisible" Value="False"/>
+  </Style>
+  <Style Selector="Window.chrome-finder ListBox.nav ListBoxItem PathIcon.chevron">
+    <Setter Property="IsVisible" Value="False"/>
+  </Style>
+  <Style Selector="Window.chrome-finder ListBox.nav ListBoxItem:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Finder.SidebarHover}"/>
+  </Style>
+  <Style Selector="Window.chrome-finder ListBox.nav ListBoxItem:selected /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Finder.SidebarSelected}"/>
+  </Style>
+  <!-- Selected changes the row, not the ink. -->
+  <Style Selector="Window.chrome-finder ListBox.nav ListBoxItem:selected TextBlock">
+    <Setter Property="FontWeight" Value="Medium"/>
+  </Style>
+  <Style Selector="Window.chrome-finder ListBox.nav ListBoxItem:selected PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource Finder.PrimaryText}"/>
+  </Style>
+
+  <!-- ===== Controls: Binder's action buttons, 32 high with radius 16 ===== -->
+  <Style Selector="Window.chrome-finder Button.Modern">
+    <Setter Property="CornerRadius" Value="16"/>
+    <Setter Property="MinHeight" Value="32"/>
+    <Setter Property="Background" Value="{DynamicResource Finder.SecondaryButton}"/>
+    <Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <Style Selector="Window.chrome-finder Button.Accent">
+    <Setter Property="CornerRadius" Value="16"/>
+    <Setter Property="MinHeight" Value="32"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Foreground" Value="{DynamicResource Finder.SelectedText}"/>
+  </Style>
+</Styles>

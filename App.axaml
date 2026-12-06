@@ -901,5 +901,6 @@
         <StyleInclude Source="avares://Cogas/Views/Shell/ShellBase.axaml"/>
         <StyleInclude Source="avares://Cogas/Views/Shell/ClassicChrome.axaml"/>
         <StyleInclude Source="avares://Cogas/Views/Shell/GlassChrome.axaml"/>
+        <StyleInclude Source="avares://Cogas/Views/Shell/FinderChrome.axaml"/>
     </Application.Styles>
 </Application>

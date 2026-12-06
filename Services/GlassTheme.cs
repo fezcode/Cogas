@@ -15,13 +15,6 @@ public static class GlassTheme
 {
     public static GlassAppearance Current { get; private set; } = new();
 
-    /// <summary>Raised when the glass is written or cleared, so windows can re-pick their OS backdrop.</summary>
-    public static event Action? Changed;
-
-    // Keys the glass added that were not in the dictionary before. Keys that were
-    // there already belong to the theme tokens, which every theme rewrites.
-    static readonly HashSet<string> Added = new(StringComparer.Ordinal);
-
     /// <summary>Remembers an appearance without applying it; the next theme apply uses it.</summary>
     public static void Set(GlassAppearance appearance) => Current = appearance.Normalised();
 
@@ -33,8 +26,6 @@ public static class GlassTheme
             ThemeManager.ApplyTheme(GlassPalette.Definition(Current));
     }
 
-    internal static void RaiseChanged() => Changed?.Invoke();
-
     public static void Write(IResourceDictionary r, GlassAppearance appearance)
     {
         var a = appearance.Normalised();
@@ -42,11 +33,7 @@ public static class GlassTheme
         var tint = a.TintColor;
         var white = Colors.White;
 
-        void Put(string key, object value)
-        {
-            if (!r.ContainsKey(key)) Added.Add(key);
-            r[key] = value;
-        }
+        void Put(string key, object value) => ChromeKeys.Put(r, key, value);
 
         foreach (var (key, color) in GlassPalette.Colors(a))
             Put(key, new SolidColorBrush(color));
@@ -154,64 +141,9 @@ public static class GlassTheme
     }
 
     /// <summary>Removes every key the glass added. Keys it only overwrote are the next theme's to rewrite.</summary>
-    public static void Clear(IResourceDictionary r)
-    {
-        foreach (var key in Added) r.Remove(key);
-        Added.Clear();
-    }
+    public static void Clear(IResourceDictionary r) => ChromeKeys.Clear(r);
 
-    /// <summary>
-    /// Keeps a window's OS backdrop in step with the glass. While another style is
-    /// worn the window keeps what it was built with. Without composition (or with
-    /// Solid) the base colour is painted opaque, since a transparent window there
-    /// would render black.
-    /// </summary>
-    public static void Attach(Window window)
-    {
-        var ownHint = window.TransparencyLevelHint;
-        var ownBackground = window.Background;
-
-        void Sync()
-        {
-            if (ChromeHost.Current != ChromeStyle.Glass)
-            {
-                window.TransparencyLevelHint = ownHint;
-                window.Background = ownBackground;
-                return;
-            }
-
-            window.TransparencyLevelHint = Hints(Current.Material);
-            // ClearType assumes an opaque background; on a see-through one it leaves
-            // red and blue fringes on every glyph. Greyscale stays clean.
-            RenderOptions.SetTextRenderingMode(window, TextRenderingMode.Antialias);
-            bool seeThrough = Current.Material != BackdropMaterial.Solid
-                && window.ActualTransparencyLevel != WindowTransparencyLevel.None;
-            window.Background = seeThrough ? Brushes.Transparent : new SolidColorBrush(GlassPalette.Base(Current));
-        }
-
-        window.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == TopLevel.ActualTransparencyLevelProperty) Sync();
-        };
-        Changed += Sync;
-        window.Closed += (_, _) => Changed -= Sync;
-        Sync();
-    }
-
-    /// <summary>
-    /// Puts a dialog window on the glass as Atelier's dialogs are: content runs
-    /// up under the system's title bar. Call once, from the constructor; a dialog
-    /// is modal, so the style cannot change while it is open.
-    /// </summary>
-    public static void AttachDialog(Window window)
-    {
-        if (ChromeHost.Current != ChromeStyle.Glass) return;
-        window.ExtendClientAreaToDecorationsHint = true;
-        window.ExtendClientAreaTitleBarHeightHint = -1;
-        Attach(window);
-    }
-
-    static IReadOnlyList<WindowTransparencyLevel> Hints(BackdropMaterial m) => m switch
+    internal static IReadOnlyList<WindowTransparencyLevel> Hints(BackdropMaterial m) => m switch
     {
         BackdropMaterial.Mica => new[] { WindowTransparencyLevel.Mica, WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Blur },
         BackdropMaterial.Acrylic => new[] { WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Blur },

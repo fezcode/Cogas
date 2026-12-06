@@ -16,7 +16,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Cogas.Services.ChromeHost.Attach(this);
-        GlassTheme.Attach(this);
+        WindowMaterial.Attach(this);
         ChromeHost.Changed += SyncWindowButtons;
         Closed += (_, _) => ChromeHost.Changed -= SyncWindowButtons;
         SyncWindowButtons();
@@ -59,11 +59,17 @@ public partial class MainWindow : Window
         ExtendClientAreaTitleBarHeightHint = system ? -1 : 0;
     }
 
-    // Under Glass the top of the sidebar is the left end of the title strip.
+    // Under Glass and Binder the top of the sidebar is part of the title bar.
     void OnSidebarPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (ChromeHost.Current == ChromeStyle.Glass && sender is Control sidebar
-            && e.GetPosition(sidebar).Y <= 40)
+        // Glass: the 40px strip. Binder: the 44px button slot, inside an 8px margin.
+        double strip = ChromeHost.Current switch
+        {
+            ChromeStyle.Glass => 40,
+            ChromeStyle.Finder => 52,
+            _ => 0,
+        };
+        if (sender is Control sidebar && e.GetPosition(sidebar).Y <= strip)
             OnTitleBarPointerPressed(sender, e);
     }
 
