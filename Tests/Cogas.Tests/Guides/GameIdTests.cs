@@ -67,10 +67,15 @@ public class GameIdTests : IDisposable
     }
 
     [Fact]
-    public async Task AGogGameIsMatchedByItsProductId()
+    public async Task AGogGameIsMatchedByTitleBecauseWikidataKeepsNoNumericGogIds()
     {
-        _wikidata.ByStore["P2725=1207658924"] = "Q2";
-        Assert.Equal("wd:Q2", (await Service().ResolveAsync(Item(Entry(GameSource.Gog, "1207658924")))).Value);
+        // Wikidata's GOG property (P2725) holds store slugs such as game/doom_1993, never
+        // the product number GOG Galaxy reports, so asking by id would only waste a request.
+        var item = Item(Entry(GameSource.Gog, "1207658924"));
+        _wikidata.ByTitle[item.Title] = "Q2";
+
+        Assert.Equal("wd:Q2", (await Service().ResolveAsync(item)).Value);
+        Assert.Equal(new[] { "title=" + item.Title }, _wikidata.Asked);
     }
 
     [Fact]

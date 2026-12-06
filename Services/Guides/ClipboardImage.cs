@@ -10,7 +10,7 @@ namespace Cogas.Services.Guides;
 /// </summary>
 public static class ClipboardImage
 {
-    const uint CfDib = 8, CfHdrop = 15;
+    const uint CfUnicodeText = 13, CfDib = 8, CfHdrop = 15;
     static readonly string[] PictureExtensions = { ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif" };
 
     public static bool IsPictureFile(string path) =>
@@ -20,6 +20,9 @@ public static class ClipboardImage
     public static byte[]? TryRead()
     {
         if (!OperatingSystem.IsWindows()) return null;
+        // Spreadsheet cells and the like are copied as text and as a picture of the text.
+        // Whoever pastes those into a guide means the words.
+        if (IsClipboardFormatAvailable(CfUnicodeText)) return null;
         var png = RegisterClipboardFormatW("PNG");
         if (!IsClipboardFormatAvailable(png) && !IsClipboardFormatAvailable(CfDib) && !IsClipboardFormatAvailable(CfHdrop))
             return null;

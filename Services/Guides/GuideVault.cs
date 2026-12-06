@@ -784,6 +784,7 @@ public sealed partial class GuideVault
     /// </summary>
     public void RemapGame(VaultGame game, GameId newId)
     {
+        if (game.Id == newId) return;
         var target = FindGameFolder(newId);
         if (target != null && !string.Equals(target, game.Folder, StringComparison.OrdinalIgnoreCase))
         {

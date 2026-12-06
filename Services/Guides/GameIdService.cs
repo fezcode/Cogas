@@ -80,14 +80,15 @@ public sealed class GameIdService
     {
         var failed = false;
 
-        // Only Steam and GOG ids are what Wikidata records. Cogas's ids for Epic (the
-        // launcher's AppName) and the Microsoft Store (a package family name) are not.
+        // Only Steam's ids are what Wikidata records. Its GOG property (P2725) holds store
+        // slugs such as game/doom_1993, not the product number GOG Galaxy reports, and
+        // Cogas's ids for Epic (the launcher's AppName) and the Microsoft Store (a package
+        // family name) are not recorded at all. Those games are matched by title.
         foreach (var entry in item.Entries)
         {
             var property = entry.Source switch
             {
                 GameSource.Steam => WikidataClient.SteamAppId,
-                GameSource.Gog => WikidataClient.GogAppId,
                 _ => null,
             };
             if (property == null) continue;

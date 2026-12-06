@@ -358,6 +358,21 @@ public class GuideVaultTests : IDisposable
     }
 
     [Fact]
+    public void RemappingAGameToTheIdItAlreadyHasChangesNothing()
+    {
+        var vault = NewVault();
+        var game = vault.EnsureGame(Hades, "Hades", HadesStores);
+        vault.CreateGuide(game, "Notes", new PlayedOn());
+        var folder = game.Folder;
+
+        vault.RemapGame(game, Hades);
+
+        Assert.Equal(folder, game.Folder);
+        Assert.Equal(folder, vault.Scan().Games.Single().Folder);
+        Assert.Empty(_trashed);
+    }
+
+    [Fact]
     public void TwoFoldersNeverShareOneGameId()
     {
         var vault = NewVault();

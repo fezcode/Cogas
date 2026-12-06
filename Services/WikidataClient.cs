@@ -36,7 +36,6 @@ public sealed partial class WikidataClient : IWikidataGames
 
     // Checked against wikidata.org on 2026-12-06.
     public const string SteamAppId = "P1733";
-    public const string GogAppId = "P2725";
 
     /// <summary>
     /// "Instance of" values that mean a game: video game, remake, remaster, expansion,
