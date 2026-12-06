@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:Cogas.Views.Shell"
              xmlns:vm="using:Cogas.ViewModels"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -11,10 +12,7 @@
     <!-- ========================================================= -->
     <!-- COMMAND BAR                                               -->
     <!-- ========================================================= -->
-    <Border Grid.Row="0"
-            Background="{DynamicResource BgTopBar}"
-            BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,0,0,1"
-            Padding="24,14,24,14">
+    <shell:PageHeader Grid.Row="0" Padding="24,14,24,14">
       <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
           <TextBlock Text="My Profile" Classes="h1" VerticalAlignment="Center"/>
@@ -33,7 +31,7 @@
           </StackPanel>
         </Button>
       </Grid>
-    </Border>
+    </shell:PageHeader>
 
     <!-- ========================================================= -->
     <!-- PROFILE BODY                                              -->

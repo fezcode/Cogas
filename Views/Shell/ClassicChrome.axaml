@@ -76,4 +76,29 @@
       </ControlTemplate>
     </Setter>
   </Style>
+
+  <!-- Page bands. Every page's header and footer comes through these two. -->
+  <Style Selector="Window.chrome-classic shell|PageHeader">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{DynamicResource BgTopBar}"
+                BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,0,0,1"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Window.chrome-classic shell|PageFooter">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{DynamicResource BgTopBar}"
+                BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,1,0,0"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
 </Styles>

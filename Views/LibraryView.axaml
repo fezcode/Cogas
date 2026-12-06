@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:Cogas.Views.Shell"
              xmlns:vm="using:Cogas.ViewModels"
              xmlns:svc="using:Cogas.Services"
              xmlns:am="using:Avalonia.Media"
@@ -14,10 +15,7 @@
     <!-- ========================================================= -->
     <!-- UNIFIED HEADER & EXPANSIVE FILTER TOOLBAR                 -->
     <!-- ========================================================= -->
-    <Border Grid.Row="0" Grid.ColumnSpan="2"
-            Background="{DynamicResource BgTopBar}"
-            BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,0,0,1"
-            Padding="24,14,24,14">
+    <shell:PageHeader Grid.Row="0" Grid.ColumnSpan="2" Padding="24,14,24,14">
       <StackPanel Spacing="10">
 
         <!-- What the scan is doing, and how far through the platforms it is. Takes
@@ -202,7 +200,7 @@
         </Border>
 
       </StackPanel>
-    </Border>
+    </shell:PageHeader>
 
     <!-- ========================================================= -->
     <!-- 1. STANDARD GRID (LARGE POSTERS)                          -->
@@ -1342,10 +1340,9 @@
     <!-- ========================================================= -->
     <!-- STATUS BAR                                                -->
     <!-- ========================================================= -->
-    <Border Grid.Row="2" Grid.ColumnSpan="2" Background="{DynamicResource BgTopBar}"
-            BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,1,0,0" Padding="24,6">
+    <shell:PageFooter Grid.Row="2" Grid.ColumnSpan="2" Padding="24,6">
       <TextBlock Text="{Binding Status}" FontSize="11" Classes="muted"/>
-    </Border>
+    </shell:PageFooter>
   </Grid>
 
     <!-- New collection prompt -->

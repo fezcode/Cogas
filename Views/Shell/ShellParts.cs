@@ -112,3 +112,16 @@ public sealed class WindowButtons : TemplatedControl
     void OnMaximize(object? sender, RoutedEventArgs e) => MaximizeRequested?.Invoke(this, EventArgs.Empty);
     void OnClose(object? sender, RoutedEventArgs e) => CloseRequested?.Invoke(this, EventArgs.Empty);
 }
+
+/// <summary>
+/// The band at the top of a page that holds its title and commands. Each page
+/// supplies the content and padding; the chrome style supplies the band.
+/// </summary>
+public sealed class PageHeader : ContentControl
+{
+}
+
+/// <summary>The status band at the foot of a page.</summary>
+public sealed class PageFooter : ContentControl
+{
+}

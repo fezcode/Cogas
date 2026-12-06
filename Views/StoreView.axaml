@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:Cogas.Views.Shell"
              xmlns:vm="using:Cogas.ViewModels"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -13,10 +14,7 @@
     <!-- Title, the source switcher, and the active source's       -->
     <!-- search — the same top-bar anatomy as every other page.    -->
     <!-- ========================================================= -->
-    <Border Grid.Row="0"
-            Background="{DynamicResource BgTopBar}"
-            BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,0,0,1"
-            Padding="24,14,24,14">
+    <shell:PageHeader Grid.Row="0" Padding="24,14,24,14">
       <Grid ColumnDefinitions="Auto,Auto,*" VerticalAlignment="Center">
         <TextBlock Text="Store" Classes="h1" VerticalAlignment="Center"/>
 
@@ -165,7 +163,7 @@
           </StackPanel>
         </Panel>
       </Grid>
-    </Border>
+    </shell:PageHeader>
 
     <!-- ========================================================= -->
     <!-- DEALS — IsThereAnyDeal price comparison                   -->
@@ -515,9 +513,8 @@
     <!-- ========================================================= -->
     <!-- STATUS BAR                                                -->
     <!-- ========================================================= -->
-    <Border Grid.Row="2" Background="{DynamicResource BgTopBar}"
-            BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,1,0,0" Padding="24,6">
+    <shell:PageFooter Grid.Row="2" Padding="24,6">
       <TextBlock Text="{Binding ActiveStatus}" FontSize="11" Classes="muted"/>
-    </Border>
+    </shell:PageFooter>
   </Grid>
 </UserControl>

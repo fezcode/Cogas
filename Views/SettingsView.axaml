@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:Cogas.Views.Shell"
              xmlns:vm="using:Cogas.ViewModels"
              xmlns:models="using:Cogas.Models"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -29,10 +30,7 @@
     <!-- ========================================================= -->
     <!-- FLUENT COMMAND BAR                                        -->
     <!-- ========================================================= -->
-    <Border Grid.Row="0"
-            Background="{DynamicResource BgTopBar}"
-            BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,0,0,1"
-            Padding="24,14,24,14">
+    <shell:PageHeader Grid.Row="0" Padding="24,14,24,14">
       <Grid ColumnDefinitions="*,Auto,Auto" VerticalAlignment="Center">
         <StackPanel Spacing="2" VerticalAlignment="Center">
           <TextBlock Text="Settings" Classes="h1" VerticalAlignment="Center"/>
@@ -55,7 +53,7 @@
           </StackPanel>
         </Button>
       </Grid>
-    </Border>
+    </shell:PageHeader>
 
     <!-- ========================================================= -->
     <!-- SETTINGS PANELS STREAM                                    -->
@@ -532,9 +530,8 @@
     <!-- ========================================================= -->
     <!-- STATUS BAR                                                -->
     <!-- ========================================================= -->
-    <Border Grid.Row="2" Background="{DynamicResource BgTopBar}"
-            BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,1,0,0" Padding="24,6">
+    <shell:PageFooter Grid.Row="2" Padding="24,6">
       <TextBlock Text="{Binding Status}" FontSize="11" Classes="muted"/>
-    </Border>
+    </shell:PageFooter>
   </Grid>
 </UserControl>
