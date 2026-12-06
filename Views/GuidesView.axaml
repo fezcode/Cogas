@@ -479,7 +479,7 @@
 
         <!-- READING -->
         <Grid Grid.Row="1" IsVisible="{Binding IsReading}" ColumnDefinitions="*,Auto">
-          <Grid RowDefinitions="Auto,*">
+          <Grid RowDefinitions="Auto,Auto,Auto,*">
 
             <!-- Guide header: quiet, one line of facts -->
             <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="20,12,20,6">
@@ -491,15 +491,105 @@
                   <PathIcon Data="{StaticResource IconArrowForward}" Width="14" Height="14"/>
                 </Button>
               </StackPanel>
-              <Button Grid.Column="2" Classes="Modern" Command="{Binding EditCommand}" ToolTip.Tip="Edit this guide">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <PathIcon Data="{StaticResource IconPencil}" Width="11" Height="11"/>
-                  <TextBlock Text="Edit"/>
-                </StackPanel>
-              </Button>
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                <Button Classes="Ghost" Command="{Binding OpenPublishCommand}" Content="{Binding PublishButtonText}"
+                        ToolTip.Tip="Put this guide on the guides site, or see how it stands there"/>
+                <Button Classes="Modern" Command="{Binding EditCommand}" ToolTip.Tip="Edit this guide">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Data="{StaticResource IconPencil}" Width="11" Height="11"/>
+                    <TextBlock Text="Edit"/>
+                  </StackPanel>
+                </Button>
+              </StackPanel>
             </Grid>
 
-            <ScrollViewer Grid.Row="1" x:Name="ReaderScroll">
+            <!-- The site holds a newer revision than this PC -->
+            <Border Grid.Row="1" IsVisible="{Binding HasNewerRevision}" Margin="20,2,20,8" Padding="14,10"
+                    Background="{DynamicResource SurfaceHover}" BorderBrush="{DynamicResource Gold}" BorderThickness="1" CornerRadius="8">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding NewerRevisionText}" TextWrapping="Wrap" FontSize="12.5" LineHeight="19" VerticalAlignment="Center"/>
+                <Button Grid.Column="1" x:Name="GetRevisionButton" Classes="Modern" Content="Get it…" Margin="14,0,0,0" VerticalAlignment="Center">
+                  <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="themed">
+                      <StackPanel Width="300" Spacing="10">
+                        <TextBlock TextWrapping="Wrap" FontSize="12.5" LineHeight="19"
+                                   Text="The site's revision takes the place of the copy on this PC. That copy goes to the Recycle Bin, with any edits you have not published."/>
+                        <Button Classes="Accent" Content="Replace my copy" HorizontalAlignment="Left" Click="OnGetSiteRevision"/>
+                      </StackPanel>
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
+              </Grid>
+            </Border>
+
+            <!-- Publishing -->
+            <Border Grid.Row="2" IsVisible="{Binding IsPublishOpen}" Margin="20,2,20,10" Padding="18,14,14,16"
+                    Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8">
+              <StackPanel Spacing="10" MaxWidth="700" HorizontalAlignment="Left">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="Publish to" FontSize="15" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding SiteHost}" FontSize="15" FontWeight="SemiBold"/>
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="Icon" Command="{Binding ClosePublishCommand}" ToolTip.Tip="Close">
+                    <PathIcon Data="{StaticResource IconClose}" Width="10" Height="10"/>
+                  </Button>
+                </Grid>
+
+                <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsPublished}">
+                  <TextBlock Text="{Binding PublishedText}" Classes="muted" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                  <Button Classes="SegText" Command="{Binding OpenOnSiteCommand}" Padding="0">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <TextBlock Text="Open its page" FontSize="12.5" Foreground="{DynamicResource Cyan}"/>
+                      <PathIcon Data="{StaticResource IconExternalLink}" Width="9" Height="9" Foreground="{DynamicResource Cyan}"/>
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Text="What is sent:" Classes="muted" FontSize="12.5"/>
+                  <TextBlock Text="{Binding PublishSummary}" FontSize="12.5"/>
+                </StackPanel>
+
+                <StackPanel Spacing="4" IsVisible="{Binding HasPublishProblems}">
+                  <TextBlock Text="Before this can be published" FontSize="12.5" FontWeight="SemiBold"/>
+                  <ItemsControl ItemsSource="{Binding PublishProblems}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Grid ColumnDefinitions="14,*" Margin="0,2">
+                          <TextBlock Text="•" Foreground="{DynamicResource Red}" FontSize="12.5"/>
+                          <TextBlock Grid.Column="1" Text="{Binding}" TextWrapping="Wrap" FontSize="12.5" LineHeight="19"/>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+
+                <TextBlock Text="{Binding LicenceText}" Classes="muted" FontSize="12" LineHeight="18" TextWrapping="Wrap"/>
+
+                <StackPanel Spacing="6" IsVisible="{Binding !IsSignedIn}">
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock Text="{Binding SignedInText}" FontSize="12.5" VerticalAlignment="Center"/>
+                    <Button Classes="Modern" Content="Sign in" Command="{Binding SignInCommand}" IsVisible="{Binding CanSignIn}"/>
+                    <Button Classes="Ghost" Content="Cancel" Command="{Binding CancelSignInCommand}" IsVisible="{Binding IsSigningIn}"/>
+                  </StackPanel>
+                  <TextBlock Text="{Binding SignInMessage}" IsVisible="{Binding HasSignInMessage}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                </StackPanel>
+
+                <TextBlock Text="{Binding PublishMessage}" IsVisible="{Binding HasPublishMessage}" TextWrapping="Wrap"
+                           FontSize="12.5" LineHeight="19" FontWeight="Medium"/>
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsPublishing}" Height="3" MinWidth="220" HorizontalAlignment="Left"/>
+
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
+                  <Button Classes="Accent" Content="Publish" Command="{Binding PublishCommand}" IsEnabled="{Binding CanPublish}"/>
+                  <Button Classes="Ghost" Content="Take it down" Command="{Binding UnpublishCommand}" IsVisible="{Binding CanUnpublish}"
+                          ToolTip.Tip="Readers stop seeing it; reviews and corrections are kept"/>
+                  <Button Classes="Ghost" Content="Show it again" Command="{Binding PublishAgainCommand}" IsVisible="{Binding CanPublishAgain}"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <ScrollViewer Grid.Row="3" x:Name="ReaderScroll">
               <StackPanel MaxWidth="750" HorizontalAlignment="Left" Margin="8,6,32,56">
 
                 <WrapPanel Orientation="Horizontal" Margin="62,0,0,22">

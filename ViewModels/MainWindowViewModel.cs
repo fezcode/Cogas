@@ -336,6 +336,9 @@ public sealed class MainWindowViewModel : ViewModelBase
         Settings = new SettingsViewModel(services, () => Library.RescanAsync());
         Profile = new ProfileViewModel(Library);
         Storage = new StorageViewModel(Library, services, ShowInLibrary);
+        // A site named for this run (a local one, say) takes the real one's place, with its own sign-in.
+        if (Services.Guides.GuideSite.ParseAddress(Program.Options.GuidesSite) is { } site)
+            services.GuideAccount = new Services.Guides.GuideAccount(services.Settings, new Services.Guides.GuideSite(site));
         Guides = new GuidesViewModel(services, () => Library.AllGames.Select(g => g.Item).ToList(),
             vaultForThisRun: Program.Options.GuidesVault);
         Settings.Guides = Guides;

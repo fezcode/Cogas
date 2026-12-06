@@ -256,6 +256,12 @@ public partial class GuidesView : UserControl
 
     void InsertPicture(string markdown) => Apply((t, s, x) => MarkdownEdit.Insert(t, s, x, markdown, ownLine: true));
 
+    void OnGetSiteRevision(object? sender, RoutedEventArgs e)
+    {
+        GetRevisionButton.Flyout?.Hide();
+        Vm?.GetSiteRevisionCommand.Execute().Subscribe();
+    }
+
     void OnBodyKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.KeyModifiers != KeyModifiers.Control) return;

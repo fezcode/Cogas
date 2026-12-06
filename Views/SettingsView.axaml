@@ -684,6 +684,22 @@
             <Rectangle Height="1" Fill="{DynamicResource Line}" HorizontalAlignment="Stretch"/>
 
             <StackPanel Spacing="6">
+              <TextBlock Text="Publishing" FontSize="12" Classes="muted"/>
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Text="{Binding Guides.SignedInText}" FontSize="13" VerticalAlignment="Center"/>
+                <Button Classes="Modern" Content="Sign in" Command="{Binding Guides.SignInCommand}" IsVisible="{Binding Guides.CanSignIn}"/>
+                <Button Classes="Ghost" Content="Cancel" Command="{Binding Guides.CancelSignInCommand}" IsVisible="{Binding Guides.IsSigningIn}"/>
+                <Button Classes="Ghost" Content="Sign out" Command="{Binding Guides.SignOutCommand}" IsVisible="{Binding Guides.IsSignedIn}"/>
+              </StackPanel>
+              <TextBlock Text="{Binding Guides.SignInMessage}" IsVisible="{Binding Guides.HasSignInMessage}"
+                         FontSize="12" Classes="muted" TextWrapping="Wrap"/>
+              <TextBlock FontSize="11" Classes="dim" TextWrapping="Wrap"
+                         Text="Signing in opens the guides site in your browser. A guide is only sent when you press Publish on it."/>
+            </StackPanel>
+
+            <Rectangle Height="1" Fill="{DynamicResource Line}" HorizontalAlignment="Stretch"/>
+
+            <StackPanel Spacing="6">
               <TextBlock Text="New pictures are stored as" FontSize="12" Classes="muted"/>
               <StackPanel Orientation="Horizontal" Spacing="18">
                 <RadioButton GroupName="GuideImageFormat" Content="WebP (smaller)" IsChecked="{Binding Guides.SaveAsWebp}"/>
