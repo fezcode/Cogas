@@ -1,0 +1,271 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
+
+namespace Cogas.Services.Guides;
+
+/// <summary>
+/// The site refused, or could not be reached. <see cref="Exception.Message"/> is fit to show:
+/// the site's own words when it gave any, never a token or a raw response.
+/// </summary>
+public sealed class SiteException : Exception
+{
+    public SiteException(string code, string message, int status = 0) : base(message)
+    {
+        Code = code;
+        Status = status;
+    }
+
+    public string Code { get; }
+    public int Status { get; }
+    public TimeSpan? RetryAfter { get; init; }
+
+    /// <summary>The site's latest revision, when a publish was refused as behind.</summary>
+    public int? Latest { get; init; }
+
+    /// <summary>The file in the package the refusal is about.</summary>
+    public string? File { get; init; }
+
+    public bool SignedOut => Status == 401;
+}
+
+public sealed record SiteAccount(string Id, string Username, string Name);
+
+public sealed record PublishResult(string Id, int Revision, string Url, DateTime Published);
+
+public sealed record SiteGuide(int Revision, string Url);
+
+/// <summary>cogas.fezcode.studio's API (the site's design, sections 14, 17 and 23).</summary>
+public sealed class GuideSite
+{
+    public const string DefaultAddress = "https://cogas.fezcode.studio";
+    const string ClientId = "cogas-desktop";
+    static readonly TimeSpan Short = TimeSpan.FromSeconds(30);
+    static readonly TimeSpan Long = TimeSpan.FromMinutes(30);
+
+    readonly HttpClient _http;
+
+    public GuideSite(Uri address, HttpMessageHandler? handler = null)
+    {
+        Address = address;
+        _http = handler != null ? new HttpClient(handler) : new HttpClient();
+        _http.Timeout = Timeout.InfiniteTimeSpan; // each call sets its own limit
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("Cogas/0.4 (+https://github.com/fezcode/Cogas)");
+    }
+
+    public Uri Address { get; }
+
+    /// <summary>The address without its trailing slash, as it is written into a guide's origin.</summary>
+    public string AddressText => Address.ToString().TrimEnd('/');
+
+    /// <summary>
+    /// A site address is https, or plain http on this computer for trying a local site.
+    /// Anything else is refused: a token must never travel in the clear or to a path.
+    /// </summary>
+    public static Uri? ParseAddress(string? text)
+    {
+        if (!Uri.TryCreate(text?.Trim(), UriKind.Absolute, out var uri)) return null;
+        if (uri.UserInfo.Length > 0 || uri.Query.Length > 0 || uri.Fragment.Length > 0 || uri.AbsolutePath != "/") return null;
+        var local = uri.Host is "127.0.0.1" or "localhost" or "[::1]";
+        if (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && local))
+            return new Uri(uri.GetLeftPart(UriPartial.Authority) + "/");
+        return null;
+    }
+
+    public string AuthorizeUrl(string redirectUri, string challenge, string state, string deviceName) =>
+        new Uri(Address, "oauth/authorize") +
+        "?response_type=code&client_id=" + ClientId +
+        "&redirect_uri=" + Uri.EscapeDataString(redirectUri) +
+        "&code_challenge=" + Uri.EscapeDataString(challenge) +
+        "&code_challenge_method=S256" +
+        "&state=" + Uri.EscapeDataString(state) +
+        "&device_name=" + Uri.EscapeDataString(deviceName);
+
+    public async Task<string> TokenAsync(string code, string verifier, string redirectUri, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(Address, "oauth/token"))
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["grant_type"] = "authorization_code",
+                ["client_id"] = ClientId,
+                ["code"] = code,
+                ["code_verifier"] = verifier,
+                ["redirect_uri"] = redirectUri,
+            }),
+        };
+        using var doc = await JsonAsync(request, null, Short, ct).ConfigureAwait(false);
+        return Text(doc.RootElement, "access_token") ?? throw new SiteException("bad_answer", "The site did not finish the sign-in.");
+    }
+
+    public async Task<SiteAccount> MeAsync(string token, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, Api("me"));
+        using var doc = await JsonAsync(request, token, Short, ct).ConfigureAwait(false);
+        var id = Text(doc.RootElement, "id") ?? throw new SiteException("bad_answer", "The site did not say who is signed in.");
+        var username = Text(doc.RootElement, "username") ?? "";
+        return new SiteAccount(id, username, Text(doc.RootElement, "name") ?? username);
+    }
+
+    public async Task<PublishResult> PublishAsync(string token, byte[] package, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, Api("guides")) { Content = new ByteArrayContent(package) };
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/zip");
+        using var doc = await JsonAsync(request, token, Long, ct).ConfigureAwait(false);
+        var root = doc.RootElement;
+        if (Text(root, "id") is not { } id || Text(root, "url") is not { } url ||
+            !root.TryGetProperty("revision", out var revision) || !revision.TryGetInt32(out var number))
+            throw new SiteException("bad_answer", "The site took the guide but did not say where it put it.");
+        return new PublishResult(id, number, url, Date(Text(root, "published")));
+    }
+
+    public Task UnpublishAsync(string token, Guid guide, CancellationToken ct = default) =>
+        PostAsync(Api($"guides/{guide:D}/unpublish"), token, ct);
+
+    public Task PublishAgainAsync(string token, Guid guide, CancellationToken ct = default) =>
+        PostAsync(Api($"guides/{guide:D}/publish"), token, ct);
+
+    public Task RevokeAsync(string token, CancellationToken ct = default) =>
+        PostAsync(new Uri(Address, "oauth/revoke"), token, ct);
+
+    /// <summary>The guide's latest revision on the site, or null when it is not there (or taken down).</summary>
+    public async Task<SiteGuide?> GuideAsync(Guid guide, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, Api($"guides/{guide:D}"));
+        try
+        {
+            using var doc = await JsonAsync(request, null, Short, ct).ConfigureAwait(false);
+            var root = doc.RootElement;
+            if (!root.TryGetProperty("revision", out var revision) || !revision.TryGetInt32(out var number)) return null;
+            return new SiteGuide(number, Text(root, "url") ?? "");
+        }
+        catch (SiteException ex) when (ex.Status is 404 or 410)
+        {
+            return null;
+        }
+    }
+
+    public async Task<byte[]> PackageAsync(Guid guide, int revision, long maxBytes = GuidePackage.MaxUploadBytes, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, Api($"guides/{guide:D}/revisions/{revision}/package"));
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(Long);
+        using var response = await SendAsync(request, null, limit.Token, ct).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode) throw await ErrorAsync(response, limit.Token).ConfigureAwait(false);
+        if (response.Content.Headers.ContentLength > maxBytes) throw TooLarge();
+
+        using var stream = await response.Content.ReadAsStreamAsync(limit.Token).ConfigureAwait(false);
+        var memory = new MemoryStream();
+        var buffer = new byte[81920];
+        int read;
+        while ((read = await stream.ReadAsync(buffer, limit.Token).ConfigureAwait(false)) > 0)
+        {
+            if (memory.Length + read > maxBytes) throw TooLarge();
+            memory.Write(buffer, 0, read);
+        }
+        return memory.ToArray();
+
+        static SiteException TooLarge() => new("too_large", "The site sent a package larger than a guide may be.");
+    }
+
+    Uri Api(string path) => new(Address, "api/v1/" + path);
+
+    async Task PostAsync(Uri address, string token, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, address);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(Short);
+        using var response = await SendAsync(request, token, limit.Token, ct).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode) throw await ErrorAsync(response, limit.Token).ConfigureAwait(false);
+    }
+
+    async Task<JsonDocument> JsonAsync(HttpRequestMessage request, string? token, TimeSpan timeout, CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(timeout);
+        using var response = await SendAsync(request, token, limit.Token, ct).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode) throw await ErrorAsync(response, limit.Token).ConfigureAwait(false);
+        try
+        {
+            var bytes = await response.Content.ReadAsByteArrayAsync(limit.Token).ConfigureAwait(false);
+            return JsonDocument.Parse(bytes);
+        }
+        catch (JsonException)
+        {
+            throw new SiteException("bad_answer", "The site answered with something Cogas does not understand.", (int)response.StatusCode);
+        }
+    }
+
+    async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, string? token, CancellationToken limited, CancellationToken callers)
+    {
+        if (token != null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        try
+        {
+            return await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limited).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!callers.IsCancellationRequested)
+        {
+            throw new SiteException("unreachable", $"{Address.Host} took too long to answer.");
+        }
+        catch (HttpRequestException)
+        {
+            throw new SiteException("unreachable", $"{Address.Host} could not be reached. Check the connection and try again.");
+        }
+    }
+
+    static async Task<SiteException> ErrorAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        var status = (int)response.StatusCode;
+        string? code = null, message = null, file = null;
+        int? latest = null;
+        try
+        {
+            var bytes = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+            if (bytes.Length is > 0 and < 65536)
+            {
+                using var doc = JsonDocument.Parse(bytes);
+                if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("error", out var error))
+                {
+                    if (error.ValueKind == JsonValueKind.String)
+                    {
+                        code = error.GetString(); // the OAuth endpoints answer {"error": "invalid_grant"}
+                    }
+                    else if (error.ValueKind == JsonValueKind.Object)
+                    {
+                        code = Text(error, "code");
+                        message = Text(error, "message");
+                        if (error.TryGetProperty("details", out var details) && details.ValueKind == JsonValueKind.Object)
+                        {
+                            file = Text(details, "path");
+                            if (details.TryGetProperty("latest", out var l) && l.TryGetInt32(out var n)) latest = n;
+                        }
+                    }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or HttpRequestException or IOException)
+        {
+            // Not the site's JSON (a proxy's page, a cut connection): the status is all there is.
+        }
+
+        TimeSpan? retry = response.Headers.RetryAfter?.Delta;
+        code ??= status switch { 401 => "unauthorized", 404 => "not_found", 410 => "gone", 429 => "rate_limited", _ => "http_" + status };
+        message ??= code switch
+        {
+            "unauthorized" => "The site no longer accepts this sign-in. Sign in again.",
+            "invalid_grant" => "The sign-in was not completed in time. Try again.",
+            "rate_limited" => "The site is busy or the day's limit is reached.",
+            _ => $"The site answered with an error ({status}).",
+        };
+        return new SiteException(code, message, status) { RetryAfter = retry, Latest = latest, File = file };
+    }
+
+    static string? Text(JsonElement o, string key) =>
+        o.ValueKind == JsonValueKind.Object && o.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    static DateTime Date(string? raw) =>
+        DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var v)
+            ? v
+            : DateTime.UtcNow;
+}
