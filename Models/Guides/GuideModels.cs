@@ -14,6 +14,13 @@ public sealed record PlayedOn(string? Store = null, string? StoreId = null, stri
     public bool IsEmpty => Store == null && StoreId == null && Edition == null && GameVersion == null;
 }
 
+/// <summary>
+/// Where a guide was published (format section 6). Cogas's own bookkeeping, written
+/// only from what the site answered. <paramref name="Unpublished"/> is set while the
+/// author has it taken down.
+/// </summary>
+public sealed record GuideOrigin(string Site, string Url, int PublishedRevision, DateTime Published, bool Unpublished = false);
+
 /// <summary>One stuck point: a title, an optional Markdown file, and child entries.</summary>
 public sealed class GuideEntry
 {

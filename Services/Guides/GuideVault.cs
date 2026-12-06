@@ -247,6 +247,14 @@ public sealed partial class GuideVault
                 read.Str(played, "edition"), read.Str(played, "game version")),
         };
 
+        if (PimlRead.Obj(root, "origin") is { } origin &&
+            read.Str(origin, "site") is { } site && read.Str(origin, "url") is { } url &&
+            PimlRead.Int(origin, "published revision") is { } publishedRevision and >= 1)
+        {
+            guide.Origin = new GuideOrigin(site, url, (int)Math.Min(publishedRevision, int.MaxValue),
+                PimlRead.Date(read.Str(origin, "published")), PimlRead.Bool(origin, "unpublished"));
+        }
+
         var used = new HashSet<string>(StringComparer.Ordinal);
         // Ids written in the file are honoured first; only then are the missing ones made up,
         // so an entry without an id never takes one that a later entry already has.
@@ -507,7 +515,7 @@ public sealed partial class GuideVault
     static readonly string[] GuideKeys =
     {
         "format", "id", "title", "summary", "language", "author", "created", "updated",
-        "revision", "played on", "entries", "media",
+        "revision", "played on", "entries", "media", "origin",
     };
 
     /// <summary>
@@ -517,7 +525,13 @@ public sealed partial class GuideVault
     public void SaveGuide(VaultGuide guide, bool touch = true)
     {
         RequireFolder(guide);
-        if (touch) guide.Updated = Now();
+        if (touch)
+        {
+            guide.Updated = Now();
+            // A published revision is never changed: the first edit after it is the next one (format 5).
+            if (guide.Origin is { } published && guide.Revision <= published.PublishedRevision)
+                guide.Revision = published.PublishedRevision + 1;
+        }
         var path = Path.Combine(guide.Folder, "guide.piml");
         var old = File.Exists(path) ? PimlDocument.Parse(GuideFiles.ReadText(path)) : null;
         var oldRoot = old?.Root;
@@ -551,6 +565,18 @@ public sealed partial class GuideVault
         var oldEntries = new Dictionary<string, PimlObject>(StringComparer.Ordinal);
         if (read != null) IndexEntries(read, PimlRead.Items(oldRoot, "entries"), oldEntries);
         fresh.Add("entries", BuildEntries(guide.Entries, oldEntries));
+
+        if (guide.Origin is { } o6)
+        {
+            var origin = PimlRead.Obj(oldRoot, "origin") is { } oldOrigin ? (PimlObject)PimlRead.Clone(oldOrigin) : new PimlObject();
+            origin.Set("site", Scalar(o6.Site));
+            origin.Set("url", Scalar(o6.Url));
+            origin.Set("published revision", o6.PublishedRevision);
+            origin.Set("published", PimlRead.Date(o6.Published));
+            if (o6.Unpublished) origin.Set("unpublished", true);
+            else origin.Remove("unpublished");
+            fresh.Add("origin", origin);
+        }
 
         var media = new PimlArray();
         var oldMedia = new Dictionary<string, PimlObject>(StringComparer.Ordinal);

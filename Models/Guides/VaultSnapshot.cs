@@ -42,6 +42,12 @@ public sealed class VaultGuide
     public List<GuideEntry> Entries { get; set; } = new();
     public List<MediaItem> Media { get; set; } = new();
 
+    /// <summary>Null until the guide has been published.</summary>
+    public GuideOrigin? Origin { get; set; }
+
+    /// <summary>Never published, or edited since: there is something the site does not have.</summary>
+    public bool HasUnpublishedChanges => Origin == null || Revision > Origin.PublishedRevision;
+
     /// <summary>The game this guide sits under; set by the scan.</summary>
     public VaultGame? Game { get; set; }
 

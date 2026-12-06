@@ -315,6 +315,50 @@ public class GuideVaultTests : IDisposable
     }
 
     [Fact]
+    public void WhereAGuideWasPublishedIsKeptInItsFile()
+    {
+        var vault = NewVault();
+        var guide = WriteSample(vault);
+        var when = new DateTime(2026, 12, 20, 10, 0, 0, DateTimeKind.Utc);
+        guide.Origin = new GuideOrigin("https://cogas.fezcode.studio", "https://cogas.fezcode.studio/g/abc", 1, when);
+        vault.SaveGuide(guide, touch: false);
+
+        var text = File.ReadAllText(Path.Combine(guide.Folder, "guide.piml"));
+        Assert.Contains("(origin)", text);
+        Assert.Contains("(published revision) 1", text);
+        Assert.Equal(guide.Origin, vault.Scan().Guides.Single().Origin);
+
+        guide.Origin = guide.Origin with { Unpublished = true };
+        vault.SaveGuide(guide, touch: false);
+        Assert.True(vault.Scan().Guides.Single().Origin!.Unpublished);
+
+        guide.Origin = null;
+        vault.SaveGuide(guide, touch: false);
+        Assert.Null(vault.Scan().Guides.Single().Origin);
+    }
+
+    [Fact]
+    public void TheFirstEditAfterPublishingMovesToTheNextRevisionAndLaterEditsStayThere()
+    {
+        var vault = NewVault();
+        var guide = WriteSample(vault);
+        vault.SaveGuide(guide);
+        Assert.Equal(1, guide.Revision); // never published: stays at 1 however often it is saved
+
+        guide.Origin = new GuideOrigin("https://cogas.fezcode.studio", "https://cogas.fezcode.studio/g/abc", 1, DateTime.UtcNow);
+        vault.SaveGuide(guide, touch: false);
+        Assert.Equal(1, guide.Revision); // recording the publish is not an edit
+        Assert.False(guide.HasUnpublishedChanges);
+
+        guide.Title = "Getting through Elysium, again";
+        vault.SaveGuide(guide);
+        vault.SaveGuide(guide);
+        Assert.Equal(2, guide.Revision);
+        Assert.True(guide.HasUnpublishedChanges);
+        Assert.Equal(2, vault.Scan().Guides.Single().Revision);
+    }
+
+    [Fact]
     public void TheSamePictureAddedTwiceIsStoredOnce()
     {
         var vault = NewVault();
