@@ -25,6 +25,7 @@ public sealed class AppServices
     public PlayHistoryService PlayHistory { get; }
     public SessionTracker Sessions { get; }
     public LaunchOptionsService LaunchOptions { get; }
+    public RunningGame Running { get; }
     public WikidataClient Wikidata { get; }
     public GameIdService GameIds { get; }
     public IReadOnlyList<IGameProvider> Providers { get; }
@@ -60,6 +61,7 @@ public sealed class AppServices
         PlayHistory = new PlayHistoryService(Db);
         Sessions = new SessionTracker(Db);
         LaunchOptions = new LaunchOptionsService(Db);
+        Running = new RunningGame(Sessions);
 
         var reg = new WindowsRegistryReader();
         var steam = Steam = new SteamWebApi();
