@@ -7,6 +7,12 @@ namespace Cogas;
 /// <param name="Unknown">Arguments Cogas does not recognise; they are ignored.</param>
 public sealed record StartupOptions(bool BigPicture, bool Help, bool Version, IReadOnlyList<string> Unknown)
 {
+    /// <summary>Developer flag: wear this theme for this run only. Never saved.</summary>
+    public string? Theme { get; init; }
+
+    /// <summary>Developer flag: open on this page instead of Library.</summary>
+    public string? Page { get; init; }
+
     public static readonly StartupOptions Default = new(false, false, false, Array.Empty<string>());
 }
 
@@ -19,12 +25,26 @@ public static class CommandLine
     public static StartupOptions Parse(IEnumerable<string>? args)
     {
         bool bigPicture = false, help = false, version = false;
+        string? theme = null, page = null;
         var unknown = new List<string>();
 
-        foreach (var raw in args ?? Array.Empty<string>())
+        var list = (args ?? Array.Empty<string>()).ToList();
+        for (var i = 0; i < list.Count; i++)
         {
+            var raw = list[i];
             var arg = raw.Trim();
             if (arg.Length == 0) continue;
+
+            // A value is the next argument, unless that is itself a flag: then the
+            // option was given without one and is ignored.
+            string? TakeValue()
+            {
+                if (i + 1 >= list.Count) return null;
+                var next = list[i + 1].Trim();
+                if (next.Length == 0 || next.StartsWith('-') || next.StartsWith('/')) return null;
+                i++;
+                return next;
+            }
 
             // Windows users and shortcut targets reach for /flag as often as --flag.
             var key = arg.StartsWith('/') ? "--" + arg[1..] : arg;
@@ -41,12 +61,16 @@ public static class CommandLine
                 case "-v":
                 case "--version":
                     version = true; break;
+                case "--theme":
+                    theme = TakeValue(); break;
+                case "--page":
+                    page = TakeValue(); break;
                 default:
                     unknown.Add(raw); break;
             }
         }
 
-        return new StartupOptions(bigPicture, help, version, unknown);
+        return new StartupOptions(bigPicture, help, version, unknown) { Theme = theme, Page = page };
     }
 
     /// <summary>The usage text printed by <c>-h/--help</c>.</summary>
@@ -60,6 +84,10 @@ public static class CommandLine
                           Closing Big Picture leaves the normal Cogas window.
           -v, --version   Print version and exit
           -h, --help      Show this help and exit
+
+        Developer
+          --theme <key>   Wear a theme for this run only, without saving it
+          --page <name>   Open on a page (library, store, deals, ...)
 
         Keys
           F11             Open Big Picture from the library

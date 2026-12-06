@@ -69,4 +69,31 @@ public class CommandLineTests
         Assert.Contains("--help", help);
         Assert.Contains("--version", help);
     }
+
+    [Fact]
+    public void ThemeAndPageAreParsed()
+    {
+        var o = CommandLine.Parse(new[] { "--theme", "blueprint", "--page", "settings" });
+
+        Assert.Equal("blueprint", o.Theme);
+        Assert.Equal("settings", o.Page);
+        Assert.Empty(o.Unknown);
+    }
+
+    [Fact]
+    public void ThemeWithoutAValueIsIgnored()
+    {
+        var o = CommandLine.Parse(new[] { "--theme" });
+
+        Assert.Null(o.Theme);
+    }
+
+    [Fact]
+    public void AFlagIsNeverTakenAsAThemeValue()
+    {
+        var o = CommandLine.Parse(new[] { "--theme", "--big-picture" });
+
+        Assert.Null(o.Theme);
+        Assert.True(o.BigPicture);
+    }
 }

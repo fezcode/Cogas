@@ -72,7 +72,9 @@ public partial class App : Application
             // so the saved theme has to land before any content is revealed.
             StartupTrace.Time("ApplyTheme", () =>
             {
-                ThemeManager.ApplyTheme(ThemeCatalog.FindTheme(services.Settings.Theme));
+                // --theme dresses this run only; the saved choice is not touched.
+                ThemeManager.ApplyTheme(ThemeCatalog.FindTheme(
+                    Program.Options.Theme ?? services.Settings.Theme));
                 ThemeManager.ApplyFont(ThemeCatalog.FindFont(services.Settings.Font));
             });
 
@@ -88,6 +90,12 @@ public partial class App : Application
                 () => window.DataContext = vm);
 
             StartHisashiMenu(desktop, services, vm);
+
+            // --page: an unknown name leaves Library selected.
+            if (Program.Options.Page is { } page &&
+                vm.NavItems.FirstOrDefault(n =>
+                    string.Equals(n.Name, page, StringComparison.OrdinalIgnoreCase)) is { } nav)
+                vm.SelectedNav = nav;
 
             await vm.Library.RescanAsync();
             if (Program.Options.BigPicture)
