@@ -732,7 +732,7 @@
                   <Button Classes="tool" Content="List" Click="OnList"/>
                   <Button Classes="tool" Content="Link" x:Name="LinkButton" Click="OnLink" ToolTip.Tip="Link to an entry, a heading or another guide  (Ctrl+K)">
                     <FlyoutBase.AttachedFlyout>
-                      <Flyout Placement="BottomEdgeAlignedLeft">
+                      <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="themed">
                         <StackPanel Width="340" Spacing="8">
                           <TextBox x:Name="LinkFilter" Watermark="Find an entry, or paste a web address" TextChanged="OnLinkFilterChanged"
                                    KeyDown="OnLinkFilterKeyDown"/>

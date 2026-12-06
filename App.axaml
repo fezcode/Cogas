@@ -292,6 +292,16 @@
         </Style>
 
         <!-- Ghost Flat Button -->
+        <!-- A flyout that wears the theme rather than the toolkit's grey. -->
+        <Style Selector="FlyoutPresenter.themed">
+            <Setter Property="Background" Value="{DynamicResource BgSolid}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBright}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource RadiusCard}"/>
+            <Setter Property="Padding" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+        </Style>
+
         <Style Selector="Button.Ghost">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
