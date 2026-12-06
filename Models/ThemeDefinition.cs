@@ -38,6 +38,9 @@ public sealed record ThemeDefinition(
     // accent would render those invisible, so it can name a contrasting one instead.
     string? SidebarAccent = null)
 {
+    /// <summary>The shell structure this theme wears. Every palette so far is Classic.</summary>
+    public ChromeStyle Chrome { get; init; } = ChromeStyle.Classic;
+
     // Ink for text, icons and washes drawn on the sidebar. Null means the shared
     // defaults in ThemeTokens, which suit a dark sidebar.
     public string? SidebarStrong { get; init; }

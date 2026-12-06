@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Cogas.Services.ChromeHost.Attach(this);
 
         // Windows adds an ~8px off-screen border when maximized in extended client area mode.
         // Adjusting margin when maximized ensures edges and padding are pixel-perfect.

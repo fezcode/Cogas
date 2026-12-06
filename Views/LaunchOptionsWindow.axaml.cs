@@ -26,6 +26,7 @@ public partial class LaunchOptionsWindow : Window
     public LaunchOptionsWindow(GameEntry entry, LaunchOptions current)
     {
         InitializeComponent();
+        Cogas.Services.ChromeHost.Attach(this);
         _entry = entry;
         _needsExe = LaunchPlan.ArgsNeedExecutable(entry);
 

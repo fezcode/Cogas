@@ -19,10 +19,14 @@ public static class ThemeManager
         Application.Current.RequestedThemeVariant =
             theme.IsDark ? ThemeVariant.Dark : ThemeVariant.Light;
 
+        // The class goes on first, so the templates it selects are in place by the
+        // time the tokens they read arrive.
+        ChromeHost.Set(theme.Chrome);
+
         foreach (var (key, color) in ThemeTokens.Brushes(theme))
             res[key] = new SolidColorBrush(color);
 
-        ApplyShape(ChromeStyle.Classic);
+        ApplyShape(theme.Chrome);
 
         // Fluent Theme system accent overrides (for ComboBox, focus rings, etc.)
         try
