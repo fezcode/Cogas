@@ -50,6 +50,7 @@ Two more flags exist for development and are not saved anywhere:
 Cogas.exe --theme harbor-night   # wear a theme for this run only
 Cogas.exe --page settings        # open on a page instead of Library
 Cogas.exe --guides-vault D:\Vault # read guides from this vault for this run only
+Cogas.exe --guides-site http://127.0.0.1:8799  # publish guides to this site for this run only
 ```
 
 `tools\shell-shots.ps1` uses them to capture the window in every theme and compare the result against an earlier capture, which is how a change to the shell is shown to have moved nothing.

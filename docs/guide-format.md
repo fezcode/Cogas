@@ -356,10 +356,10 @@ stay valid under it.
 - The format keeps no local edit history. Someone who wants one can keep the
   vault in a synced or versioned folder; it is only text and images.
 
-## 6. Publishing (reserved, not in profile v1)
+## 6. Publishing
 
-Nothing in the first release publishes. These rules exist so that it can later
-without a format change.
+Cogas publishes a guide to a guides site when its author asks it to. These
+rules are what the app and the site agree on.
 
 - **The package** is a zip with extension `.cogasguide`. Its root holds
   `guide.piml`, `game.piml`, `entries/` and `media/` directly, with no
@@ -401,6 +401,8 @@ without a format change.
   (published) 2026-12-20T10:00:00Z
 ```
 
+- While the author has the guide taken down, Cogas adds `(unpublished) true`
+  to `origin` and removes it when the guide is shown again.
 - A guide downloaded from the site carries the same `origin` block and its
   original `author`. It lives beside local guides, under
   `games/<game-folder>/community/<guide-folder>/`, and is read-only in the app.
