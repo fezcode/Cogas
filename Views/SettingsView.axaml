@@ -252,7 +252,7 @@
                   </LinearGradientBrush>
                 </Border.Background>
               </Border>
-              <Slider Minimum="0" Maximum="360" Value="{Binding GlassHue}" Margin="0,-6,0,0"/>
+              <Slider Minimum="0" Maximum="359" Value="{Binding GlassHue}" Margin="0,-6,0,0"/>
             </StackPanel>
 
             <StackPanel MaxWidth="480" HorizontalAlignment="Left" Width="480">

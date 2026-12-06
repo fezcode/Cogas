@@ -30,6 +30,11 @@ public static class ThemeTokens
         }
 
         Set("Bg0", theme.Bg0);
+        // The page colour where something must hide what is behind it. A style
+        // whose pages are clear (the glass, Binder) lends its popup colour.
+        if (Color.TryParse(theme.Bg0, out var page) && page.A == 255) b["BgSolid"] = page;
+        else if (Color.TryParse(theme.BgElevated, out var raised))
+            b["BgSolid"] = Color.FromRgb(raised.R, raised.G, raised.B);
         Set("BgSidebar", theme.BgSidebar);
         Set("BgTopBar", theme.BgTopBar);
         Set("BgElevated", theme.BgElevated);

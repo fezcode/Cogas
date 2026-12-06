@@ -628,7 +628,7 @@
          DataContext is the StartupStatus, set in code-behind, because the window's
          own context is deliberately empty until the view models are built. -->
     <Border x:Name="StartupOverlay" x:DataType="svc:StartupStatus"
-            Background="{DynamicResource Bg0}"
+            Background="{DynamicResource BgSolid}"
             IsVisible="{Binding IsStarting}"
             IsHitTestVisible="False">
       <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"

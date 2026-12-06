@@ -673,6 +673,8 @@ public sealed class SettingsViewModel : ViewModelBase
 
         if (SelectedTheme != null) ThemeManager.ApplyTheme(SelectedTheme);
         if (SelectedFont != null) ThemeManager.ApplyFont(SelectedFont);
+        this.RaisePropertyChanged(nameof(IsGlassSelected));
+        this.RaisePropertyChanged(nameof(IsFinderSelected));
 
         IsDirty = false;
         Status = "Settings saved successfully.";

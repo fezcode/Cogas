@@ -61,6 +61,7 @@
 
         <!-- Backdrops -->
         <SolidColorBrush x:Key="Bg0" Color="#FAF7EE"/>
+        <SolidColorBrush x:Key="BgSolid" Color="#FAF7EE"/>
         <SolidColorBrush x:Key="BgSidebar" Color="#183327"/>
         <SolidColorBrush x:Key="BgTopBar" Color="#F4EFE3"/>
         <SolidColorBrush x:Key="BgElevated" Color="#FFFDF9"/>
@@ -333,7 +334,7 @@
             <Setter Property="Background" Value="{DynamicResource Cyan}"/>
         </Style>
         <Style Selector="Button.PillClear:pointerover PathIcon">
-            <Setter Property="Foreground" Value="{DynamicResource Bg0}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BgSolid}"/>
         </Style>
 
         <!-- Danger Button -->

@@ -136,8 +136,8 @@ public sealed class WindowButtons : TemplatedControl
         base.OnAttachedToVisualTree(e);
         _window = TopLevel.GetTopLevel(this) as Window;
         if (_window == null) return;
-        _window.Activated += OnWindowActivity;
-        _window.Deactivated += OnWindowActivity;
+        _window.Activated += OnWindowActivated;
+        _window.Deactivated += OnWindowDeactivated;
         IsWindowActive = _window.IsActive;
     }
 
@@ -145,12 +145,15 @@ public sealed class WindowButtons : TemplatedControl
     {
         base.OnDetachedFromVisualTree(e);
         if (_window == null) return;
-        _window.Activated -= OnWindowActivity;
-        _window.Deactivated -= OnWindowActivity;
+        _window.Activated -= OnWindowActivated;
+        _window.Deactivated -= OnWindowDeactivated;
         _window = null;
     }
 
-    void OnWindowActivity(object? sender, EventArgs e) => IsWindowActive = _window?.IsActive ?? true;
+    // Which event fired is the answer: Activated is raised before the window's
+    // own IsActive turns true, so reading that here would always say no.
+    void OnWindowActivated(object? sender, EventArgs e) => IsWindowActive = true;
+    void OnWindowDeactivated(object? sender, EventArgs e) => IsWindowActive = false;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

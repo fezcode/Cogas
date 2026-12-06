@@ -138,3 +138,23 @@ public class ThemeTokensTests
     public void AppDeclaresEachShapeTokenSoTheWindowIsRightBeforeBoot(string key) =>
         Assert.Contains($"x:Key=\"{key}\"", File.ReadAllText(Path.Combine(RepoRoot(), "App.axaml")));
 }
+
+public class SolidBackgroundTests
+{
+    // Things that must hide what is behind them (the startup overlay, ink on an
+    // accent fill) cannot use Bg0, which the glass and Binder leave clear.
+    [Fact]
+    public void EveryThemeHasAnOpaqueBackground()
+    {
+        foreach (var theme in ThemeCatalog.Themes)
+            Assert.Equal(255, ThemeTokens.Brushes(theme)["BgSolid"].A);
+    }
+
+    [Fact]
+    public void ForAPaletteItIsThePageColour()
+    {
+        var b = ThemeTokens.Brushes(ThemeCatalog.FindTheme("default"));
+
+        Assert.Equal(b["Bg0"], b["BgSolid"]);
+    }
+}
