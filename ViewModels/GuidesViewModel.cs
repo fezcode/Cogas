@@ -98,6 +98,7 @@ public sealed partial class GuidesViewModel : ViewModelBase
         });
 
         InitEditor();
+        InitPublish();
 
         services.Running.Changed += () => _post(RefreshGames);
         LoadVault();
@@ -628,6 +629,7 @@ public sealed partial class GuidesViewModel : ViewModelBase
             this.RaisePropertyChanged(nameof(ShowGuideList));
             this.RaisePropertyChanged(nameof(IsReading));
             RaiseGuideHeader();
+            GuideChangedForSite();
         }
     }
 

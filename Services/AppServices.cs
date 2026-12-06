@@ -29,6 +29,9 @@ public sealed class AppServices
     public WikidataClient Wikidata { get; }
     /// <summary>Replaceable so a test can stand in for Wikidata.</summary>
     public GameIdService GameIds { get; set; }
+
+    /// <summary>Who is signed in to the guides site; replaced when a run names another site.</summary>
+    public Guides.GuideAccount GuideAccount { get; set; }
     public IReadOnlyList<IGameProvider> Providers { get; }
 
     /// <summary>Folder holding the SQLite database and the cover-art cache.</summary>
@@ -53,6 +56,7 @@ public sealed class AppServices
         Wikidata = new WikidataClient();
         Reviews = new ReviewService(Db, Settings, new WikidataScores(Wikidata));
         GameIds = new GameIdService(Db, Wikidata);
+        GuideAccount = new Guides.GuideAccount(Settings, new Guides.GuideSite(new Uri(Guides.GuideSite.DefaultAddress + "/")));
         MsStore = new MsStoreCatalog(Db, Settings);
         CoverArt = new CoverArtService(Db, DataDir);
         try { CoverArt.MigrateLegacyFiles(); }
