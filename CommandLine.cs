@@ -16,6 +16,9 @@ public sealed record StartupOptions(bool BigPicture, bool Help, bool Version, IR
     /// <summary>Developer flag: read guides from this vault for this run only. Never saved.</summary>
     public string? GuidesVault { get; init; }
 
+    /// <summary>Developer flag: publish to this site for this run only (a local one, say). Never saved.</summary>
+    public string? GuidesSite { get; init; }
+
     public static readonly StartupOptions Default = new(false, false, false, Array.Empty<string>());
 }
 
@@ -28,7 +31,7 @@ public static class CommandLine
     public static StartupOptions Parse(IEnumerable<string>? args)
     {
         bool bigPicture = false, help = false, version = false;
-        string? theme = null, page = null, guidesVault = null;
+        string? theme = null, page = null, guidesVault = null, guidesSite = null;
         var unknown = new List<string>();
 
         var list = (args ?? Array.Empty<string>()).ToList();
@@ -70,12 +73,14 @@ public static class CommandLine
                     page = TakeValue(); break;
                 case "--guides-vault":
                     guidesVault = TakeValue(); break;
+                case "--guides-site":
+                    guidesSite = TakeValue(); break;
                 default:
                     unknown.Add(raw); break;
             }
         }
 
-        return new StartupOptions(bigPicture, help, version, unknown) { Theme = theme, Page = page, GuidesVault = guidesVault };
+        return new StartupOptions(bigPicture, help, version, unknown) { Theme = theme, Page = page, GuidesVault = guidesVault, GuidesSite = guidesSite };
     }
 
     /// <summary>The usage text printed by <c>-h/--help</c>.</summary>
@@ -95,6 +100,8 @@ public static class CommandLine
           --page <name>   Open on a page (library, guides, store, deals, ...)
           --guides-vault <folder>
                           Read guides from this vault for this run only
+          --guides-site <address>
+                          Publish guides to this site for this run only
 
         Keys
           F11             Open Big Picture from the library

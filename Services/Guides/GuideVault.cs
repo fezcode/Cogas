@@ -783,6 +783,52 @@ public sealed partial class GuideVault
         SaveGuide(guide);
     }
 
+    /// <summary>
+    /// Puts a revision from the site in the guide's place: the package is unpacked beside
+    /// it and checked to be this guide, the old folder goes to the Recycle Bin, and the
+    /// new one takes its name. The game's own file is left as it is in the vault.
+    /// </summary>
+    public VaultGuide ReplaceGuide(VaultGuide guide, byte[] package, GuideOrigin origin)
+    {
+        var folder = guide.Folder;
+        var incoming = folder + ".incoming-" + Guid.NewGuid().ToString("N")[..8];
+        VaultGuide fresh;
+        try
+        {
+            GuidePackage.Unpack(package, incoming);
+            try
+            {
+                fresh = ReadGuide(incoming);
+            }
+            catch (BadFile ex)
+            {
+                throw new InvalidDataException("The site's package could not be read: " + ex.Message);
+            }
+            if (fresh.Id != guide.Id) throw new InvalidDataException("The site sent a different guide than the one asked for.");
+            File.Delete(Path.Combine(incoming, "game.piml"));
+
+            if (Directory.Exists(folder)) _recycle(folder);
+            if (Directory.Exists(folder)) throw new IOException("The old copy could not be moved to the Recycle Bin.");
+            Directory.Move(incoming, folder);
+        }
+        catch
+        {
+            try { if (Directory.Exists(incoming)) Directory.Delete(incoming, true); } catch { }
+            throw;
+        }
+
+        fresh = ReadGuide(folder);
+        fresh.Game = guide.Game;
+        fresh.Origin = origin;
+        SaveGuide(fresh, touch: false);
+        if (guide.Game != null)
+        {
+            var at = guide.Game.Guides.IndexOf(guide);
+            if (at >= 0) guide.Game.Guides[at] = fresh;
+        }
+        return fresh;
+    }
+
     public void DeleteGuide(VaultGuide guide)
     {
         if (Directory.Exists(guide.Folder)) _recycle(guide.Folder);

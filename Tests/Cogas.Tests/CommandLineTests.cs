@@ -90,6 +90,16 @@ public class CommandLineTests
     }
 
     [Fact]
+    public void AGuidesSiteForThisRunIsParsed()
+    {
+        var o = CommandLine.Parse(new[] { "--guides-site", "http://127.0.0.1:8799" });
+
+        Assert.Equal("http://127.0.0.1:8799", o.GuidesSite);
+        Assert.Empty(o.Unknown);
+        Assert.Contains("--guides-site", CommandLine.HelpText("1"));
+    }
+
+    [Fact]
     public void ThemeWithoutAValueIsIgnored()
     {
         var o = CommandLine.Parse(new[] { "--theme" });

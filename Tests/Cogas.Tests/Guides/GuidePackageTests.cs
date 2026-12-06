@@ -230,6 +230,44 @@ public class GuidePackageTests : IDisposable
         Assert.Throws<InvalidDataException>(() => GuidePackage.Unpack(Encoding.ASCII.GetBytes("not a zip at all"), into));
     }
 
+    [Fact]
+    public void TheSitesRevisionTakesTheGuidesPlaceAndTheOldFilesGoToTheBin()
+    {
+        var (vault, guide) = Sample();
+        var package = GuidePackage.Build(guide); // what the site holds
+        var trashed = new List<string>();
+        var mine = GuideVault.Open(vault.Root, p => { trashed.Add(p); Trash(p); });
+        guide = mine.Scan().Guides.Single();
+        mine.WriteEntry(guide, guide.Entries[0], "a local edit that was never published\n");
+        var folder = guide.Folder;
+        var origin = new GuideOrigin("https://cogas.fezcode.studio", "https://cogas.fezcode.studio/g/x", 4, new DateTime(2026, 12, 21, 0, 0, 0, DateTimeKind.Utc));
+
+        var fresh = mine.ReplaceGuide(guide, package, origin);
+
+        Assert.Equal(folder, fresh.Folder);
+        Assert.Equal(guide.Id, fresh.Id);
+        Assert.StartsWith("Both at once.", mine.ReadEntry(fresh, fresh.Entries[0]));
+        Assert.Equal(origin, mine.Scan().Guides.Single().Origin);
+        Assert.Contains(folder, trashed);
+        Assert.False(File.Exists(Path.Combine(folder, "game.piml")));
+        Assert.Single(Directory.GetDirectories(Path.GetDirectoryName(folder)!));
+    }
+
+    [Fact]
+    public void APackageForAnotherGuideNeverReplacesThisOne()
+    {
+        var (vault, guide) = Sample();
+        var other = vault.CreateGuide(guide.Game!, "Another guide", new PlayedOn());
+        other.Game = guide.Game;
+        var package = GuidePackage.Build(other);
+        var origin = new GuideOrigin("https://cogas.fezcode.studio", "u", 2, DateTime.UtcNow);
+
+        Assert.Throws<InvalidDataException>(() => vault.ReplaceGuide(guide, package, origin));
+
+        Assert.StartsWith("Both at once.", vault.ReadEntry(guide, guide.Entries[0]));
+        Assert.Equal(2, Directory.GetDirectories(Path.GetDirectoryName(guide.Folder)!).Length);
+    }
+
     static byte[] ZipOf(params (string Name, string Text)[] files)
     {
         var stream = new MemoryStream();
