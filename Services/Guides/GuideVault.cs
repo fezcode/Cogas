@@ -404,7 +404,7 @@ public sealed partial class GuideVault
     /// Where an entry's text is, or null unless it names a .md file inside entries/.
     /// Anything else a guide.piml names (itself, a picture, another folder) is not an entry.
     /// </summary>
-    static string? EntryPath(VaultGuide guide, GuideEntry entry)
+    public static string? EntryPath(VaultGuide guide, GuideEntry entry)
     {
         var file = entry.File?.Replace('\\', '/');
         if (file == null || !file.StartsWith("entries/", StringComparison.OrdinalIgnoreCase) ||
