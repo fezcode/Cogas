@@ -1,0 +1,334 @@
+using System.Windows.Input;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Cogas.Models.Guides;
+using Cogas.Services.Guides;
+using Markdig.Syntax;
+using Markdig.Syntax.Inlines;
+using MdInline = Markdig.Syntax.Inlines.Inline;
+using LineBreak = Avalonia.Controls.Documents.LineBreak;
+
+namespace Cogas.Views.Guides;
+
+/// <summary>
+/// Draws an entry's Markdown with Cogas's own controls, so it takes its look from the
+/// theme and nothing else. Follows the format's rules: no raw HTML, no remote
+/// pictures, guide: links stay in the app, a link that leads nowhere is shown as such.
+///
+/// Every piece carries a class (md-p, md-h2, md-code…); the look is in MarkdownStyles.axaml.
+/// </summary>
+public sealed class MarkdownView : StackPanel
+{
+    public static readonly StyledProperty<string?> MarkdownProperty =
+        AvaloniaProperty.Register<MarkdownView, string?>(nameof(Markdown));
+
+    /// <summary>The guide's folder; picture paths are resolved inside it and nowhere else.</summary>
+    public static readonly StyledProperty<string?> BaseFolderProperty =
+        AvaloniaProperty.Register<MarkdownView, string?>(nameof(BaseFolder));
+
+    /// <summary>Says whether a guide: target leads somewhere. Without one, every such link is live.</summary>
+    public static readonly StyledProperty<Func<string, bool>?> LinkCheckProperty =
+        AvaloniaProperty.Register<MarkdownView, Func<string, bool>?>(nameof(LinkCheck));
+
+    /// <summary>Run with the link's target when a link is activated.</summary>
+    public static readonly StyledProperty<ICommand?> LinkCommandProperty =
+        AvaloniaProperty.Register<MarkdownView, ICommand?>(nameof(LinkCommand));
+
+    /// <summary>Run with a picture's full path when it is clicked.</summary>
+    public static readonly StyledProperty<ICommand?> ImageCommandProperty =
+        AvaloniaProperty.Register<MarkdownView, ICommand?>(nameof(ImageCommand));
+
+    public string? Markdown { get => GetValue(MarkdownProperty); set => SetValue(MarkdownProperty, value); }
+    public string? BaseFolder { get => GetValue(BaseFolderProperty); set => SetValue(BaseFolderProperty, value); }
+    public Func<string, bool>? LinkCheck { get => GetValue(LinkCheckProperty); set => SetValue(LinkCheckProperty, value); }
+    public ICommand? LinkCommand { get => GetValue(LinkCommandProperty); set => SetValue(LinkCommandProperty, value); }
+    public ICommand? ImageCommand { get => GetValue(ImageCommandProperty); set => SetValue(ImageCommandProperty, value); }
+
+    readonly Dictionary<string, Control> _anchors = new(StringComparer.Ordinal);
+    Dictionary<string, int> _anchorCounts = new(StringComparer.Ordinal);
+
+    public MarkdownView() => Classes.Add("md");
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == MarkdownProperty || change.Property == BaseFolderProperty ||
+            change.Property == LinkCheckProperty)
+            Render();
+    }
+
+    /// <summary>The heading drawn for an anchor, so a reader can scroll to it.</summary>
+    public Control? FindAnchor(string anchor) => _anchors.GetValueOrDefault(anchor);
+
+    void Render()
+    {
+        Children.Clear();
+        _anchors.Clear();
+        _anchorCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (string.IsNullOrWhiteSpace(Markdown)) return;
+        RenderBlocks(GuideMarkdown.Parse(Markdown), this);
+    }
+
+    void RenderBlocks(IEnumerable<Block> blocks, Panel target)
+    {
+        foreach (var block in blocks)
+        {
+            switch (block)
+            {
+                case HeadingBlock heading:
+                    AddHeading(heading, target);
+                    break;
+                case ParagraphBlock paragraph:
+                    AddInlines(paragraph.Inline, target, "md-p");
+                    break;
+                case ListBlock list:
+                    AddList(list, target);
+                    break;
+                case QuoteBlock quote:
+                    var inner = new StackPanel();
+                    inner.Classes.Add("md-quote-body");
+                    RenderBlocks(quote, inner);
+                    var bar = new Border { Child = inner };
+                    bar.Classes.Add("md-quote");
+                    target.Children.Add(bar);
+                    break;
+                case CodeBlock code:
+                    var text = new TextBlock { Text = code.Lines.ToString(), TextWrapping = TextWrapping.NoWrap };
+                    text.Classes.Add("md-code-text");
+                    var box = new Border
+                    {
+                        Child = new ScrollViewer
+                        {
+                            Content = text,
+                            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+                            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+                        },
+                    };
+                    box.Classes.Add("md-code");
+                    target.Children.Add(box);
+                    break;
+                case ThematicBreakBlock:
+                    var rule = new Border();
+                    rule.Classes.Add("md-rule");
+                    target.Children.Add(rule);
+                    break;
+                case ContainerBlock container:
+                    RenderBlocks(container, target);
+                    break;
+                case LeafBlock leaf when leaf.Inline != null:
+                    AddInlines(leaf.Inline, target, "md-p");
+                    break;
+            }
+        }
+    }
+
+    void AddHeading(HeadingBlock heading, Panel target)
+    {
+        var text = GuideMarkdown.PlainText(heading.Inline).Trim();
+        var before = target.Children.Count;
+        AddInlines(heading.Inline, target, "md-h" + Math.Clamp(heading.Level, 1, 6));
+        if (text.Length == 0 || target.Children.Count == before) return;
+
+        // The same rule the outline uses, so its anchors land on these headings.
+        var slug = GuideSlug.Of(text);
+        var count = _anchorCounts[slug] = _anchorCounts.GetValueOrDefault(slug) + 1;
+        var anchor = count == 1 ? slug : $"{slug}-{count}";
+        var control = target.Children[before];
+        control.Tag = anchor;
+        _anchors[anchor] = control;
+    }
+
+    void AddList(ListBlock list, Panel target)
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+        grid.Classes.Add("md-list");
+        var number = 1;
+        if (list.IsOrdered && int.TryParse(list.OrderedStart, out var start)) number = start;
+
+        foreach (var item in list.OfType<ListItemBlock>())
+        {
+            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            var row = grid.RowDefinitions.Count - 1;
+
+            var marker = new TextBlock { Text = list.IsOrdered ? $"{number++}." : "•" };
+            marker.Classes.Add("md-marker");
+            Grid.SetRow(marker, row);
+            grid.Children.Add(marker);
+
+            var body = new StackPanel();
+            body.Classes.Add("md-item");
+            RenderBlocks(item, body);
+            Grid.SetRow(body, row);
+            Grid.SetColumn(body, 1);
+            grid.Children.Add(body);
+        }
+        target.Children.Add(grid);
+    }
+
+    /// <summary>
+    /// One run of text. A picture ends the current text block and stands on its own
+    /// line, since a picture in the middle of a sentence is never what was meant.
+    /// </summary>
+    void AddInlines(ContainerInline? inlines, Panel target, string cssClass)
+    {
+        if (inlines == null) return;
+        TextBlock? current = null;
+
+        TextBlock Text()
+        {
+            if (current != null) return current;
+            current = new TextBlock { TextWrapping = TextWrapping.Wrap };
+            current.Classes.Add(cssClass);
+            current.Inlines = new InlineCollection();
+            target.Children.Add(current);
+            return current;
+        }
+
+        void Walk(MdInline inline, FontWeight? weight, FontStyle? style)
+        {
+            switch (inline)
+            {
+                case LiteralInline literal:
+                    Text().Inlines!.Add(Styled(new Run(literal.Content.ToString()), weight, style));
+                    break;
+                case CodeInline code:
+                    var run = new Run(code.Content) { FontFamily = Mono };
+                    run.Bind(TextElement.BackgroundProperty, this.GetResourceObservable("SurfaceHover"));
+                    Text().Inlines!.Add(run);
+                    break;
+                case LineBreakInline br:
+                    if (br.IsHard) Text().Inlines!.Add(new LineBreak());
+                    else Text().Inlines!.Add(new Run(" "));
+                    break;
+                case HtmlEntityInline entity:
+                    Text().Inlines!.Add(Styled(new Run(entity.Transcoded.ToString()), weight, style));
+                    break;
+                case AutolinkInline auto:
+                    Text().Inlines!.Add(Link(auto.Url, auto.Url));
+                    break;
+                case LinkInline { IsImage: true } image:
+                    current = null;
+                    target.Children.Add(Picture(image.Url ?? "", GuideMarkdown.PlainText(image)));
+                    break;
+                case LinkInline link:
+                    AddLink(link, weight, style);
+                    break;
+                case EmphasisInline emphasis:
+                    foreach (var child in emphasis)
+                        Walk(child,
+                            emphasis.DelimiterCount >= 2 ? FontWeight.SemiBold : weight,
+                            emphasis.DelimiterCount == 1 || emphasis.DelimiterCount == 3 ? FontStyle.Italic : style);
+                    break;
+                case ContainerInline container:
+                    foreach (var child in container) Walk(child, weight, style);
+                    break;
+            }
+        }
+
+        void AddLink(LinkInline link, FontWeight? weight, FontStyle? style)
+        {
+            var url = link.Url ?? "";
+            var label = GuideMarkdown.PlainText(link);
+            if (label.Length == 0) label = url;
+
+            if (url == GuideLink.IndexMark)
+            {
+                // A marked term: it feeds the index and reads as ordinary text.
+                foreach (var child in link) Walk(child, weight, style);
+            }
+            else if (GuideLink.IsGuideTarget(url))
+            {
+                var alive = GuideLink.Parse(url) != null && (LinkCheck?.Invoke(url) ?? true);
+                Text().Inlines!.Add(alive ? Link(label, url) : Broken(label));
+            }
+            else if (IsWebLink(url))
+            {
+                Text().Inlines!.Add(Link(label, url));
+            }
+            else
+            {
+                foreach (var child in link) Walk(child, weight, style);
+            }
+        }
+
+        foreach (var inline in inlines) Walk(inline, null, null);
+    }
+
+    static readonly FontFamily Mono = new("Cascadia Mono, Consolas, Courier New, monospace");
+
+    static Run Styled(Run run, FontWeight? weight, FontStyle? style)
+    {
+        if (weight != null) run.FontWeight = weight.Value;
+        if (style != null) run.FontStyle = style.Value;
+        return run;
+    }
+
+    public static bool IsWebLink(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
+    InlineUIContainer Link(string label, string url)
+    {
+        var button = new Button { Content = label, CommandParameter = url };
+        button.Classes.Add("md-link");
+        button.Bind(Button.CommandProperty, this.GetObservable(LinkCommandProperty));
+        if (IsWebLink(url)) ToolTip.SetTip(button, url);
+        return new InlineUIContainer(button) { BaselineAlignment = BaselineAlignment.Bottom };
+    }
+
+    static InlineUIContainer Broken(string label)
+    {
+        var text = new TextBlock { Text = label, TextDecorations = TextDecorations.Strikethrough };
+        text.Classes.Add("md-broken");
+        ToolTip.SetTip(text, "This link leads nowhere: what it pointed at is gone.");
+        return new InlineUIContainer(text) { BaselineAlignment = BaselineAlignment.Bottom };
+    }
+
+    Control Picture(string url, string alt)
+    {
+        if (Uri.TryCreate(url, UriKind.Absolute, out _))
+            return Note(alt.Length > 0 ? $"A picture from the web is not shown: {alt}" : "A picture from the web is not shown.");
+
+        var path = BaseFolder != null ? GuideFiles.Inside(BaseFolder, Uri.UnescapeDataString(url)) : null;
+        Bitmap? bitmap = null;
+        if (path != null && File.Exists(path))
+        {
+            try
+            {
+                using var stream = File.OpenRead(path);
+                bitmap = new Bitmap(stream);
+            }
+            catch
+            {
+                bitmap = null;
+            }
+        }
+        if (bitmap == null)
+            return Note(alt.Length > 0 ? $"Missing picture: {alt}" : "Missing picture.");
+
+        var image = new Image { Source = bitmap, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly };
+        var button = new Button
+        {
+            Content = new Border { Child = image, ClipToBounds = true, CornerRadius = new CornerRadius(8) },
+            CommandParameter = path,
+            MaxWidth = bitmap.PixelSize.Width,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        button.Classes.Add("md-image");
+        button.Bind(Button.CommandProperty, this.GetObservable(ImageCommandProperty));
+        if (alt.Length > 0) ToolTip.SetTip(button, alt);
+        Avalonia.Automation.AutomationProperties.SetName(button, alt.Length > 0 ? alt : "Picture");
+        return button;
+    }
+
+    static TextBlock Note(string text)
+    {
+        var note = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap };
+        note.Classes.Add("md-note");
+        return note;
+    }
+}
