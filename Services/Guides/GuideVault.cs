@@ -1,0 +1,737 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Cogas.Models.Guides;
+using Piml;
+using PimlText = Piml.Piml;
+
+namespace Cogas.Services.Guides;
+
+public enum VaultProblem
+{
+    /// <summary>The folder is not there: moved, deleted, or on a drive that is unplugged.</summary>
+    Missing,
+    /// <summary>The folder exists but holds no vault.piml.</summary>
+    NotAVault,
+    /// <summary>Written by a newer Cogas. Never guessed at.</summary>
+    NewerFormat,
+    Unreadable,
+}
+
+public sealed class VaultException : Exception
+{
+    public VaultProblem Problem { get; }
+
+    public VaultException(VaultProblem problem, string message) : base(message) => Problem = problem;
+}
+
+/// <summary>
+/// The guides vault on disk, as docs/guide-format.md lays it out. The files are the
+/// truth: nothing here caches, and every write keeps whatever a newer version or a
+/// hand edit put in a file.
+/// </summary>
+public sealed partial class GuideVault
+{
+    public const int Format = 1;
+    public const string DefaultFolderName = "CogasGuidesVault";
+
+    static readonly PimlWriterOptions Options = new();
+
+    readonly Action<string> _recycle;
+
+    public string Root { get; }
+    public GuideAuthor Author { get; private set; }
+
+    string GamesDir => Path.Combine(Root, "games");
+
+    GuideVault(string root, GuideAuthor author, Action<string>? recycle)
+    {
+        Root = root;
+        Author = author;
+        _recycle = recycle ?? GuideFiles.Recycle;
+    }
+
+    /// <summary>Makes <c>CogasGuidesVault</c> inside <paramref name="parent"/>, or opens the one already there.</summary>
+    public static GuideVault Create(string parent, string authorName, Action<string>? recycle = null)
+    {
+        var root = Path.Combine(parent, DefaultFolderName);
+        if (!File.Exists(Path.Combine(root, "vault.piml")))
+        {
+            Directory.CreateDirectory(Path.Combine(root, "games"));
+            var vault = new PimlObject
+            {
+                { "format", Format },
+                { "created", PimlRead.Date(Now()) },
+                { "author", new PimlObject { { "name", Scalar(authorName.Trim()) } } },
+            };
+            GuideFiles.WriteAtomic(Path.Combine(root, "vault.piml"), PimlText.Write(vault, Options));
+        }
+        return Open(root, recycle);
+    }
+
+    public static GuideVault Open(string folder, Action<string>? recycle = null)
+    {
+        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+            throw new VaultException(VaultProblem.Missing, "The vault folder cannot be found.");
+        var file = Path.Combine(folder, "vault.piml");
+        if (!File.Exists(file))
+            throw new VaultException(VaultProblem.NotAVault, "That folder has no vault.piml, so it is not a guides vault.");
+
+        PimlRead read;
+        try
+        {
+            read = new PimlRead(PimlDocument.Parse(GuideFiles.ReadText(file)));
+        }
+        catch (PimlSyntaxException ex)
+        {
+            throw new VaultException(VaultProblem.Unreadable, $"vault.piml, line {ex.Line}: {ex.Message}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new VaultException(VaultProblem.Unreadable, "vault.piml could not be read: " + ex.Message);
+        }
+
+        var format = PimlRead.Int(read.Root, "format");
+        if (format == null)
+            throw new VaultException(VaultProblem.Unreadable, "vault.piml does not say which format it is.");
+        if (format > Format)
+            throw new VaultException(VaultProblem.NewerFormat,
+                $"This vault is format {format}; this version of Cogas reads up to format {Format}. Update Cogas to open it.");
+
+        var author = PimlRead.Obj(read.Root, "author");
+        return new GuideVault(Path.GetFullPath(folder),
+            new GuideAuthor(read.Str(author, "name") ?? "", read.Str(author, "id")), recycle);
+    }
+
+    public bool Exists => File.Exists(Path.Combine(Root, "vault.piml"));
+
+    public void SetAuthorName(string name)
+    {
+        var file = Path.Combine(Root, "vault.piml");
+        var doc = PimlDocument.Parse(GuideFiles.ReadText(file));
+        doc.Set(new[] { "author", "name" }, Scalar(name.Trim()));
+        GuideFiles.WriteAtomic(file, doc.ToString());
+        Author = Author with { Name = name.Trim() };
+    }
+
+    // ---- reading ----
+
+    sealed class BadFile : Exception
+    {
+        public int? Line { get; }
+        public BadFile(string message, int? line = null) : base(message) => Line = line;
+    }
+
+    public VaultSnapshot Scan()
+    {
+        var snapshot = new VaultSnapshot();
+        if (!Directory.Exists(GamesDir)) return snapshot;
+
+        foreach (var dir in Folders(GamesDir))
+        {
+            if (!File.Exists(Path.Combine(dir, "game.piml"))) continue;
+            VaultGame game;
+            try
+            {
+                game = ReadGame(dir);
+            }
+            catch (BadFile ex)
+            {
+                snapshot.Damaged.Add(new DamagedFile(dir, "game.piml", ex.Line, ex.Message));
+                continue;
+            }
+
+            foreach (var guideDir in Folders(Path.Combine(dir, "guides")))
+            {
+                if (!File.Exists(Path.Combine(guideDir, "guide.piml"))) continue;
+                try
+                {
+                    var guide = ReadGuide(guideDir);
+                    guide.Game = game;
+                    game.Guides.Add(guide);
+                }
+                catch (BadFile ex)
+                {
+                    game.Damaged.Add(new DamagedFile(guideDir, "guide.piml", ex.Line, ex.Message));
+                }
+            }
+            snapshot.Games.Add(game);
+        }
+        return snapshot;
+    }
+
+    static IEnumerable<string> Folders(string parent)
+    {
+        try
+        {
+            return Directory.Exists(parent)
+                ? Directory.GetDirectories(parent).OrderBy(d => d, StringComparer.OrdinalIgnoreCase).ToArray()
+                : Array.Empty<string>();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Array.Empty<string>();
+        }
+    }
+
+    static PimlRead Load(string file)
+    {
+        PimlRead read;
+        try
+        {
+            read = new PimlRead(PimlDocument.Parse(GuideFiles.ReadText(file)));
+        }
+        catch (PimlSyntaxException ex)
+        {
+            throw new BadFile(ex.Message, ex.Line);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new BadFile(ex.Message);
+        }
+
+        if (PimlRead.Int(read.Root, "format") is > Format and var newer)
+            throw new BadFile($"Written in format {newer}, which is newer than this version of Cogas reads.");
+        return read;
+    }
+
+    static VaultGame ReadGame(string dir)
+    {
+        var read = Load(Path.Combine(dir, "game.piml"));
+        var id = GameId.Parse(read.Str(read.Root, "id")) ?? throw new BadFile("There is no valid game id in this file.");
+        var game = new VaultGame
+        {
+            Folder = dir,
+            Id = id,
+            Title = read.Str(read.Root, "title") ?? Path.GetFileName(dir),
+        };
+        foreach (var item in PimlRead.Items(read.Root, "stores").OfType<PimlObject>())
+        {
+            var store = read.Str(item, "store");
+            var storeId = read.Str(item, "id");
+            if (store != null && storeId != null)
+                game.Stores.Add(new StoreListing(store, storeId, read.Str(item, "title")));
+        }
+        return game;
+    }
+
+    static VaultGuide ReadGuide(string dir)
+    {
+        var read = Load(Path.Combine(dir, "guide.piml"));
+        var root = read.Root;
+        if (!Guid.TryParse(read.Str(root, "id"), out var id))
+            throw new BadFile("There is no valid guide id in this file.");
+
+        var author = PimlRead.Obj(root, "author");
+        var played = PimlRead.Obj(root, "played on");
+        var guide = new VaultGuide
+        {
+            Folder = dir,
+            Id = id,
+            Title = read.Str(root, "title") ?? "Untitled",
+            Summary = read.Str(root, "summary"),
+            Language = read.Str(root, "language") ?? "en",
+            Author = new GuideAuthor(read.Str(author, "name") ?? "", read.Str(author, "id")),
+            Created = PimlRead.Date(read.Str(root, "created")),
+            Updated = PimlRead.Date(read.Str(root, "updated")),
+            Revision = (int)Math.Clamp(PimlRead.Int(root, "revision") ?? 1, 1, int.MaxValue),
+            PlayedOn = new PlayedOn(read.Str(played, "store"), read.Str(played, "store id"),
+                read.Str(played, "edition"), read.Str(played, "game version")),
+        };
+
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        guide.Entries = ReadEntries(read, PimlRead.Items(root, "entries"), used, 0);
+
+        foreach (var item in PimlRead.Items(root, "media").OfType<PimlObject>())
+        {
+            var mediaId = read.Str(item, "id");
+            var kind = read.Str(item, "kind");
+            var file = read.Str(item, "file");
+            if (mediaId == null || kind == null || file == null) continue;
+            guide.Media.Add(new MediaItem
+            {
+                Id = mediaId,
+                Kind = kind,
+                File = file,
+                Mime = read.Str(item, "mime") ?? "",
+                Width = (int)Math.Clamp(PimlRead.Int(item, "width") ?? 0, 0, int.MaxValue),
+                Height = (int)Math.Clamp(PimlRead.Int(item, "height") ?? 0, 0, int.MaxValue),
+                Bytes = PimlRead.Int(item, "bytes") ?? 0,
+                Sha256 = read.Str(item, "sha256") ?? "",
+                Alt = read.Str(item, "alt"),
+                Source = read.Str(item, "source"),
+            });
+        }
+        return guide;
+    }
+
+    static List<GuideEntry> ReadEntries(PimlRead read, IEnumerable<PimlNode> items, HashSet<string> used, int depth)
+    {
+        var list = new List<GuideEntry>();
+        if (depth > 32) return list; // a file nested this deep is not a guide; stop rather than overflow
+        foreach (var item in items.OfType<PimlObject>())
+        {
+            // An entry has to be addressable. One with no id, a malformed id, or an id
+            // already taken gets the next free one; it is written back on the next save.
+            var id = read.Str(item, "id");
+            if (!GuideSlug.IsEntryId(id) || used.Contains(id!))
+            {
+                var n = used.Count + 1;
+                while (used.Contains("e" + n)) n++;
+                id = "e" + n;
+            }
+            used.Add(id!);
+
+            var entry = new GuideEntry
+            {
+                Id = id!,
+                Title = read.Str(item, "title") ?? "Untitled",
+                File = read.Str(item, "file"),
+                Spoiler = PimlRead.Bool(item, "spoiler"),
+                Tags = PimlRead.Items(item, "tags").Select(t => read.Text(t)).Where(t => !string.IsNullOrWhiteSpace(t))
+                    .Select(t => t!).ToList(),
+            };
+            entry.Children = ReadEntries(read, PimlRead.Items(item, "entries"), used, depth + 1);
+            list.Add(entry);
+        }
+        return list;
+    }
+
+    /// <summary>An entry's Markdown, or "" when it has no file or the file is gone.</summary>
+    public string ReadEntry(VaultGuide guide, GuideEntry entry)
+    {
+        var path = GuideFiles.Inside(guide.Folder, entry.File);
+        if (path == null || !File.Exists(path)) return "";
+        try
+        {
+            return GuideFiles.ReadText(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return "";
+        }
+    }
+
+    /// <summary>The full path of a media file, or null when it is missing or outside the guide.</summary>
+    public static string? MediaPath(VaultGuide guide, string? relative)
+    {
+        var path = GuideFiles.Inside(guide.Folder, relative);
+        return path != null && File.Exists(path) ? path : null;
+    }
+
+    // ---- writing ----
+
+    /// <summary>
+    /// The game's folder, made if it is not there yet. Store listings are joined into an
+    /// existing game.piml, never replaced. The returned game does not carry its guides.
+    /// </summary>
+    public VaultGame EnsureGame(GameId id, string title, IEnumerable<StoreListing> stores)
+    {
+        var folder = FindGameFolder(id);
+        VaultGame game;
+        if (folder != null)
+        {
+            game = ReadGame(folder);
+        }
+        else
+        {
+            folder = GuideFiles.UniqueChild(GamesDir, GuideSlug.GameFolder(title, id));
+            Directory.CreateDirectory(Path.Combine(folder, "guides"));
+            game = new VaultGame { Folder = folder, Id = id, Title = title };
+        }
+
+        foreach (var s in stores)
+            if (game.Stores.All(known => known.Key != s.Key))
+                game.Stores.Add(s);
+        WriteGame(game);
+        return game;
+    }
+
+    string? FindGameFolder(GameId id)
+    {
+        foreach (var dir in Folders(GamesDir))
+        {
+            if (!File.Exists(Path.Combine(dir, "game.piml"))) continue;
+            try
+            {
+                if (ReadGame(dir).Id == id) return dir;
+            }
+            catch (BadFile)
+            {
+            }
+        }
+        return null;
+    }
+
+    void WriteGame(VaultGame game)
+    {
+        var path = Path.Combine(game.Folder, "game.piml");
+        var old = File.Exists(path) ? PimlDocument.Parse(GuideFiles.ReadText(path)) : null;
+
+        var oldStores = new Dictionary<string, PimlObject>(StringComparer.Ordinal);
+        if (old != null)
+        {
+            var read = new PimlRead(old);
+            foreach (var item in PimlRead.Items(old.Root, "stores").OfType<PimlObject>())
+                oldStores.TryAdd(read.Str(item, "store") + ":" + read.Str(item, "id"), item);
+        }
+
+        var stores = new PimlArray();
+        foreach (var s in game.Stores)
+        {
+            var o = oldStores.TryGetValue(s.Key, out var existing) ? (PimlObject)PimlRead.Clone(existing) : new PimlObject();
+            o.Set("store", Scalar(s.Store));
+            o.Set("id", Scalar(s.Id));
+            Put(o, "title", s.Title);
+            stores.Add(o);
+        }
+
+        var fresh = new PimlObject
+        {
+            { "format", Format },
+            { "id", Scalar(game.Id.Value) },
+            { "title", Scalar(game.Title) },
+        };
+        if (stores.Count > 0) fresh.Add("stores", stores);
+        Apply(path, old, fresh, new[] { "format", "id", "title", "stores" });
+    }
+
+    public VaultGuide CreateGuide(VaultGame game, string title, PlayedOn playedOn)
+    {
+        var id = Guid.NewGuid();
+        var folder = GuideFiles.UniqueChild(Path.Combine(game.Folder, "guides"), GuideSlug.GuideFolder(title, id));
+        Directory.CreateDirectory(Path.Combine(folder, "entries"));
+        Directory.CreateDirectory(Path.Combine(folder, "media"));
+        var now = Now();
+        var guide = new VaultGuide
+        {
+            Folder = folder,
+            Id = id,
+            Title = title,
+            Author = Author,
+            Created = now,
+            Updated = now,
+            PlayedOn = playedOn,
+            Game = game,
+        };
+        SaveGuide(guide, touch: false);
+        game.Guides.Add(guide);
+        return guide;
+    }
+
+    static readonly string[] GuideKeys =
+    {
+        "format", "id", "title", "summary", "language", "author", "created", "updated",
+        "revision", "played on", "entries", "media",
+    };
+
+    /// <summary>
+    /// Writes guide.piml. Only keys whose value changed are rewritten, so comments, key
+    /// order and anything this version does not understand stay exactly as they were.
+    /// </summary>
+    public void SaveGuide(VaultGuide guide, bool touch = true)
+    {
+        if (touch) guide.Updated = Now();
+        var path = Path.Combine(guide.Folder, "guide.piml");
+        var old = File.Exists(path) ? PimlDocument.Parse(GuideFiles.ReadText(path)) : null;
+        var oldRoot = old?.Root;
+        var read = old != null ? new PimlRead(old) : null;
+
+        var fresh = new PimlObject
+        {
+            { "format", Format },
+            { "id", guide.IdText },
+            { "title", Scalar(guide.Title) },
+        };
+        if (!string.IsNullOrWhiteSpace(guide.Summary)) fresh.Add("summary", Scalar(guide.Summary!));
+        fresh.Add("language", Scalar(guide.Language));
+
+        var author = PimlRead.Obj(oldRoot, "author") is { } oldAuthor ? (PimlObject)PimlRead.Clone(oldAuthor) : new PimlObject();
+        author.Set("name", Scalar(guide.Author.Name));
+        Put(author, "id", guide.Author.Id);
+        fresh.Add("author", author);
+
+        fresh.Add("created", PimlRead.Date(guide.Created));
+        fresh.Add("updated", PimlRead.Date(guide.Updated));
+        fresh.Add("revision", guide.Revision);
+
+        var played = PimlRead.Obj(oldRoot, "played on") is { } oldPlayed ? (PimlObject)PimlRead.Clone(oldPlayed) : new PimlObject();
+        Put(played, "store", guide.PlayedOn.Store);
+        Put(played, "store id", guide.PlayedOn.StoreId);
+        Put(played, "edition", guide.PlayedOn.Edition);
+        Put(played, "game version", guide.PlayedOn.GameVersion);
+        if (played.Count > 0) fresh.Add("played on", played);
+
+        var oldEntries = new Dictionary<string, PimlObject>(StringComparer.Ordinal);
+        if (read != null) IndexEntries(read, PimlRead.Items(oldRoot, "entries"), oldEntries);
+        fresh.Add("entries", BuildEntries(guide.Entries, oldEntries));
+
+        var media = new PimlArray();
+        var oldMedia = new Dictionary<string, PimlObject>(StringComparer.Ordinal);
+        var unreadable = new List<PimlNode>();
+        foreach (var item in PimlRead.Items(oldRoot, "media"))
+        {
+            if (item is PimlObject o && read!.Str(o, "id") is { } mediaId && read.Str(o, "kind") != null && read.Str(o, "file") != null)
+                oldMedia.TryAdd(mediaId, o);
+            else
+                unreadable.Add(item); // not ours to understand, and not ours to drop
+        }
+        foreach (var m in guide.Media)
+        {
+            var o = oldMedia.TryGetValue(m.Id, out var existing) ? (PimlObject)PimlRead.Clone(existing) : new PimlObject();
+            o.Set("id", Scalar(m.Id));
+            o.Set("kind", Scalar(m.Kind));
+            o.Set("file", Scalar(m.File));
+            o.Set("mime", Scalar(m.Mime));
+            o.Set("width", m.Width);
+            o.Set("height", m.Height);
+            o.Set("bytes", m.Bytes);
+            o.Set("sha256", Scalar(m.Sha256));
+            Put(o, "alt", m.Alt);
+            Put(o, "source", m.Source);
+            media.Add(o);
+        }
+        foreach (var item in unreadable) media.Add(PimlRead.Clone(item));
+        fresh.Add("media", media);
+
+        Apply(path, old, fresh, GuideKeys);
+    }
+
+    static void IndexEntries(PimlRead read, IEnumerable<PimlNode> items, Dictionary<string, PimlObject> byId)
+    {
+        foreach (var item in items.OfType<PimlObject>())
+        {
+            if (read.Str(item, "id") is { } id) byId.TryAdd(id, item);
+            IndexEntries(read, PimlRead.Items(item, "entries"), byId);
+        }
+    }
+
+    static PimlArray BuildEntries(List<GuideEntry> entries, Dictionary<string, PimlObject> old)
+    {
+        var array = new PimlArray();
+        foreach (var e in entries)
+        {
+            var o = old.TryGetValue(e.Id, out var existing) ? (PimlObject)PimlRead.Clone(existing) : new PimlObject();
+            o.Set("id", Scalar(e.Id));
+            o.Set("title", Scalar(e.Title));
+            Put(o, "file", e.File);
+            if (e.Spoiler) o.Set("spoiler", true);
+            else if (PimlRead.Bool(o, "spoiler")) o.Remove("spoiler");
+
+            if (e.Tags.Count > 0)
+            {
+                var tags = new PimlArray();
+                foreach (var t in e.Tags) tags.Add(Scalar(t));
+                o.Set("tags", tags);
+            }
+            else
+            {
+                o.Remove("tags");
+            }
+
+            if (e.Children.Count > 0) o.Set("entries", BuildEntries(e.Children, old));
+            else o.Remove("entries");
+            array.Add(o);
+        }
+        return array;
+    }
+
+    /// <summary>Brings the file at <paramref name="path"/> to <paramref name="fresh"/>, touching only what differs.</summary>
+    static void Apply(string path, PimlDocument? old, PimlObject fresh, string[] knownKeys)
+    {
+        if (old == null)
+        {
+            GuideFiles.WriteAtomic(path, PimlText.Write(fresh, Options));
+            return;
+        }
+
+        var before = old.ToString();
+        foreach (var key in knownKeys)
+        {
+            var current = old.Get(key);
+            if (fresh.TryGetValue(key, out var wanted))
+            {
+                if (current == null || !PimlNode.DeepEquals(current, wanted)) old.Set(key, wanted);
+            }
+            else if (current != null)
+            {
+                old.Remove(key);
+            }
+        }
+        var after = old.ToString();
+        if (after != before) GuideFiles.WriteAtomic(path, after);
+    }
+
+    static void Put(PimlObject o, string key, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) o.Remove(key);
+        else o.Set(key, Scalar(value.Trim()));
+    }
+
+    /// <summary>
+    /// The node for a piece of text. A whole number is written as one, so files read
+    /// as the format's examples do (<c>(id) 1145360</c>); everything else is a string,
+    /// which the writer quotes whenever it would otherwise be read back as something else.
+    /// </summary>
+    static PimlNode Scalar(string text)
+    {
+        if (WholeNumber().IsMatch(text) &&
+            long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n))
+            return new PimlInteger(n);
+        if (Decimal().IsMatch(text) &&
+            double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) &&
+            d.ToString("R", CultureInfo.InvariantCulture) == text)
+            return new PimlFloat(d);
+        return new PimlString(text);
+    }
+
+    [GeneratedRegex("^-?(0|[1-9][0-9]*)$")]
+    private static partial Regex WholeNumber();
+
+    [GeneratedRegex(@"^-?(0|[1-9][0-9]*)\.[0-9]+$")]
+    private static partial Regex Decimal();
+
+    /// <summary>
+    /// Writes an entry's Markdown, giving the entry a file first if it has none. The
+    /// caller saves the guide afterwards so a newly assigned file name is recorded.
+    /// </summary>
+    public void WriteEntry(VaultGuide guide, GuideEntry entry, string markdown)
+    {
+        var path = GuideFiles.Inside(guide.Folder, entry.File);
+        if (path == null)
+        {
+            var ordinal = guide.AllEntries
+                .Select(e => EntryNumber().Match(e.File ?? ""))
+                .Where(m => m.Success)
+                .Select(m => int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture))
+                .DefaultIfEmpty(0).Max() + 1;
+            string relative;
+            do
+            {
+                relative = GuideSlug.EntryFile(ordinal++, entry.Title);
+                path = Path.Combine(guide.Folder, relative.Replace('/', Path.DirectorySeparatorChar));
+            } while (File.Exists(path));
+            entry.File = relative;
+        }
+
+        if (File.Exists(path) && GuideFiles.ReadText(path) == markdown) return;
+        GuideFiles.WriteAtomic(path, markdown);
+    }
+
+    [GeneratedRegex(@"^entries/(\d{1,6})-")]
+    private static partial Regex EntryNumber();
+
+    public MediaItem AddMedia(VaultGuide guide, ProcessedImage image, string? alt, string? source)
+    {
+        var relative = "media/" + image.FileName;
+        var full = Path.Combine(guide.Folder, "media", image.FileName);
+        if (!File.Exists(full)) GuideFiles.WriteAtomic(full, image.Bytes);
+
+        var known = guide.Media.FirstOrDefault(m => m.File == relative);
+        if (known != null) return known;
+
+        var ids = guide.Media.Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
+        var n = ids.Count + 1;
+        while (ids.Contains("m" + n)) n++;
+        var item = new MediaItem
+        {
+            Id = "m" + n,
+            Kind = "image",
+            File = relative,
+            Mime = image.Mime,
+            Width = image.Width,
+            Height = image.Height,
+            Bytes = image.Bytes.LongLength,
+            Sha256 = image.Sha256,
+            Alt = string.IsNullOrWhiteSpace(alt) ? null : alt.Trim(),
+            Source = source,
+        };
+        guide.Media.Add(item);
+        SaveGuide(guide);
+        return item;
+    }
+
+    public void RemoveMedia(VaultGuide guide, MediaItem item)
+    {
+        if (GuideFiles.Inside(guide.Folder, item.File) is { } path && File.Exists(path)) _recycle(path);
+        guide.Media.Remove(item);
+        SaveGuide(guide);
+    }
+
+    public void DeleteGuide(VaultGuide guide)
+    {
+        if (Directory.Exists(guide.Folder)) _recycle(guide.Folder);
+        guide.Game?.Guides.Remove(guide);
+    }
+
+    /// <summary>Removes an entry and everything under it; their files go to the Recycle Bin.</summary>
+    public void DeleteEntry(VaultGuide guide, GuideEntry entry)
+    {
+        foreach (var e in entry.SelfAndDescendants())
+            if (GuideFiles.Inside(guide.Folder, e.File) is { } path && File.Exists(path))
+                _recycle(path);
+        guide.SiblingsOf(entry).Remove(entry);
+        SaveGuide(guide);
+    }
+
+    /// <summary>Renames the guide's folder after a title change. Left alone if anything holds it open.</summary>
+    public void TidyFolder(VaultGuide guide)
+    {
+        var desired = GuideSlug.GuideFolder(guide.Title, guide.Id);
+        var parent = Path.GetDirectoryName(guide.Folder)!;
+        var name = Path.GetFileName(guide.Folder);
+        if (name == desired || name.StartsWith(desired + "-", StringComparison.Ordinal)) return;
+        try
+        {
+            var target = GuideFiles.UniqueChild(parent, desired);
+            Directory.Move(guide.Folder, target);
+            guide.Folder = target;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The name is for people; the next tidy will catch up.
+        }
+    }
+
+    /// <summary>
+    /// Gives a game a new id. If another folder already has that id the two are merged
+    /// into it, since two folders never share one game. Rescan afterwards: paths change.
+    /// </summary>
+    public void RemapGame(VaultGame game, GameId newId)
+    {
+        var target = FindGameFolder(newId);
+        if (target != null && !string.Equals(target, game.Folder, StringComparison.OrdinalIgnoreCase))
+        {
+            var other = ReadGame(target);
+            var into = Path.Combine(other.Folder, "guides");
+            Directory.CreateDirectory(into);
+            foreach (var dir in Folders(Path.Combine(game.Folder, "guides")))
+                Directory.Move(dir, GuideFiles.UniqueChild(into, Path.GetFileName(dir)));
+
+            foreach (var s in ReadGame(game.Folder).Stores)
+                if (other.Stores.All(known => known.Key != s.Key))
+                    other.Stores.Add(s);
+            WriteGame(other);
+            _recycle(game.Folder);
+            return;
+        }
+
+        game.Id = newId;
+        WriteGame(game);
+        var renamed = GuideFiles.UniqueChild(GamesDir, GuideSlug.GameFolder(game.Title, newId));
+        try
+        {
+            Directory.Move(game.Folder, renamed);
+            game.Folder = renamed;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // game.piml already carries the new id, which is what readers go by.
+        }
+    }
+
+    static DateTime Now()
+    {
+        var now = DateTime.UtcNow;
+        return new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, now.Second, DateTimeKind.Utc);
+    }
+}
