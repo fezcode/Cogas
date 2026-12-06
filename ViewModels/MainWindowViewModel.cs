@@ -28,6 +28,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     /// item: it has exactly one way in, the card itself.</summary>
     public ProfileViewModel Profile { get; }
     public StorageViewModel Storage { get; }
+    public GuidesViewModel Guides { get; }
 
     public List<NavItem> NavItems { get; }
 
@@ -335,6 +336,14 @@ public sealed class MainWindowViewModel : ViewModelBase
         Settings = new SettingsViewModel(services, () => Library.RescanAsync());
         Profile = new ProfileViewModel(Library);
         Storage = new StorageViewModel(Library, services, ShowInLibrary);
+        Guides = new GuidesViewModel(services, () => Library.AllGames.Select(g => g.Item).ToList(),
+            vaultForThisRun: Program.Options.GuidesVault);
+        Settings.Guides = Guides;
+        Library.GuideRequested += game =>
+        {
+            SelectedNav = NavItems.First(n => n.Vm == Guides);
+            _ = Guides.StartGuideForAsync(game.Item);
+        };
 
         Library.ScanCompleted += counts =>
         {
@@ -400,6 +409,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         NavItems = new List<NavItem>
         {
             new() { Icon = StreamGeometry.Parse("M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z"), Name = "Library", Vm = Library },
+            new() { Icon = StreamGeometry.Parse("M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"), Name = "Guides", Vm = Guides },
             new() { Icon = StreamGeometry.Parse("M20 4H4v2h16V4zm1 10v-2l-1-5H4l-1 5v2h1v6h10v-6h4v6h2v-6h1zm-9 4H6v-4h6v4z"), Name = "Store", Vm = Store },
             new() { Icon = StreamGeometry.Parse("M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"), Name = "Deals", Vm = Deals },
             new() { Icon = StreamGeometry.Parse("M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"), Name = "Wishlist", Vm = Wishlist },

@@ -22,14 +22,7 @@ public class MarkdownViewTests
         }
     }
 
-    static string TextOf(TextBlock block) => string.Concat(block.Inlines!.Select(i => i switch
-    {
-        Run r => r.Text,
-        InlineUIContainer { Child: Button b } => "[" + b.Content + "]",
-        InlineUIContainer { Child: TextBlock t } => "~" + t.Text + "~",
-        LineBreak => "\n",
-        _ => "",
-    }));
+    static string TextOf(TextBlock block) => string.Concat(block.Inlines!.OfType<Run>().Select(r => r.Text));
 
     [Fact]
     public void BlocksBecomeClassedControlsInOrder()
@@ -55,36 +48,61 @@ public class MarkdownViewTests
     {
         var block = (TextBlock)Render("plain **bold** *italic* `code`").Children[0];
         var runs = block.Inlines!.OfType<Run>().ToList();
-        Assert.Contains(runs, r => r.Text == "bold" && r.FontWeight == Avalonia.Media.FontWeight.SemiBold);
+        Assert.Contains(runs, r => r.Text == "bold" && r.FontWeight == Avalonia.Media.FontWeight.Bold);
         Assert.Contains(runs, r => r.Text == "italic" && r.FontStyle == Avalonia.Media.FontStyle.Italic);
         Assert.Contains(runs, r => r.Text == "code" && r.FontFamily.Name.Contains("Mono"));
     }
 
     [Fact]
-    public void LiveGuideLinksAndWebLinksAreButtonsCarryingTheirTarget()
+    public void LiveGuideLinksAndWebLinksAreMarkedSpansCarryingTheirTarget()
     {
-        var block = (TextBlock)Render("See [the corner](guide:e3) or [the wiki](https://example.com/x).", _ => true).Children[0];
-        var buttons = block.Inlines!.OfType<InlineUIContainer>().Select(c => (Button)c.Child).ToList();
-        Assert.Equal(new object?[] { "guide:e3", "https://example.com/x" }, buttons.Select(b => b.CommandParameter));
-        Assert.All(buttons, b => Assert.Contains("md-link", b.Classes));
+        var view = Render("See [the corner](guide:e3) or [the wiki](https://example.com/x).", _ => true);
+        var block = (TextBlock)view.Children[0];
+
+        Assert.Equal("See the corner or the wiki.", TextOf(block));
+        var links = view.LinksIn(block);
+        Assert.Equal(new[] { "guide:e3", "https://example.com/x" }, links.Select(l => l.Target));
+        Assert.Equal(new[] { "the corner", "the wiki" }, links.Select(l => TextOf(block).Substring(l.Start, l.Length)));
+    }
+
+    [Fact]
+    public void ClickingInsideALinkRunsTheCommandWithItsTargetAndElsewhereDoesNothing()
+    {
+        var view = Render("See [the corner](guide:e3).", _ => true);
+        var opened = new List<string>();
+        view.LinkCommand = ReactiveUI.ReactiveCommand.Create<string>(opened.Add);
+        var block = (TextBlock)view.Children[0];
+
+        Assert.False(view.Activate(block, 1));  // "See"
+        Assert.True(view.Activate(block, 6));   // inside "the corner"
+        Assert.False(view.Activate(block, 14)); // the full stop after it
+
+        Assert.Equal(new[] { "guide:e3" }, opened);
     }
 
     [Fact]
     public void ABrokenGuideLinkIsStruckThroughNotRemoved()
     {
-        var block = (TextBlock)Render("Go [there](guide:e9) and [here](guide:BAD).", t => true).Children[0];
-        Assert.Equal("Go [there] and ~here~.", TextOf(block));
-        block = (TextBlock)Render("Go [there](guide:e9).", t => false).Children[0];
-        Assert.Equal("Go ~there~.", TextOf(block));
-        var broken = (TextBlock)block.Inlines!.OfType<InlineUIContainer>().First().Child;
-        Assert.Contains("md-broken", broken.Classes);
+        var view = Render("Go [there](guide:e9) and [here](guide:BAD).", t => true);
+        var block = (TextBlock)view.Children[0];
+        Assert.Equal("Go there and here.", TextOf(block));
+        Assert.Equal(new[] { "guide:e9", null }, view.LinksIn(block).Select(l => l.Target));
+
+        view = Render("Go [there](guide:e9).", t => false);
+        block = (TextBlock)view.Children[0];
+        Assert.Equal("Go there.", TextOf(block));
+        Assert.Null(Assert.Single(view.LinksIn(block)).Target);
+        Assert.False(view.Activate(block, 4));
+        var struck = block.Inlines!.OfType<Run>().Single(r => r.Text == "there");
+        Assert.Equal(Avalonia.Media.TextDecorations.Strikethrough, struck.TextDecorations);
     }
 
     [Fact]
     public void AMarkedTermAndAnUnknownSchemeReadAsPlainText()
     {
-        var block = (TextBlock)Render("The [Styx](guide:@index) and [a file](file:///c:/x) and [js](javascript:alert(1)).").Children[0];
-        Assert.Empty(block.Inlines!.OfType<InlineUIContainer>());
+        var view = Render("The [Styx](guide:@index) and [a file](file:///c:/x) and [js](javascript:alert(1)).");
+        var block = (TextBlock)view.Children[0];
+        Assert.Empty(view.LinksIn(block));
         Assert.Equal("The Styx and a file and js.", TextOf(block));
     }
 

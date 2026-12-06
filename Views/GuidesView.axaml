@@ -1,0 +1,853 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:Cogas.Views.Shell"
+             xmlns:vm="using:Cogas.ViewModels"
+             xmlns:g="using:Cogas.ViewModels.Guides"
+             xmlns:md="using:Cogas.Views.Guides"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="800"
+             x:Class="Cogas.Views.GuidesView"
+             x:DataType="vm:GuidesViewModel"
+             Focusable="True">
+
+  <UserControl.Styles>
+    <StyleInclude Source="avares://Cogas/Views/Guides/MarkdownStyles.axaml"/>
+
+    <!-- A row in any of the lists: quiet until pointed at, tinted when it is the place you are. -->
+    <Style Selector="Button.rowBtn">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="10,7"/>
+      <Setter Property="CornerRadius" Value="7"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.rowBtn:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
+    </Style>
+    <Style Selector="Button.rowBtn.current /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentMuted}"/>
+    </Style>
+    <Style Selector="Button.rowBtn TextBlock.rowTitle">
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <Style Selector="Button.rowBtn.current TextBlock.rowTitle">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="TextBlock.rowNote">
+      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBlock.paneLabel">
+      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+      <Setter Property="Margin" Value="10,0,0,6"/>
+    </Style>
+    <Style Selector="Border.pane">
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="BorderThickness" Value="0,0,1,0"/>
+    </Style>
+    <Style Selector="ListBox.games">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="8,0"/>
+    </Style>
+    <Style Selector="ListBox.games ListBoxItem">
+      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="CornerRadius" Value="7"/>
+      <Setter Property="Margin" Value="0,1"/>
+    </Style>
+    <Style Selector="ListBox.games ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentMuted}"/>
+    </Style>
+    <Style Selector="ListBox.games ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
+    </Style>
+    <Style Selector="ListBox.games ListBoxItem:selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentMuted}"/>
+    </Style>
+
+    <!-- The entry number hangs in the margin, as section numbers do in a reference book. -->
+    <Style Selector="TextBlock.sectionNumber">
+      <Setter Property="FontSize" Value="26"/>
+      <Setter Property="FontWeight" Value="Light"/>
+      <Setter Property="Foreground" Value="{DynamicResource Dim}"/>
+      <Setter Property="TextAlignment" Value="Right"/>
+      <Setter Property="Margin" Value="0,0,16,0"/>
+    </Style>
+    <Style Selector="Button.Icon:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Opacity" Value="0.3"/>
+    </Style>
+    <Style Selector="TextBlock.sectionTitle">
+      <Setter Property="FontSize" Value="26"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="LineHeight" Value="32"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+    </Style>
+    <Style Selector="TextBlock.sectionNumber.sub, TextBlock.sectionTitle.sub">
+      <Setter Property="FontSize" Value="19"/>
+      <Setter Property="LineHeight" Value="26"/>
+    </Style>
+    <Style Selector="Border.chip">
+      <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="9,2"/>
+      <Setter Property="Margin" Value="0,0,6,6"/>
+    </Style>
+    <Style Selector="Border.chip TextBlock">
+      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+    </Style>
+    <Style Selector="TextBlock.fieldLabel">
+      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+      <Setter Property="Margin" Value="2,0,0,4"/>
+    </Style>
+    <Style Selector="TextBox.titleField">
+      <Setter Property="FontSize" Value="20"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Padding" Value="12,9"/>
+    </Style>
+    <Style Selector="TextBox.body">
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="LineHeight" Value="22"/>
+      <Setter Property="Padding" Value="14,12"/>
+      <Setter Property="AcceptsReturn" Value="True"/>
+      <Setter Property="AcceptsTab" Value="False"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="VerticalContentAlignment" Value="Top"/>
+    </Style>
+    <Style Selector="Button.tool">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="9,5"/>
+      <Setter Property="MinWidth" Value="30"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.tool:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Text}"/>
+    </Style>
+    <Style Selector="ToggleButton.seg">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="10,4"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="ToggleButton.seg:pointerover /template/ ContentPresenter, ToggleButton.seg:checked /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Text}"/>
+    </Style>
+    <Style Selector="Button.seg">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="10,4"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.seg:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
+    </Style>
+    <Style Selector="Button.seg.on /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceActive}"/>
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Text}"/>
+    </Style>
+    <Style Selector="PathIcon.twisty">
+      <Setter Property="RenderTransform" Value="rotate(90deg)"/>
+      <Setter Property="Transitions">
+        <Transitions>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.14"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="PathIcon.twisty.shut">
+      <Setter Property="RenderTransform" Value="rotate(0deg)"/>
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+
+    <!-- ========================================================= -->
+    <!-- NO VAULT YET, OR THE VAULT HAS GONE                        -->
+    <!-- ========================================================= -->
+    <ScrollViewer IsVisible="{Binding NeedsSetup}">
+      <StackPanel MaxWidth="560" Margin="40,72,40,40" Spacing="18" HorizontalAlignment="Center">
+
+        <StackPanel IsVisible="{Binding IsFirstRun}" Spacing="12">
+          <TextBlock Text="Keep what you figured out" FontSize="28" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock Classes="muted" FontSize="14" LineHeight="23" TextWrapping="Wrap"
+                     Text="Guides are notes you write for a game, with pictures: where you got stuck and how you got past it. They are stored as plain folders in a vault you put wherever you like, so they stay yours and stay readable with or without Cogas."/>
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding IsVaultLost}" Spacing="12">
+          <TextBlock Text="Your guides vault cannot be opened" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock Classes="muted" FontSize="14" LineHeight="23" TextWrapping="Wrap" Text="{Binding VaultMessage}"/>
+          <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap"
+                     Text="Nothing has been changed or created in its place."/>
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding IsFirstRun}" Spacing="0" Margin="0,6,0,0">
+          <TextBlock Classes="fieldLabel" Text="Your name, as written on guides"/>
+          <TextBox Text="{Binding AuthorName}" Watermark="A name or handle" MaxLength="60" Width="320" HorizontalAlignment="Left"/>
+        </StackPanel>
+
+        <TextBlock Foreground="{DynamicResource Red}" FontSize="13" TextWrapping="Wrap" Text="{Binding VaultMessage}">
+          <TextBlock.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="IsFirstRun"/>
+              <Binding Path="HasVaultMessage"/>
+            </MultiBinding>
+          </TextBlock.IsVisible>
+        </TextBlock>
+
+        <WrapPanel Orientation="Horizontal">
+          <Button Classes="Accent" Content="Look again" Margin="0,0,8,8" Click="OnLookAgain"
+                  IsVisible="{Binding IsVaultLost}"/>
+          <Button Classes="Accent" Content="Create a vault…" Margin="0,0,8,8" Click="OnCreateVault"
+                  IsVisible="{Binding IsFirstRun}"
+                  ToolTip.Tip="Choose a folder. Cogas makes a CogasGuidesVault folder inside it."/>
+          <Button Classes="Modern" Content="Use an existing vault…" Margin="0,0,8,8" Click="OnUseVault"
+                  ToolTip.Tip="Choose a folder that already holds a vault.piml."/>
+          <Button Classes="Modern" Content="Create a new vault…" Margin="0,0,8,8" Click="OnCreateVault"
+                  IsVisible="{Binding IsVaultLost}"/>
+        </WrapPanel>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- ========================================================= -->
+    <!-- THE THREE PANES                                            -->
+    <!-- ========================================================= -->
+    <Grid IsVisible="{Binding IsReady}" ColumnDefinitions="Auto,280,*">
+
+      <!-- ============ GAMES ============ -->
+      <!-- With a guide open the games step aside: the outline needs the room more. -->
+      <Border Grid.Column="0" Classes="pane" Width="224" IsVisible="{Binding ShowGuideList}">
+        <Grid RowDefinitions="Auto,*">
+          <StackPanel Margin="14,18,14,10" Spacing="12">
+            <TextBlock Text="Guides" Classes="h1"/>
+            <TextBox Text="{Binding GameFilter}" Watermark="Find a game"/>
+          </StackPanel>
+          <ListBox Grid.Row="1" Classes="games" ItemsSource="{Binding Games}"
+                   SelectedItem="{Binding SelectedGame}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="g:GameRow">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Title}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                    <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsRunning}" Margin="0,2,0,0">
+                      <Ellipse Width="6" Height="6" Fill="{DynamicResource Green}" VerticalAlignment="Center"/>
+                      <TextBlock Text="Now playing" FontSize="11.5" Classes="muted"/>
+                    </StackPanel>
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" Text="{Binding CountText}" FontSize="12" Classes="dim"
+                             VerticalAlignment="Center" Margin="8,0,0,0"/>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock Grid.Row="1" IsVisible="{Binding HasNoGames}" Classes="muted" FontSize="13" LineHeight="20"
+                     TextWrapping="Wrap" Margin="24,8,20,0" VerticalAlignment="Top"
+                     Text="No guides yet. Pick a game in your library and choose Write a guide, or start a game and it will show up here."/>
+        </Grid>
+      </Border>
+
+      <!-- ============ GUIDES OF A GAME, OR THE OPEN GUIDE'S OUTLINE ============ -->
+      <Border Grid.Column="1" Classes="pane">
+        <Grid RowDefinitions="Auto,Auto,*">
+
+          <!-- Which game, or which guide -->
+          <StackPanel Grid.Row="0" Margin="14,18,14,0">
+            <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasGuide}">
+              <Button Classes="Icon" Command="{Binding CloseGuideCommand}" ToolTip.Tip="Back to this game's guides"
+                      VerticalAlignment="Top" Margin="-4,0,6,0">
+                <PathIcon Data="{StaticResource IconArrowBack}" Width="14" Height="14"/>
+              </Button>
+              <StackPanel Grid.Column="1">
+                <TextBlock Text="{Binding GuideTitle}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="3"/>
+                <TextBlock Text="{Binding SelectedGame.Title, FallbackValue=''}" Classes="muted" FontSize="12" Margin="0,2,0,0"/>
+              </StackPanel>
+            </Grid>
+            <StackPanel IsVisible="{Binding ShowGuideList}">
+              <TextBlock Text="{Binding SelectedGame.Title, FallbackValue='Choose a game'}" FontSize="15" FontWeight="SemiBold"
+                         TextWrapping="Wrap" MaxLines="2"/>
+              <TextBlock Text="{Binding GameStoresText}" Classes="muted" FontSize="12" Margin="0,2,0,0"/>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- Search, and how far it reaches -->
+          <StackPanel Grid.Row="1" Margin="14,12,14,8" Spacing="8">
+            <TextBox x:Name="SearchBox" Text="{Binding Query}" Watermark="Search guides  (Ctrl+F)"/>
+            <StackPanel Orientation="Horizontal" Spacing="2" IsVisible="{Binding HasGuide}">
+              <Button Classes="seg" Classes.on="{Binding ShowOutline}" Content="Outline" Command="{Binding ShowOutlineCommand}"
+                      IsVisible="{Binding ShowBrowse}"/>
+              <Button Classes="seg" Classes.on="{Binding ShowIndex}" Content="Index" Command="{Binding ShowIndexCommand}"
+                      IsVisible="{Binding ShowBrowse}"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="2" x:Name="ScopeRow">
+              <StackPanel.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                  <Binding Path="IsSearching"/>
+                  <Binding Path="ShowIndex"/>
+                </MultiBinding>
+              </StackPanel.IsVisible>
+              <Button Classes="seg" Classes.on="{Binding ScopeIsGuide}" Content="This guide"
+                      Command="{Binding SetScopeCommand}" CommandParameter="Guide" IsVisible="{Binding HasGuide}"/>
+              <Button Classes="seg" Classes.on="{Binding ScopeIsGame}" Content="This game"
+                      Command="{Binding SetScopeCommand}" CommandParameter="Game"/>
+              <Button Classes="seg" Classes.on="{Binding ScopeIsVault}" Content="All guides"
+                      Command="{Binding SetScopeCommand}" CommandParameter="Vault"/>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- Search results -->
+          <ScrollViewer Grid.Row="2" IsVisible="{Binding IsSearching}">
+            <StackPanel Margin="8,0,8,16">
+              <TextBlock IsVisible="{Binding HasNoHits}" Classes="muted" FontSize="13" Margin="10,8" TextWrapping="Wrap"
+                         Text="Nothing matches. Try fewer words, or widen the search to all guides."/>
+              <ItemsControl ItemsSource="{Binding Hits}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="g:HitRow">
+                    <Button Classes="rowBtn" CommandParameter="{Binding}"
+                            Command="{Binding $parent[UserControl].((vm:GuidesViewModel)DataContext).OpenHitCommand}">
+                      <StackPanel Spacing="2">
+                        <TextBlock Classes="rowTitle" Text="{Binding Title}"/>
+                        <TextBlock Classes="rowNote" Text="{Binding Where}" IsVisible="{Binding HasWhere}"/>
+                        <TextBlock Classes="rowNote" Text="{Binding Snippet}" IsVisible="{Binding HasSnippet}" MaxLines="3"/>
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- A game's guides -->
+          <ScrollViewer Grid.Row="2" IsVisible="{Binding ShowBrowse}">
+            <Panel>
+              <StackPanel Margin="8,0,8,16" IsVisible="{Binding ShowGuideList}">
+                <Button Classes="Accent" HorizontalAlignment="Left" Margin="6,2,0,12" Command="{Binding NewGuideCommand}"
+                        IsVisible="{Binding HasGame}">
+                  <TextBlock Text="New guide"/>
+                </Button>
+                <TextBlock IsVisible="{Binding IsBusy}" Classes="muted" FontSize="12.5" Margin="10,0,0,10"
+                           Text="Looking the game up…"/>
+                <TextBlock IsVisible="{Binding HasNoGuides}" Classes="muted" FontSize="13" LineHeight="20" Margin="10,0,8,0"
+                           TextWrapping="Wrap" Text="No guides for this game yet. New guide starts one with a first entry ready to write."/>
+
+                <ItemsControl ItemsSource="{Binding GuideRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="g:GuideRow">
+                      <Button Classes="rowBtn" CommandParameter="{Binding}"
+                              Command="{Binding $parent[UserControl].((vm:GuidesViewModel)DataContext).OpenGuideCommand}">
+                        <StackPanel Spacing="3">
+                          <TextBlock Classes="rowTitle" Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                          <TextBlock Classes="rowNote" Text="{Binding Summary}" IsVisible="{Binding HasSummary}" MaxLines="2"/>
+                          <TextBlock Classes="rowNote" Text="{Binding Detail}"/>
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Which game this is, and a way to correct it -->
+                <StackPanel Margin="10,22,8,0" Spacing="6" IsVisible="{Binding CanFixGame}">
+                  <Border Height="1" Background="{DynamicResource Line}" Margin="0,0,0,8"/>
+                  <TextBlock Classes="rowNote" Text="{Binding GameIdText, StringFormat='Game id: {0}'}"/>
+                  <TextBlock Classes="rowNote" IsVisible="{Binding GameIsLocal}"
+                             Text="This game has not been matched to Wikidata yet. Cogas tries again from time to time; you can also paste its id."/>
+                  <ToggleButton x:Name="WrongGame" Classes="seg" Content="Wrong game?" HorizontalAlignment="Left" Margin="-10,0,0,0"/>
+                  <StackPanel Spacing="8" IsVisible="{Binding #WrongGame.IsChecked}">
+                      <TextBlock Classes="rowNote"
+                                 Text="Paste the game's Wikidata id or the address of its Wikidata page."/>
+                      <TextBox Text="{Binding GameIdInput}" Watermark="Q59756366"/>
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Button Classes="Modern" Content="Use this id" Command="{Binding ApplyGameIdCommand}"/>
+                        <Button Classes="Ghost" Content="Clear the match" Command="{Binding ClearGameIdCommand}"
+                                IsVisible="{Binding !GameIsLocal}"/>
+                      </StackPanel>
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
+
+              <!-- The open guide's outline -->
+              <StackPanel Margin="8,0,8,16" IsVisible="{Binding HasGuide}">
+                <StackPanel IsVisible="{Binding ShowOutline}">
+                  <ItemsControl ItemsSource="{Binding Outline}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="g:OutlineRow">
+                        <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding IsShown}" Margin="{Binding Indent}">
+                          <Button Classes="tool" Padding="4" MinWidth="22" VerticalAlignment="Center"
+                                  Opacity="{Binding HasChildren}" IsHitTestVisible="{Binding HasChildren}"
+                                  CommandParameter="{Binding}" ToolTip.Tip="Show or hide what is under this entry"
+                                  Command="{Binding $parent[UserControl].((vm:GuidesViewModel)DataContext).ToggleExpandCommand}">
+                            <PathIcon Classes="twisty" Classes.shut="{Binding !IsExpanded}"
+                                      Data="{StaticResource IconChevronRight}" Width="10" Height="10"/>
+                          </Button>
+                          <Button Grid.Column="1" Classes="rowBtn" Classes.current="{Binding IsCurrent}" Padding="8,6"
+                                  CommandParameter="{Binding}"
+                                  Command="{Binding $parent[UserControl].((vm:GuidesViewModel)DataContext).SelectEntryCommand}">
+                            <Grid ColumnDefinitions="Auto,*">
+                              <TextBlock Text="{Binding Number}" FontSize="12" Classes="dim" Margin="0,1,9,0"/>
+                              <TextBlock Grid.Column="1" Classes="rowTitle" Text="{Binding Title}" TextWrapping="Wrap" MaxLines="2"/>
+                            </Grid>
+                          </Button>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <CheckBox Content="Whole guide on one page" IsChecked="{Binding WholeGuide}" Margin="10,14,0,0"
+                            FontSize="12" IsVisible="{Binding IsReading}"/>
+                </StackPanel>
+
+                <!-- The index -->
+                <ItemsControl ItemsSource="{Binding Index}" IsVisible="{Binding ShowIndex}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="g:IndexGroupRow">
+                      <StackPanel Margin="0,0,0,12">
+                        <TextBlock Text="{Binding Letter}" FontSize="17" FontWeight="Light" Classes="dim" Margin="10,2,0,2"/>
+                        <ItemsControl ItemsSource="{Binding Terms}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="g:IndexTermRow">
+                              <StackPanel Margin="10,3,0,3">
+                                <TextBlock Text="{Binding Term}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <ItemsControl ItemsSource="{Binding Places}">
+                                  <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="g:PlaceRow">
+                                      <Button Classes="rowBtn" Padding="10,3" CommandParameter="{Binding Location}"
+                                              Command="{Binding $parent[UserControl].((vm:GuidesViewModel)DataContext).GoToCommand}">
+                                        <StackPanel>
+                                          <TextBlock Classes="rowTitle" FontSize="12.5" Text="{Binding Label}"
+                                                     Foreground="{DynamicResource Cyan}"/>
+                                          <TextBlock Classes="rowNote" Text="{Binding Detail}" IsVisible="{Binding HasDetail}"/>
+                                        </StackPanel>
+                                      </Button>
+                                    </DataTemplate>
+                                  </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                              </StackPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Panel>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+
+      <!-- ============ READER / EDITOR ============ -->
+      <Grid Grid.Column="2" RowDefinitions="Auto,*">
+
+        <!-- What went wrong last, if anything -->
+        <Border Grid.Row="0" IsVisible="{Binding HasNotice}" Background="{DynamicResource GoldMuted}" Padding="20,9">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="{Binding Notice}" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center"
+                       Foreground="{DynamicResource Text}"/>
+            <Button Grid.Column="1" Classes="Ghost" Content="Dismiss" Click="OnDismissNotice"/>
+          </Grid>
+        </Border>
+
+        <!-- Nothing open -->
+        <StackPanel Grid.Row="1" IsVisible="{Binding ShowGuideList}" VerticalAlignment="Center" HorizontalAlignment="Center"
+                    MaxWidth="380" Spacing="8">
+          <PathIcon Data="{StaticResource IconGuides}" Width="30" Height="30" Foreground="{DynamicResource Dim}"/>
+          <TextBlock Classes="muted" FontSize="14" LineHeight="22" TextWrapping="Wrap" TextAlignment="Center"
+                     Text="Choose a guide to read it here, or start a new one for the game you are stuck in."/>
+        </StackPanel>
+
+        <!-- READING -->
+        <Grid Grid.Row="1" IsVisible="{Binding IsReading}" ColumnDefinitions="*,Auto">
+          <Grid RowDefinitions="Auto,*">
+
+            <!-- Guide header: quiet, one line of facts -->
+            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="20,12,20,6">
+              <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                <Button Classes="Icon" Command="{Binding BackCommand}" IsEnabled="{Binding CanGoBack}" ToolTip.Tip="Back  (Alt+Left)">
+                  <PathIcon Data="{StaticResource IconArrowBack}" Width="14" Height="14"/>
+                </Button>
+                <Button Classes="Icon" Command="{Binding ForwardCommand}" IsEnabled="{Binding CanGoForward}" ToolTip.Tip="Forward  (Alt+Right)">
+                  <PathIcon Data="{StaticResource IconArrowForward}" Width="14" Height="14"/>
+                </Button>
+              </StackPanel>
+              <Button Grid.Column="2" Classes="Modern" Command="{Binding EditCommand}" ToolTip.Tip="Edit this guide">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Data="{StaticResource IconPencil}" Width="11" Height="11"/>
+                  <TextBlock Text="Edit"/>
+                </StackPanel>
+              </Button>
+            </Grid>
+
+            <ScrollViewer Grid.Row="1" x:Name="ReaderScroll">
+              <StackPanel MaxWidth="750" HorizontalAlignment="Left" Margin="8,6,32,56">
+
+                <WrapPanel Orientation="Horizontal" Margin="62,0,0,22">
+                  <TextBlock Text="{Binding PlayedOnText}" Classes="muted" FontSize="12" Margin="0,0,18,2" IsVisible="{Binding HasPlayedOn}"/>
+                  <TextBlock Text="{Binding RevisionText}" Classes="muted" FontSize="12" Margin="0,0,18,2"/>
+                  <TextBlock Text="{Binding UpdatedText}" Classes="muted" FontSize="12" Margin="0,0,18,2"/>
+                  <TextBlock Text="{Binding AuthorText}" Classes="muted" FontSize="12" Margin="0,0,0,2"/>
+                </WrapPanel>
+
+                <TextBlock IsVisible="{Binding HasNoEntries}" Classes="muted" FontSize="14" Margin="62,24,0,0" TextWrapping="Wrap"
+                           Text="This guide has no entries yet. Choose Edit to write the first one."/>
+
+                <ItemsControl ItemsSource="{Binding Sections}" x:Name="SectionList">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="g:SectionRow">
+                      <Grid ColumnDefinitions="62,*" Margin="0,0,0,34">
+                        <TextBlock Classes="sectionNumber" Classes.sub="{Binding !IsTopLevel}" Text="{Binding Number}"/>
+                        <StackPanel Grid.Column="1">
+                          <TextBlock Classes="sectionTitle" Classes.sub="{Binding !IsTopLevel}" Text="{Binding Title}"/>
+
+                          <ItemsControl ItemsSource="{Binding Tags}" IsVisible="{Binding HasTags}" Margin="0,10,0,0">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="x:String">
+                                <Border Classes="chip"><TextBlock Text="{Binding}"/></Border>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+
+                          <!-- A spoiler stays shut until asked for -->
+                          <Border IsVisible="{Binding ShowSpoilerGate}" Margin="0,16,0,0" Padding="18,16" CornerRadius="10"
+                                  BorderBrush="{DynamicResource Line}" BorderThickness="1" HorizontalAlignment="Left">
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                              <TextBlock Text="This entry is marked as a spoiler." Classes="muted" FontSize="13.5" VerticalAlignment="Center"/>
+                              <Button Classes="Modern" Content="Show it" CommandParameter="{Binding}"
+                                      Command="{Binding $parent[UserControl].((vm:GuidesViewModel)DataContext).RevealCommand}"/>
+                            </StackPanel>
+                          </Border>
+
+                          <md:MarkdownView IsVisible="{Binding ShowBody}" Margin="0,14,0,0"
+                                           Tag="{Binding EntryId}"
+                                           BaseFolder="{Binding Folder}"
+                                           LinkCheck="{Binding $parent[UserControl].((vm:GuidesViewModel)DataContext).LinkCheck}"
+                                           LinkCommand="{Binding $parent[UserControl].((vm:GuidesViewModel)DataContext).OpenLinkCommand}"
+                                           ImageCommand="{Binding $parent[UserControl].((vm:GuidesViewModel)DataContext).OpenImageCommand}"
+                                           Markdown="{Binding Markdown}"/>
+
+                          <!-- An entry that is only a heading lists what sits under it -->
+                          <ItemsControl ItemsSource="{Binding Children}" IsVisible="{Binding HasChildren}" Margin="-10,10,0,0">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="g:PlaceRow">
+                                <Button Classes="rowBtn" HorizontalAlignment="Left" CommandParameter="{Binding Location}"
+                                        Command="{Binding $parent[UserControl].((vm:GuidesViewModel)DataContext).GoToCommand}">
+                                  <TextBlock Text="{Binding Label}" FontSize="14" Foreground="{DynamicResource Cyan}"/>
+                                </Button>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Previous and next, at the foot of one entry -->
+                <Grid ColumnDefinitions="*,*" Margin="52,6,0,0">
+                  <Button Classes="rowBtn" Command="{Binding PreviousCommand}" IsVisible="{Binding HasPrevious}" HorizontalAlignment="Left">
+                    <StackPanel>
+                      <TextBlock Text="Previous" Classes="rowNote"/>
+                      <TextBlock Text="{Binding PreviousTitle}" FontSize="13.5" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </Button>
+                  <Button Grid.Column="1" Classes="rowBtn" Command="{Binding NextCommand}" IsVisible="{Binding HasNext}"
+                          HorizontalAlignment="Right" HorizontalContentAlignment="Right">
+                    <StackPanel>
+                      <TextBlock Text="Next" Classes="rowNote" TextAlignment="Right"/>
+                      <TextBlock Text="{Binding NextTitle}" FontSize="13.5" TextWrapping="Wrap" TextAlignment="Right"/>
+                    </StackPanel>
+                  </Button>
+                </Grid>
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
+
+          <!-- On this page / Referred to by -->
+          <Border Grid.Column="1" Width="204" x:Name="ReadAside" IsVisible="{Binding ShowAside}"
+                  BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0">
+            <ScrollViewer>
+              <StackPanel Margin="8,62,8,24">
+                <StackPanel IsVisible="{Binding HasOnThisPage}" Margin="0,0,0,20">
+                  <TextBlock Classes="paneLabel" Text="On this page"/>
+                  <ItemsControl ItemsSource="{Binding OnThisPage}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="g:PlaceRow">
+                        <Button Classes="rowBtn" Padding="10,5" CommandParameter="{Binding Location}"
+                                Command="{Binding $parent[UserControl].((vm:GuidesViewModel)DataContext).GoToCommand}">
+                          <TextBlock Classes="rowTitle" FontSize="12.5" Text="{Binding Label}" TextWrapping="Wrap"/>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+                <StackPanel IsVisible="{Binding HasReferredBy}">
+                  <TextBlock Classes="paneLabel" Text="Referred to by"/>
+                  <ItemsControl ItemsSource="{Binding ReferredBy}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="g:PlaceRow">
+                        <Button Classes="rowBtn" Padding="10,5" CommandParameter="{Binding Location}"
+                                Command="{Binding $parent[UserControl].((vm:GuidesViewModel)DataContext).GoToCommand}">
+                          <StackPanel>
+                            <TextBlock Classes="rowTitle" FontSize="12.5" Text="{Binding Label}" TextWrapping="Wrap"/>
+                            <TextBlock Classes="rowNote" Text="{Binding Detail}" IsVisible="{Binding HasDetail}"/>
+                          </StackPanel>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </StackPanel>
+            </ScrollViewer>
+          </Border>
+        </Grid>
+
+        <!-- EDITING -->
+        <Grid Grid.Row="1" IsVisible="{Binding IsEditing}" ColumnDefinitions="*,Auto">
+          <Grid RowDefinitions="Auto,Auto,*" Margin="24,14,24,18">
+
+            <!-- State and the way out -->
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+              <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <TextBlock Text="Editing" FontSize="13" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding SaveState}" Classes="muted" FontSize="12.5" VerticalAlignment="Center"/>
+                <ToggleButton x:Name="DetailsToggle" Classes="seg" Content="Guide details"
+                              ToolTip.Tip="The guide's title, summary and which version of the game it was written for"/>
+              </StackPanel>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ConfirmingDeleteGuide}">
+                  <TextBlock Text="Send this whole guide to the Recycle Bin?" FontSize="12.5" VerticalAlignment="Center"/>
+                  <Button Classes="Danger" Content="Delete guide" Command="{Binding ConfirmDeleteGuideCommand}"/>
+                  <Button Classes="Ghost" Content="Keep it" Command="{Binding CancelDeleteCommand}"/>
+                </StackPanel>
+                <Button Classes="Ghost" Content="Delete guide…" Command="{Binding AskDeleteGuideCommand}"
+                        IsVisible="{Binding !ConfirmingDeleteGuide}"/>
+                <Button Classes="Accent" Content="Done" Command="{Binding DoneCommand}" ToolTip.Tip="Save and go back to reading"/>
+              </StackPanel>
+            </Grid>
+
+            <!-- The guide itself -->
+            <StackPanel Grid.Row="1" Spacing="10" Margin="0,0,0,14" IsVisible="{Binding #DetailsToggle.IsChecked}">
+              <TextBox Classes="titleField" Text="{Binding EditTitle}" Watermark="Guide title" MaxLength="200" x:Name="TitleBox"/>
+              <TextBox Text="{Binding EditSummary}" Watermark="One or two lines about this guide, for lists" MaxLength="400"/>
+              <Grid ColumnDefinitions="2*,2*,*" >
+                <StackPanel Margin="0,0,10,0">
+                  <TextBlock Classes="fieldLabel" Text="Played on"/>
+                  <ComboBox ItemsSource="{Binding Listings}" SelectedItem="{Binding SelectedListing}" HorizontalAlignment="Stretch"
+                            PlaceholderText="Choose a store listing">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="g:ListingChoice">
+                        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                  <TextBlock Classes="fieldLabel" Text="Edition"/>
+                  <TextBox Text="{Binding EditEdition}" Watermark="As the store names it" MaxLength="120"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Classes="fieldLabel" Text="Game version"/>
+                  <TextBox Text="{Binding EditGameVersion}" Watermark="Optional" MaxLength="60"/>
+                </StackPanel>
+              </Grid>
+              <Border Height="1" Background="{DynamicResource Line}" Margin="0,6,0,0"/>
+            </StackPanel>
+
+            <!-- The entry being written -->
+            <Grid Grid.Row="2" RowDefinitions="Auto,Auto,Auto,Auto,*" IsVisible="{Binding HasEditEntry}">
+              <TextBox Grid.Row="0" Text="{Binding EntryTitle}" Watermark="Entry title" FontSize="16" FontWeight="SemiBold" MaxLength="200"/>
+
+              <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="-4,8,0,0">
+                <Button Classes="tool" Content="Add entry" Command="{Binding AddEntryCommand}" ToolTip.Tip="A new entry after this one"/>
+                <Button Classes="tool" Content="Add sub-entry" Command="{Binding AddChildCommand}" ToolTip.Tip="A new entry inside this one"/>
+                <Button Classes="tool" Content="Move up" Command="{Binding MoveUpCommand}"/>
+                <Button Classes="tool" Content="Move down" Command="{Binding MoveDownCommand}"/>
+                <Button Classes="tool" Content="Indent" Command="{Binding IndentCommand}" ToolTip.Tip="Put this entry inside the one above it"/>
+                <Button Classes="tool" Content="Outdent" Command="{Binding OutdentCommand}" ToolTip.Tip="Lift this entry out of the one it is in"/>
+                <CheckBox Content="Spoiler" IsChecked="{Binding EntrySpoiler}" FontSize="12.5" Margin="10,0,6,0"
+                          ToolTip.Tip="Readers see the text only after asking for it"/>
+                <Button Classes="tool" Content="Delete entry…" Command="{Binding AskDeleteEntryCommand}"
+                        IsVisible="{Binding !ConfirmingDeleteEntry}"/>
+                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ConfirmingDeleteEntry}" Margin="8,0,0,0">
+                  <TextBlock Text="Send this entry and everything under it to the Recycle Bin?" FontSize="12.5" VerticalAlignment="Center"/>
+                  <Button Classes="Danger" Content="Delete entry" Command="{Binding ConfirmDeleteEntryCommand}"/>
+                  <Button Classes="Ghost" Content="Keep it" Command="{Binding CancelDeleteCommand}"/>
+                </StackPanel>
+              </WrapPanel>
+
+              <!-- Tags feed the index -->
+              <WrapPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0">
+                <ItemsControl ItemsSource="{Binding EntryTags}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <Border Classes="chip" Padding="9,1,3,1">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                          <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+                          <Button Classes="tool" Padding="4" MinWidth="0" CommandParameter="{Binding}" ToolTip.Tip="Remove this tag"
+                                  Command="{Binding $parent[UserControl].((vm:GuidesViewModel)DataContext).RemoveTagCommand}">
+                            <PathIcon Data="{StaticResource IconClose}" Width="8" Height="8"/>
+                          </Button>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBox Text="{Binding NewTag}" Watermark="Add a tag" Width="130" Padding="9,3" FontSize="12" MinHeight="0"
+                         KeyDown="OnTagKeyDown" LostFocus="OnTagLostFocus" MaxLength="40"/>
+              </WrapPanel>
+
+              <!-- Formatting -->
+              <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="-4,10,0,6">
+                <StackPanel Orientation="Horizontal">
+                  <Button Classes="tool" Content="Bold" FontWeight="Bold" Click="OnBold" ToolTip.Tip="Bold  (Ctrl+B)"/>
+                  <Button Classes="tool" Content="Italic" FontStyle="Italic" Click="OnItalic" ToolTip.Tip="Italic  (Ctrl+I)"/>
+                  <Button Classes="tool" Content="Heading" Click="OnHeading" ToolTip.Tip="A heading inside this entry; it appears under the entry in the outline"/>
+                  <Button Classes="tool" Content="List" Click="OnList"/>
+                  <Button Classes="tool" Content="Link" x:Name="LinkButton" Click="OnLink" ToolTip.Tip="Link to an entry, a heading or another guide  (Ctrl+K)">
+                    <FlyoutBase.AttachedFlyout>
+                      <Flyout Placement="BottomEdgeAlignedLeft">
+                        <StackPanel Width="340" Spacing="8">
+                          <TextBox x:Name="LinkFilter" Watermark="Find an entry, or paste a web address" TextChanged="OnLinkFilterChanged"
+                                   KeyDown="OnLinkFilterKeyDown"/>
+                          <ListBox x:Name="LinkList" MaxHeight="320" Background="Transparent" BorderThickness="0"
+                                   Tapped="OnLinkChosen" KeyDown="OnLinkListKeyDown">
+                            <ListBox.ItemTemplate>
+                              <DataTemplate x:DataType="g:LinkChoice">
+                                <StackPanel Margin="{Binding Indent}">
+                                  <TextBlock Text="{Binding Label}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                                  <TextBlock Text="{Binding Detail}" Classes="rowNote" IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                                </StackPanel>
+                              </DataTemplate>
+                            </ListBox.ItemTemplate>
+                          </ListBox>
+                        </StackPanel>
+                      </Flyout>
+                    </FlyoutBase.AttachedFlyout>
+                  </Button>
+                  <Button Classes="tool" Content="Picture…" Click="OnPickImage" ToolTip.Tip="Add a picture from a file. You can also paste one, or drop a file on the text."/>
+                  <Button Classes="tool" Content="Index term" Click="OnIndexTerm" ToolTip.Tip="Mark the selected words so they appear in the index"/>
+                </StackPanel>
+                <ToggleButton Grid.Column="1" x:Name="PreviewToggle" Classes="seg" Content="Preview" IsChecked="True" IsCheckedChanged="OnPreviewToggled"/>
+              </Grid>
+
+              <Grid Grid.Row="4" ColumnDefinitions="*,14,*" x:Name="BodyGrid">
+                <TextBox x:Name="BodyBox" Classes="body" Text="{Binding EntryBody}" DragDrop.AllowDrop="True"
+                         Watermark="Where you got stuck, and what got you past it. Paste a screenshot with Ctrl+V."/>
+                <Border Grid.Column="2" x:Name="PreviewPane" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{DynamicResource RadiusRow}">
+                  <ScrollViewer>
+                    <md:MarkdownView Margin="16,12"
+                                     BaseFolder="{Binding EntryFolder}"
+                                     LinkCheck="{Binding LinkCheck}"
+                                     LinkCommand="{Binding OpenLinkCommand}"
+                                     ImageCommand="{Binding OpenImageCommand}"
+                                     Markdown="{Binding EntryBody}"/>
+                  </ScrollViewer>
+                </Border>
+              </Grid>
+            </Grid>
+
+            <StackPanel Grid.Row="2" IsVisible="{Binding !HasEditEntry}" Spacing="12" Margin="0,16,0,0" HorizontalAlignment="Left">
+              <TextBlock Classes="muted" FontSize="13.5" Text="This guide has no entries yet."/>
+              <Button Classes="Accent" Content="Add the first entry" Command="{Binding AddEntryCommand}" HorizontalAlignment="Left"/>
+            </StackPanel>
+
+            <!-- Why something was refused -->
+            <Border Grid.Row="2" IsVisible="{Binding HasEditorMessage}" VerticalAlignment="Bottom" HorizontalAlignment="Left"
+                    Background="{DynamicResource BgSolid}" BorderBrush="{DynamicResource Gold}" BorderThickness="1"
+                    CornerRadius="8" Padding="14,9" Margin="12">
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock Text="{Binding EditorMessage}" FontSize="12.5" TextWrapping="Wrap" MaxWidth="420" VerticalAlignment="Center"/>
+                <Button Classes="Ghost" Content="Dismiss" Click="OnDismissEditorMessage"/>
+              </StackPanel>
+            </Border>
+          </Grid>
+
+          <!-- Loose ends: pictures nothing shows, links that lead nowhere -->
+          <Border Grid.Column="1" Width="232" IsVisible="{Binding ShowEditAside}"
+                  BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0">
+            <ScrollViewer>
+              <StackPanel Margin="8,18,8,24">
+                <StackPanel IsVisible="{Binding HasBrokenLinks}" Margin="0,0,0,20">
+                  <TextBlock Classes="paneLabel" Text="Links that lead nowhere"/>
+                  <ItemsControl ItemsSource="{Binding BrokenLinks}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="g:BrokenLinkRow">
+                        <StackPanel Margin="10,4,6,6">
+                          <TextBlock Text="{Binding Text}" FontSize="12.5" TextDecorations="Strikethrough" TextWrapping="Wrap"/>
+                          <TextBlock Classes="rowNote" Text="{Binding EntryTitle, StringFormat='in {0}'}"/>
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+                <StackPanel IsVisible="{Binding HasUnusedMedia}">
+                  <TextBlock Classes="paneLabel" Text="Unused pictures"/>
+                  <TextBlock Classes="rowNote" Margin="10,0,6,8"
+                             Text="Still in the guide's folder, but no entry shows them. Nothing is removed unless you say so."/>
+                  <ItemsControl ItemsSource="{Binding UnusedMedia}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="g:MediaRow">
+                        <StackPanel Margin="10,4,6,10">
+                          <TextBlock Text="{Binding Label}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                          <TextBlock Classes="rowNote" Text="{Binding Size}"/>
+                          <StackPanel Orientation="Horizontal" Margin="-9,2,0,0">
+                            <Button Classes="tool" Content="Put back" Tag="{Binding Markdown}" Click="OnPutBack"
+                                    ToolTip.Tip="Insert it where the caret is"/>
+                            <Button Classes="tool" Content="View" CommandParameter="{Binding Path}"
+                                    Command="{Binding $parent[UserControl].((vm:GuidesViewModel)DataContext).OpenImageCommand}"/>
+                            <Button Classes="tool" Content="Remove" CommandParameter="{Binding}" ToolTip.Tip="Send the file to the Recycle Bin"
+                                    Command="{Binding $parent[UserControl].((vm:GuidesViewModel)DataContext).RemoveMediaCommand}"/>
+                          </StackPanel>
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </StackPanel>
+            </ScrollViewer>
+          </Border>
+        </Grid>
+      </Grid>
+    </Grid>
+
+    <!-- ========================================================= -->
+    <!-- A PICTURE, LARGE                                           -->
+    <!-- ========================================================= -->
+    <Border IsVisible="{Binding HasLightbox}" Background="#D9000000" PointerPressed="OnLightboxPressed" Cursor="Hand">
+      <Grid Margin="36">
+        <Image x:Name="LightboxImage" Stretch="Uniform" StretchDirection="DownOnly"/>
+        <Button Classes="Icon" HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding CloseLightboxCommand}"
+                ToolTip.Tip="Close  (Esc)" Foreground="White">
+          <PathIcon Data="{StaticResource IconClose}" Width="14" Height="14" Foreground="White"/>
+        </Button>
+      </Grid>
+    </Border>
+  </Panel>
+</UserControl>

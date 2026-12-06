@@ -42,6 +42,34 @@ public class GuidesViewModelTests : IDisposable
 
     GuidesViewModel NewVm() => new(_services, () => _library, Trash, a => a(), _ => { });
 
+    [Fact]
+    public void AVaultNamedForThisRunIsOpenedAndTheSavedChoiceIsLeftAlone()
+    {
+        var other = GuideVault.Create(Path.Combine(_root, "data"), "someone", Trash);
+        other.CreateGuide(other.EnsureGame(Celeste, "Celeste", Array.Empty<StoreListing>()), "Strawberries", new PlayedOn());
+
+        var vm = new GuidesViewModel(_services, () => _library, Trash, a => a(), _ => { }, vaultForThisRun: other.Root);
+
+        Assert.True(vm.IsReady);
+        Assert.Equal(other.Root, vm.VaultPath);
+        Assert.Contains(vm.Games, g => g.Title == "Celeste");
+        Assert.Null(_services.Settings.Get("guides_vault"));
+    }
+
+    [Fact]
+    public void OpeningAGuideTellsTheViewItIsBeingRead()
+    {
+        var (elysium, _, _) = Seed();
+        var vm = NewVm();
+        var raised = new List<string?>();
+        vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        vm.Go(new GuideLocation(elysium.Id));
+
+        Assert.True(vm.IsReading);
+        Assert.Contains(nameof(GuidesViewModel.IsReading), raised);
+    }
+
     GuideVault Vault => GuideVault.Open(Path.Combine(_root, "docs", "CogasGuidesVault"), Trash);
 
     static LibraryItem Item(string title, params (GameSource Source, string Id, bool Installed)[] entries) => new()
@@ -677,6 +705,22 @@ public class GuidesViewModelTests : IDisposable
         Assert.Null(await vm.AddImageAsync(new byte[] { 1, 2, 3 }, "file"));
         Assert.Contains("not a picture", vm.EditorMessage);
         Assert.Empty(OnDisk(elysium).Media);
+    }
+
+    [Fact]
+    public void ThePictureFormatChoiceIsKeptInSettings()
+    {
+        Seed();
+        var vm = NewVm();
+        Assert.True(vm.SaveAsWebp);
+
+        vm.SaveAsJpeg = true;
+
+        Assert.False(vm.SaveAsWebp);
+        Assert.Equal("jpeg", _services.Settings.Get(GuidesViewModel.ImageFormatSetting));
+        vm.SaveAsWebp = true;
+        Assert.Equal("webp", _services.Settings.Get(GuidesViewModel.ImageFormatSetting));
+        Assert.False(NewVm().SaveAsJpeg);
     }
 
     [Fact]

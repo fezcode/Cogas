@@ -261,6 +261,13 @@
                         <PathIcon Data="{StaticResource IconExternalLink}" Width="12" Height="12" Foreground="{DynamicResource Muted}"/>
                       </MenuItem.Icon>
                     </MenuItem>
+                    <Separator/>
+                    <MenuItem Header="Write a guide" CommandParameter="{Binding}"
+                              Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).WriteGuideCommand}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconGuides}" Width="12" Height="12" Foreground="{DynamicResource Muted}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
                     <Separator IsVisible="{Binding HasInstallDir}"/>
                     <MenuItem Header="Open Install Folder" Command="{Binding OpenFolderCommand}"
                               IsVisible="{Binding HasInstallDir}">
@@ -547,6 +554,13 @@
                         <PathIcon Data="{StaticResource IconExternalLink}" Width="12" Height="12" Foreground="{DynamicResource Muted}"/>
                       </MenuItem.Icon>
                     </MenuItem>
+                    <Separator/>
+                    <MenuItem Header="Write a guide" CommandParameter="{Binding}"
+                              Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).WriteGuideCommand}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconGuides}" Width="12" Height="12" Foreground="{DynamicResource Muted}"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
                     <Separator IsVisible="{Binding HasInstallDir}"/>
                     <MenuItem Header="Open Install Folder" Command="{Binding OpenFolderCommand}"
                               IsVisible="{Binding HasInstallDir}">
@@ -783,6 +797,13 @@
                             IsVisible="{Binding HasStorePage}">
                     <MenuItem.Icon>
                       <PathIcon Data="{StaticResource IconExternalLink}" Width="12" Height="12" Foreground="{DynamicResource Muted}"/>
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <Separator/>
+                  <MenuItem Header="Write a guide" CommandParameter="{Binding}"
+                            Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).WriteGuideCommand}">
+                    <MenuItem.Icon>
+                      <PathIcon Data="{StaticResource IconGuides}" Width="12" Height="12" Foreground="{DynamicResource Muted}"/>
                     </MenuItem.Icon>
                   </MenuItem>
                   <Separator IsVisible="{Binding HasInstallDir}"/>

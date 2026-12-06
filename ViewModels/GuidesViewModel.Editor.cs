@@ -107,7 +107,7 @@ public sealed partial class GuidesViewModel
         set
         {
             this.RaiseAndSetIfChanged(ref _editTitle, value);
-            if (Changing) { _editGuide!.Title = value.Trim(); TouchMeta(); RaiseGuideHeader(); }
+            if (UserIsEditing) { _editGuide!.Title = value.Trim(); TouchMeta(); RaiseGuideHeader(); }
         }
     }
 
@@ -117,7 +117,7 @@ public sealed partial class GuidesViewModel
         set
         {
             this.RaiseAndSetIfChanged(ref _editSummary, value);
-            if (Changing) { _editGuide!.Summary = string.IsNullOrWhiteSpace(value) ? null : value.Trim(); TouchMeta(); RaiseGuideHeader(); }
+            if (UserIsEditing) { _editGuide!.Summary = string.IsNullOrWhiteSpace(value) ? null : value.Trim(); TouchMeta(); RaiseGuideHeader(); }
         }
     }
 
@@ -131,7 +131,7 @@ public sealed partial class GuidesViewModel
         set
         {
             this.RaiseAndSetIfChanged(ref _selectedListing, value);
-            if (!Changing || value == null) return;
+            if (!UserIsEditing || value == null) return;
             _editGuide!.PlayedOn = PlayedOnPicker.For(value.Listing, _editGuide.PlayedOn.GameVersion);
             _loadingFields = true;
             EditEdition = value.Listing.Title ?? "";
@@ -147,7 +147,7 @@ public sealed partial class GuidesViewModel
         set
         {
             this.RaiseAndSetIfChanged(ref _editEdition, value);
-            if (Changing) { _editGuide!.PlayedOn = _editGuide.PlayedOn with { Edition = Blank(value) }; TouchMeta(); RaiseGuideHeader(); }
+            if (UserIsEditing) { _editGuide!.PlayedOn = _editGuide.PlayedOn with { Edition = Blank(value) }; TouchMeta(); RaiseGuideHeader(); }
         }
     }
 
@@ -157,13 +157,13 @@ public sealed partial class GuidesViewModel
         set
         {
             this.RaiseAndSetIfChanged(ref _editGameVersion, value);
-            if (Changing) { _editGuide!.PlayedOn = _editGuide.PlayedOn with { GameVersion = Blank(value) }; TouchMeta(); RaiseGuideHeader(); }
+            if (UserIsEditing) { _editGuide!.PlayedOn = _editGuide.PlayedOn with { GameVersion = Blank(value) }; TouchMeta(); RaiseGuideHeader(); }
         }
     }
 
     static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    bool Changing => IsEditing && !_loadingFields && _editGuide != null;
+    bool UserIsEditing => IsEditing && !_loadingFields && _editGuide != null;
 
     // ---- the entry being written ----
 
@@ -176,7 +176,7 @@ public sealed partial class GuidesViewModel
         set
         {
             this.RaiseAndSetIfChanged(ref _entryTitle, value);
-            if (!Changing || _editEntry == null) return;
+            if (!UserIsEditing || _editEntry == null) return;
             _editEntry.Title = value.Trim();
             var row = Outline.FirstOrDefault(r => r.Entry == _editEntry);
             if (row != null) row.Title = _editEntry.Title.Length > 0 ? _editEntry.Title : "Untitled";
@@ -190,7 +190,7 @@ public sealed partial class GuidesViewModel
         set
         {
             this.RaiseAndSetIfChanged(ref _entryBody, value ?? "");
-            if (!Changing || _editEntry == null) return;
+            if (!UserIsEditing || _editEntry == null) return;
             _bodyDirty = true;
             Touch();
         }
@@ -202,7 +202,7 @@ public sealed partial class GuidesViewModel
         set
         {
             this.RaiseAndSetIfChanged(ref _entrySpoiler, value);
-            if (!Changing || _editEntry == null) return;
+            if (!UserIsEditing || _editEntry == null) return;
             _editEntry.Spoiler = value;
             TouchMeta();
         }

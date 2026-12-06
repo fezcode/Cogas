@@ -382,6 +382,10 @@ public sealed class LibraryViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> RescanCommand { get; }
     public ReactiveCommand<Unit, Unit> AddGameCommand { get; }
     public ReactiveCommand<GameItemViewModel?, Unit> LaunchCommand { get; }
+
+    /// <summary>Asks for a new guide about a game; the Guides page answers.</summary>
+    public ReactiveCommand<GameItemViewModel?, Unit> WriteGuideCommand { get; }
+    public event Action<GameItemViewModel>? GuideRequested;
     public ReactiveCommand<Unit, Unit> OpenBigPictureCommand { get; }
     public ReactiveCommand<Unit, Unit> RemoveCustomCommand { get; }
     public ReactiveCommand<Unit, Unit> CloseDetailsCommand { get; }
@@ -442,6 +446,10 @@ public sealed class LibraryViewModel : ViewModelBase
         RescanCommand = ReactiveCommand.CreateFromTask(RescanAsync);
         AddGameCommand = ReactiveCommand.CreateFromTask(AddGameAsync);
         LaunchCommand = ReactiveCommand.Create<GameItemViewModel?>(Launch);
+        WriteGuideCommand = ReactiveCommand.Create<GameItemViewModel?>(game =>
+        {
+            if (game != null) GuideRequested?.Invoke(game);
+        });
         OpenBigPictureCommand = ReactiveCommand.Create(OpenBigPicture);
         RemoveCustomCommand = ReactiveCommand.CreateFromTask(RemoveCustomAsync);
         CloseDetailsCommand = ReactiveCommand.Create(() => { Selected = null; });

@@ -176,4 +176,30 @@ public class GuideImagesTests
         Assert.True(GuideImages.IsCleanJpeg(GuideImages.Process(withExif, V1, GuideImageFormat.Jpeg).Bytes));
         Assert.True(GuideImages.IsCleanWebp(GuideImages.Process(withExif, V1, GuideImageFormat.Webp).Bytes));
     }
+
+    [Fact]
+    public void AClipboardBitmapBecomesAFileADecoderReads()
+    {
+        // A 2x1 24-bit bitmap as the clipboard holds it: the 40-byte header, then one padded row.
+        var dib = new byte[40 + 8];
+        BitConverter.GetBytes(40).CopyTo(dib, 0);
+        BitConverter.GetBytes(2).CopyTo(dib, 4);
+        BitConverter.GetBytes(1).CopyTo(dib, 8);
+        BitConverter.GetBytes((ushort)1).CopyTo(dib, 12);
+        BitConverter.GetBytes((ushort)24).CopyTo(dib, 14);
+        dib[40] = 255; // first pixel blue
+        dib[45] = 255; // second pixel red
+
+        var bmp = ClipboardImage.BmpFromDib(dib)!;
+        using var decoded = SKBitmap.Decode(bmp);
+
+        Assert.Equal(2, decoded.Width);
+        Assert.Equal(1, decoded.Height);
+        Assert.Equal(255, decoded.GetPixel(0, 0).Blue);
+        Assert.Equal(255, decoded.GetPixel(1, 0).Red);
+    }
+
+    [Fact]
+    public void AClipboardBitmapCutShortIsRefused() =>
+        Assert.Null(ClipboardImage.BmpFromDib(new byte[12]));
 }

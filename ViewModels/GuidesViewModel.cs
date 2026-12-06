@@ -53,13 +53,15 @@ public sealed partial class GuidesViewModel : ViewModelBase
     /// <param name="post">Runs something on the UI thread.</param>
     /// <param name="scheduleSave">Arranges for <see cref="SaveNow"/> to run a moment after typing stops.</param>
     public GuidesViewModel(AppServices services, Func<IReadOnlyList<LibraryItem>>? libraryItems = null,
-        Action<string>? recycle = null, Action<Action>? post = null, Action<Action>? scheduleSave = null)
+        Action<string>? recycle = null, Action<Action>? post = null, Action<Action>? scheduleSave = null,
+        string? vaultForThisRun = null)
     {
         _services = services;
         _libraryItems = libraryItems ?? (() => Array.Empty<LibraryItem>());
         _recycle = recycle;
         _post = post ?? (a => Dispatcher.UIThread.Post(a));
         _scheduleSave = scheduleSave;
+        _vaultForThisRun = string.IsNullOrWhiteSpace(vaultForThisRun) ? null : vaultForThisRun;
 
         _authorName = services.Settings.Get("guides_author") ?? "";
 
@@ -116,6 +118,8 @@ public sealed partial class GuidesViewModel : ViewModelBase
             this.RaisePropertyChanged(nameof(NeedsSetup));
             this.RaisePropertyChanged(nameof(IsFirstRun));
             this.RaisePropertyChanged(nameof(IsVaultLost));
+            this.RaisePropertyChanged(nameof(HasVault));
+            this.RaisePropertyChanged(nameof(VaultPath));
         }
     }
 
@@ -148,9 +152,12 @@ public sealed partial class GuidesViewModel : ViewModelBase
 
     public bool HasNotice => !string.IsNullOrEmpty(Notice);
 
+    /// <summary>A vault named on the command line: used for this run, never written to settings.</summary>
+    readonly string? _vaultForThisRun;
+
     void LoadVault()
     {
-        var path = _services.Settings.Get(VaultSetting);
+        var path = _vaultForThisRun ?? _services.Settings.Get(VaultSetting);
         if (string.IsNullOrWhiteSpace(path))
         {
             _vault = null;
@@ -218,6 +225,26 @@ public sealed partial class GuidesViewModel : ViewModelBase
             this.RaisePropertyChanged(nameof(HasVaultMessage));
         }
     }
+
+    /// <summary>How pasted and picked pictures are stored from now on. Pictures already in a guide are left as they are.</summary>
+    public bool SaveAsJpeg
+    {
+        get => _services.Settings.Get(ImageFormatSetting) == "jpeg";
+        set
+        {
+            _services.Settings.Set(ImageFormatSetting, value ? "jpeg" : "webp");
+            this.RaisePropertyChanged();
+            this.RaisePropertyChanged(nameof(SaveAsWebp));
+        }
+    }
+
+    public bool SaveAsWebp
+    {
+        get => !SaveAsJpeg;
+        set { if (value) SaveAsJpeg = false; }
+    }
+
+    public bool HasVault => _vault != null;
 
     public bool HasVaultMessage => !string.IsNullOrEmpty(VaultMessage);
 
@@ -568,6 +595,7 @@ public sealed partial class GuidesViewModel : ViewModelBase
             this.RaiseAndSetIfChanged(ref _guide, value);
             this.RaisePropertyChanged(nameof(HasGuide));
             this.RaisePropertyChanged(nameof(ShowGuideList));
+            this.RaisePropertyChanged(nameof(IsReading));
             RaiseGuideHeader();
         }
     }
@@ -757,6 +785,8 @@ public sealed partial class GuidesViewModel : ViewModelBase
         ExpandTo(Current);
         BuildReader();
         RebuildIndex();
+        this.RaisePropertyChanged(nameof(ScopeIsGuide));
+        this.RaisePropertyChanged(nameof(ScopeIsGame));
         ScrollRequested?.Invoke(target != null ? location.Anchor : null);
         return true;
     }
@@ -935,8 +965,9 @@ public sealed partial class GuidesViewModel : ViewModelBase
         }
     }
 
-    public bool ScopeIsGuide => Scope == GuideScope.Guide;
-    public bool ScopeIsGame => Scope == GuideScope.Game;
+    public bool ScopeIsGuide => Scope == GuideScope.Guide && Guide != null;
+    /// <summary>With no guide open, "this guide" has nothing to mean and the game stands in for it.</summary>
+    public bool ScopeIsGame => Scope == GuideScope.Game || (Scope == GuideScope.Guide && Guide == null);
     public bool ScopeIsVault => Scope == GuideScope.Vault;
 
     public ObservableCollection<IndexGroupRow> Index { get; } = new();
@@ -997,6 +1028,8 @@ public sealed partial class GuidesViewModel : ViewModelBase
                     hit.Snippet, new GuideLocation(hit.Guide.Id, hit.Entry?.Id)));
             }
         }
+        this.RaisePropertyChanged(nameof(ScopeIsGuide));
+        this.RaisePropertyChanged(nameof(ScopeIsGame));
         this.RaisePropertyChanged(nameof(IsSearching));
         this.RaisePropertyChanged(nameof(HasNoHits));
         this.RaisePropertyChanged(nameof(ShowBrowse));

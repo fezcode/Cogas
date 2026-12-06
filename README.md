@@ -15,6 +15,7 @@ Built with **Avalonia UI** and **C#**.
 - **One-click launch** — each game starts through its native platform (`steam://`, `com.epicgames.launcher://`, `uplay://`, GOG Galaxy, Battle.net, `origin2://`, `shell:AppsFolder` for Store games).
 - **Microsoft Store & Xbox Game Pass** — Game Pass installs are read from their `MicrosoftGame.config`, and every other MSIX package is classified against Microsoft's own storefront catalog, which is the only reliable way to tell a Store *game* from a Store *app*.
 - **Critic scores** — Metacritic aggregates on the cover art and in the detail pane, from Steam where it has them and Wikidata where it does not. No key required; an optional [RAWG](https://rawg.io) key widens coverage further.
+- **Guides** — write down how you got past the part you were stuck on, with pictures, and read it back like a small reference book: an outline, an index built from your tags and marked terms, search, links between entries and a list of what refers to each. Guides are plain folders of Markdown and 720p pictures in a vault you place yourself (see [docs/guide-format.md](docs/guide-format.md)); the game that is running is offered first.
 - **Storage** — how much room installed games take, drive by drive (games against everything else and free space), store by store, and game by game, grouped by disk. Sizes the stores report are used as they are; other games' folders are measured in the background and remembered.
 - **Non-store games** — add any executable (emulators, itch builds, DRM-free games) with optional cover art and arguments.
 - **Owned-library sync** — connect Steam, GOG and Epic to also see games you own but have not installed. Ubisoft, Battle.net and EA publish no library API, so their games appear once installed.
@@ -48,6 +49,7 @@ Two more flags exist for development and are not saved anywhere:
 ```powershell
 Cogas.exe --theme harbor-night   # wear a theme for this run only
 Cogas.exe --page settings        # open on a page instead of Library
+Cogas.exe --guides-vault D:\Vault # read guides from this vault for this run only
 ```
 
 `tools\shell-shots.ps1` uses them to capture the window in every theme and compare the result against an earlier capture, which is how a change to the shell is shown to have moved nothing.

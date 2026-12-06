@@ -455,6 +455,9 @@ public sealed class SettingsViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> CopyDataPathCommand { get; }
     public ReactiveCommand<Unit, Unit> ClearScoreCacheCommand { get; }
 
+    /// <summary>The Guides page, for the vault's place and the picture format shown here.</summary>
+    public GuidesViewModel? Guides { get; set; }
+
     public SettingsViewModel(AppServices services, Func<Task> refreshLibrary)
     {
         _services = services;

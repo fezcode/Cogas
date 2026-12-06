@@ -11,7 +11,6 @@ using Cogas.Services.Guides;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 using MdInline = Markdig.Syntax.Inlines.Inline;
-using LineBreak = Avalonia.Controls.Documents.LineBreak;
 
 namespace Cogas.Views.Guides;
 
@@ -21,6 +20,8 @@ namespace Cogas.Views.Guides;
 /// pictures, guide: links stay in the app, a link that leads nowhere is shown as such.
 ///
 /// Every piece carries a class (md-p, md-h2, md-code…); the look is in MarkdownStyles.axaml.
+/// A link is a coloured stretch of the text itself, so it sits on the line and wraps
+/// with it; a click is matched to it by where in the text it landed.
 /// </summary>
 public sealed class MarkdownView : StackPanel
 {
@@ -50,6 +51,7 @@ public sealed class MarkdownView : StackPanel
     public ICommand? ImageCommand { get => GetValue(ImageCommandProperty); set => SetValue(ImageCommandProperty, value); }
 
     readonly Dictionary<string, Control> _anchors = new(StringComparer.Ordinal);
+    readonly Dictionary<TextBlock, List<MarkdownLink>> _links = new();
     Dictionary<string, int> _anchorCounts = new(StringComparer.Ordinal);
 
     public MarkdownView() => Classes.Add("md");
@@ -62,6 +64,43 @@ public sealed class MarkdownView : StackPanel
             Render();
     }
 
+    /// <summary>The links inside one drawn block of text, in order. A link that leads nowhere has no target.</summary>
+    public IReadOnlyList<MarkdownLink> LinksIn(TextBlock block) =>
+        _links.TryGetValue(block, out var list) ? list : Array.Empty<MarkdownLink>();
+
+    MarkdownLink? LinkAt(TextBlock block, int position) =>
+        LinksIn(block).FirstOrDefault(l => position >= l.Start && position < l.Start + l.Length);
+
+    /// <summary>Follows the link at a character position of a block, if a live one is there.</summary>
+    public bool Activate(TextBlock block, int position)
+    {
+        if (LinkAt(block, position) is not { Target: { } target } || LinkCommand is not { } command) return false;
+        if (!command.CanExecute(target)) return false;
+        command.Execute(target);
+        return true;
+    }
+
+    /// <summary>The character under a point of a block, or -1 when the point is on no character.</summary>
+    static int PositionAt(TextBlock block, Point point)
+    {
+        var hit = block.TextLayout.HitTestPoint(new Point(point.X - block.Padding.Left, point.Y - block.Padding.Top));
+        return hit.IsInside ? hit.TextPosition : -1;
+    }
+
+    void WatchPointer(TextBlock block)
+    {
+        block.PointerMoved += (_, e) =>
+        {
+            var live = LinkAt(block, PositionAt(block, e.GetPosition(block)))?.Target != null;
+            block.Cursor = live ? new Cursor(StandardCursorType.Hand) : Cursor.Default;
+        };
+        block.PointerReleased += (_, e) =>
+        {
+            if (e.InitialPressMouseButton != MouseButton.Left) return;
+            if (Activate(block, PositionAt(block, e.GetPosition(block)))) e.Handled = true;
+        };
+    }
+
     /// <summary>The heading drawn for an anchor, so a reader can scroll to it.</summary>
     public Control? FindAnchor(string anchor) => _anchors.GetValueOrDefault(anchor);
 
@@ -69,6 +108,7 @@ public sealed class MarkdownView : StackPanel
     {
         Children.Clear();
         _anchors.Clear();
+        _links.Clear();
         _anchorCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         if (string.IsNullOrWhiteSpace(Markdown)) return;
         RenderBlocks(GuideMarkdown.Parse(Markdown), this);
@@ -178,10 +218,41 @@ public sealed class MarkdownView : StackPanel
     {
         if (inlines == null) return;
         TextBlock? current = null;
+        var length = 0; // characters put into the current block so far
+
+        void Add(Run run)
+        {
+            Text().Inlines!.Add(run);
+            length += run.Text?.Length ?? 0;
+        }
+
+        void AddLinkRun(string label, string? target, FontWeight? weight, FontStyle? style)
+        {
+            var block = Text();
+            var run = Styled(new Run(label), weight, style);
+            if (target != null)
+            {
+                run.TextDecorations = TextDecorations.Underline;
+                run.Bind(TextElement.ForegroundProperty, this.GetResourceObservable("Cyan"));
+            }
+            else
+            {
+                run.TextDecorations = TextDecorations.Strikethrough;
+                run.Bind(TextElement.ForegroundProperty, this.GetResourceObservable("Dim"));
+            }
+            if (!_links.TryGetValue(block, out var list))
+            {
+                _links[block] = list = new List<MarkdownLink>();
+                WatchPointer(block);
+            }
+            list.Add(new MarkdownLink(length, label.Length, target));
+            Add(run);
+        }
 
         TextBlock Text()
         {
             if (current != null) return current;
+            length = 0;
             current = new TextBlock { TextWrapping = TextWrapping.Wrap };
             current.Classes.Add(cssClass);
             current.Inlines = new InlineCollection();
@@ -194,22 +265,22 @@ public sealed class MarkdownView : StackPanel
             switch (inline)
             {
                 case LiteralInline literal:
-                    Text().Inlines!.Add(Styled(new Run(literal.Content.ToString()), weight, style));
+                    Add(Styled(new Run(literal.Content.ToString()), weight, style));
                     break;
                 case CodeInline code:
                     var run = new Run(code.Content) { FontFamily = Mono };
                     run.Bind(TextElement.BackgroundProperty, this.GetResourceObservable("SurfaceHover"));
-                    Text().Inlines!.Add(run);
+                    Add(run);
                     break;
                 case LineBreakInline br:
-                    if (br.IsHard) Text().Inlines!.Add(new LineBreak());
-                    else Text().Inlines!.Add(new Run(" "));
+                    // A newline in a run breaks the line as a LineBreak would, and keeps positions countable.
+                    Add(new Run(br.IsHard ? "\n" : " "));
                     break;
                 case HtmlEntityInline entity:
-                    Text().Inlines!.Add(Styled(new Run(entity.Transcoded.ToString()), weight, style));
+                    Add(Styled(new Run(entity.Transcoded.ToString()), weight, style));
                     break;
                 case AutolinkInline auto:
-                    Text().Inlines!.Add(Link(auto.Url, auto.Url));
+                    AddLinkRun(auto.Url, IsWebLink(auto.Url) ? auto.Url : null, weight, style);
                     break;
                 case LinkInline { IsImage: true } image:
                     current = null;
@@ -221,7 +292,7 @@ public sealed class MarkdownView : StackPanel
                 case EmphasisInline emphasis:
                     foreach (var child in emphasis)
                         Walk(child,
-                            emphasis.DelimiterCount >= 2 ? FontWeight.SemiBold : weight,
+                            emphasis.DelimiterCount >= 2 ? FontWeight.Bold : weight,
                             emphasis.DelimiterCount == 1 || emphasis.DelimiterCount == 3 ? FontStyle.Italic : style);
                     break;
                 case ContainerInline container:
@@ -244,11 +315,11 @@ public sealed class MarkdownView : StackPanel
             else if (GuideLink.IsGuideTarget(url))
             {
                 var alive = GuideLink.Parse(url) != null && (LinkCheck?.Invoke(url) ?? true);
-                Text().Inlines!.Add(alive ? Link(label, url) : Broken(label));
+                AddLinkRun(label, alive ? url : null, weight, style);
             }
             else if (IsWebLink(url))
             {
-                Text().Inlines!.Add(Link(label, url));
+                AddLinkRun(label, url, weight, style);
             }
             else
             {
@@ -270,23 +341,6 @@ public sealed class MarkdownView : StackPanel
 
     public static bool IsWebLink(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
-
-    InlineUIContainer Link(string label, string url)
-    {
-        var button = new Button { Content = label, CommandParameter = url };
-        button.Classes.Add("md-link");
-        button.Bind(Button.CommandProperty, this.GetObservable(LinkCommandProperty));
-        if (IsWebLink(url)) ToolTip.SetTip(button, url);
-        return new InlineUIContainer(button) { BaselineAlignment = BaselineAlignment.Bottom };
-    }
-
-    static InlineUIContainer Broken(string label)
-    {
-        var text = new TextBlock { Text = label, TextDecorations = TextDecorations.Strikethrough };
-        text.Classes.Add("md-broken");
-        ToolTip.SetTip(text, "This link leads nowhere: what it pointed at is gone.");
-        return new InlineUIContainer(text) { BaselineAlignment = BaselineAlignment.Bottom };
-    }
 
     Control Picture(string url, string alt)
     {
@@ -332,3 +386,6 @@ public sealed class MarkdownView : StackPanel
         return note;
     }
 }
+
+/// <summary>A link inside a drawn block of text: where it is, and where it leads (null when nowhere).</summary>
+public sealed record MarkdownLink(int Start, int Length, string? Target);

@@ -647,6 +647,54 @@
           </StackPanel>
         </Border>
 
+        <!-- CARD 1d: Guides vault -->
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <StackPanel Spacing="2">
+              <TextBlock Text="GUIDES" Classes="eyebrow"/>
+              <TextBlock Text="Guides Vault" Classes="h3"/>
+            </StackPanel>
+
+            <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted"
+                       Text="Your guides are plain folders of text and pictures in a vault you place yourself. Moving the folder is safe: point Cogas at its new place here."/>
+
+            <Border Background="{DynamicResource SurfaceHover}" CornerRadius="6" Padding="12,10"
+                    BorderBrush="{DynamicResource Line}" BorderThickness="1">
+              <StackPanel Spacing="6">
+                <SelectableTextBlock Text="{Binding Guides.VaultPath}" Classes="mono" FontSize="12" TextWrapping="Wrap"
+                                     IsVisible="{Binding Guides.VaultPath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <TextBlock Text="No vault yet. Open the Guides page to create one, or choose an existing vault here."
+                           FontSize="12" Classes="muted" TextWrapping="Wrap"
+                           IsVisible="{Binding Guides.VaultPath, Converter={x:Static StringConverters.IsNullOrEmpty}}"/>
+                <TextBlock Text="{Binding Guides.VaultMessage}" FontSize="12" Foreground="{DynamicResource Red}" TextWrapping="Wrap"
+                           IsVisible="{Binding Guides.HasVaultMessage}"/>
+              </StackPanel>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="Modern" Command="{Binding Guides.OpenVaultFolderCommand}" IsVisible="{Binding Guides.HasVault}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Data="{StaticResource IconFolder}" Width="12" Height="12" VerticalAlignment="Center"/>
+                  <TextBlock Text="Open Folder" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+              <Button Classes="Ghost" Content="Use Another Vault…" Click="OnChooseGuidesVault"/>
+            </StackPanel>
+
+            <Rectangle Height="1" Fill="{DynamicResource Line}" HorizontalAlignment="Stretch"/>
+
+            <StackPanel Spacing="6">
+              <TextBlock Text="New pictures are stored as" FontSize="12" Classes="muted"/>
+              <StackPanel Orientation="Horizontal" Spacing="18">
+                <RadioButton GroupName="GuideImageFormat" Content="WebP (smaller)" IsChecked="{Binding Guides.SaveAsWebp}"/>
+                <RadioButton GroupName="GuideImageFormat" Content="JPEG (opens everywhere)" IsChecked="{Binding Guides.SaveAsJpeg}"/>
+              </StackPanel>
+              <TextBlock FontSize="11" Classes="dim" TextWrapping="Wrap"
+                         Text="Either way a picture is fitted inside 1280 x 720 and stripped of camera and location details. Pictures already in a guide are left as they are."/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
         <!-- CARD 2: Steam Integration -->
         <Border Classes="card">
           <StackPanel Spacing="12">

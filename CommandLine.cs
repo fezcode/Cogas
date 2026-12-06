@@ -13,6 +13,9 @@ public sealed record StartupOptions(bool BigPicture, bool Help, bool Version, IR
     /// <summary>Developer flag: open on this page instead of Library.</summary>
     public string? Page { get; init; }
 
+    /// <summary>Developer flag: read guides from this vault for this run only. Never saved.</summary>
+    public string? GuidesVault { get; init; }
+
     public static readonly StartupOptions Default = new(false, false, false, Array.Empty<string>());
 }
 
@@ -25,7 +28,7 @@ public static class CommandLine
     public static StartupOptions Parse(IEnumerable<string>? args)
     {
         bool bigPicture = false, help = false, version = false;
-        string? theme = null, page = null;
+        string? theme = null, page = null, guidesVault = null;
         var unknown = new List<string>();
 
         var list = (args ?? Array.Empty<string>()).ToList();
@@ -65,12 +68,14 @@ public static class CommandLine
                     theme = TakeValue(); break;
                 case "--page":
                     page = TakeValue(); break;
+                case "--guides-vault":
+                    guidesVault = TakeValue(); break;
                 default:
                     unknown.Add(raw); break;
             }
         }
 
-        return new StartupOptions(bigPicture, help, version, unknown) { Theme = theme, Page = page };
+        return new StartupOptions(bigPicture, help, version, unknown) { Theme = theme, Page = page, GuidesVault = guidesVault };
     }
 
     /// <summary>The usage text printed by <c>-h/--help</c>.</summary>
@@ -87,7 +92,9 @@ public static class CommandLine
 
         Developer
           --theme <key>   Wear a theme for this run only, without saving it
-          --page <name>   Open on a page (library, store, deals, ...)
+          --page <name>   Open on a page (library, guides, store, deals, ...)
+          --guides-vault <folder>
+                          Read guides from this vault for this run only
 
         Keys
           F11             Open Big Picture from the library

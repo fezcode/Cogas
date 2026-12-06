@@ -81,6 +81,15 @@ public class CommandLineTests
     }
 
     [Fact]
+    public void AGuidesVaultForThisRunIsParsed()
+    {
+        var o = CommandLine.Parse(new[] { "--guides-vault", "D:/Some Folder/CogasGuidesVault" });
+
+        Assert.Equal("D:/Some Folder/CogasGuidesVault", o.GuidesVault);
+        Assert.Empty(o.Unknown);
+    }
+
+    [Fact]
     public void ThemeWithoutAValueIsIgnored()
     {
         var o = CommandLine.Parse(new[] { "--theme" });

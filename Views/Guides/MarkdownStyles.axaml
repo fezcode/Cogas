@@ -1,0 +1,106 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- How an entry's Markdown reads. Every colour is a theme token, so it follows the palette. -->
+
+  <Style Selector="TextBlock.md-p">
+    <Setter Property="FontSize" Value="15"/>
+    <Setter Property="LineHeight" Value="25"/>
+    <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+    <Setter Property="Margin" Value="0,0,0,13"/>
+  </Style>
+
+  <Style Selector="TextBlock.md-h1, TextBlock.md-h2, TextBlock.md-h3, TextBlock.md-h4, TextBlock.md-h5, TextBlock.md-h6">
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+    <Setter Property="Margin" Value="0,16,0,8"/>
+    <Setter Property="FontSize" Value="15"/>
+    <Setter Property="LineHeight" Value="23"/>
+  </Style>
+  <Style Selector="TextBlock.md-h1">
+    <Setter Property="FontSize" Value="21"/>
+    <Setter Property="LineHeight" Value="28"/>
+  </Style>
+  <Style Selector="TextBlock.md-h2">
+    <Setter Property="FontSize" Value="18.5"/>
+    <Setter Property="LineHeight" Value="26"/>
+  </Style>
+  <Style Selector="TextBlock.md-h3">
+    <Setter Property="FontSize" Value="16.5"/>
+    <Setter Property="LineHeight" Value="24"/>
+  </Style>
+  <Style Selector="TextBlock.md-h5, TextBlock.md-h6">
+    <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+  </Style>
+
+  <Style Selector="Grid.md-list">
+    <Setter Property="Margin" Value="0,0,0,8"/>
+  </Style>
+  <Style Selector="TextBlock.md-marker">
+    <Setter Property="FontSize" Value="15"/>
+    <Setter Property="LineHeight" Value="25"/>
+    <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+    <Setter Property="TextAlignment" Value="Right"/>
+    <Setter Property="MinWidth" Value="18"/>
+    <Setter Property="Margin" Value="2,0,10,0"/>
+  </Style>
+  <Style Selector="StackPanel.md-item > TextBlock.md-p">
+    <Setter Property="Margin" Value="0,0,0,5"/>
+  </Style>
+  <Style Selector="StackPanel.md-item > Grid.md-list">
+    <Setter Property="Margin" Value="0"/>
+  </Style>
+
+  <Style Selector="Border.md-quote">
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBright}"/>
+    <Setter Property="BorderThickness" Value="3,0,0,0"/>
+    <Setter Property="Padding" Value="16,2,0,0"/>
+    <Setter Property="Margin" Value="0,2,0,13"/>
+  </Style>
+  <Style Selector="StackPanel.md-quote-body TextBlock.md-p">
+    <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+    <Setter Property="Margin" Value="0,0,0,6"/>
+  </Style>
+
+  <Style Selector="Border.md-code">
+    <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="Padding" Value="14,11"/>
+    <Setter Property="Margin" Value="0,2,0,14"/>
+  </Style>
+  <Style Selector="TextBlock.md-code-text">
+    <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Courier New, monospace"/>
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="LineHeight" Value="20"/>
+    <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+  </Style>
+
+  <Style Selector="Border.md-rule">
+    <Setter Property="Height" Value="1"/>
+    <Setter Property="Background" Value="{DynamicResource Line}"/>
+    <Setter Property="Margin" Value="0,10,0,22"/>
+  </Style>
+
+  <Style Selector="Button.md-image">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="Margin" Value="0,4,0,16"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter Content="{TemplateBinding Content}"/>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.md-image:pointerover">
+    <Setter Property="Opacity" Value="0.92"/>
+  </Style>
+
+  <Style Selector="TextBlock.md-note">
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="FontStyle" Value="Italic"/>
+    <Setter Property="Foreground" Value="{DynamicResource Dim}"/>
+    <Setter Property="Margin" Value="0,0,0,13"/>
+  </Style>
+</Styles>
