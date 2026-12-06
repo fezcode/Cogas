@@ -23,7 +23,12 @@ public sealed class PlayHistoryService
 
     public PlayHistoryService(Db db) => _db = db;
 
-    public void Record(string title) => _db.LaunchRecord(TitleNormalizer.Normalize(title), title);
+    /// <param name="entryKey">The store listing launched (<see cref="GameEntry.Key"/>), when known.</param>
+    public void Record(string title, string? entryKey = null) =>
+        _db.LaunchRecord(TitleNormalizer.Normalize(title), title, entryKey);
+
+    /// <summary>The store listing a game was last launched through, or null.</summary>
+    public string? LastEntryKey(string title) => _db.LaunchEntryKey(TitleNormalizer.Normalize(title));
 
     /// <summary>Most recently launched first.</summary>
     public List<PlayRecord> Recent(int limit = 200) => _db.LaunchHistory(limit)

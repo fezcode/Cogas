@@ -4,7 +4,7 @@ using Microsoft.Data.Sqlite;
 namespace Cogas.Services;
 
 /// <summary>One game Cogas has launched, and when it last did.</summary>
-public sealed record LaunchRow(string TitleNorm, string Title, string LastLaunchUtc, int LaunchCount);
+public sealed record LaunchRow(string TitleNorm, string Title, string LastLaunchUtc, int LaunchCount, string? EntryKey = null);
 
 /// <summary>What Microsoft's catalog says about one installed package.</summary>
 public sealed record MsStoreCatalogRow(
@@ -100,6 +100,13 @@ public sealed class Db
                 title TEXT NOT NULL,
                 last_launch_utc TEXT NOT NULL,
                 launch_count INTEGER NOT NULL DEFAULT 0);
+            -- One id per game across stores, for Guides. Keyed by store listing
+            -- ("Steam:1145360"); the value is wd:Q… or local:<uuid>. No guide content
+            -- lives in this database: the vault folder is the truth.
+            CREATE TABLE IF NOT EXISTS game_ids(
+                entry_key TEXT PRIMARY KEY,
+                game_id TEXT NOT NULL,
+                resolved_utc TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS collections(
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
@@ -207,6 +214,9 @@ public sealed class Db
         EnsureColumn(c, "owned_cache", "playtime_minutes", "INTEGER");
         EnsureColumn(c, "owned_cache", "playtime_2weeks_minutes", "INTEGER");
         EnsureColumn(c, "owned_cache", "store_last_played_utc", "TEXT");
+        // Which store listing the last launch used ("Steam:1145360"), so a new guide can
+        // say where the game was being played. Rows from before this are null.
+        EnsureColumn(c, "launch_log", "entry_key", "TEXT");
     }
 
     static void EnsureColumn(SqliteConnection c, string table, string column, string type)
@@ -511,26 +521,46 @@ public sealed class Db
 
     // ---- launch history ----
 
-    public void LaunchRecord(string titleNorm, string title) => Exec(
+    public void LaunchRecord(string titleNorm, string title, string? entryKey = null) => Exec(
         """
-        INSERT INTO launch_log(title_norm, title, last_launch_utc, launch_count)
-        VALUES(@t, @d, @now, 1)
+        INSERT INTO launch_log(title_norm, title, last_launch_utc, launch_count, entry_key)
+        VALUES(@t, @d, @now, 1, @k)
         ON CONFLICT(title_norm) DO UPDATE SET
             title = @d,
             last_launch_utc = @now,
-            launch_count = launch_count + 1
+            launch_count = launch_count + 1,
+            entry_key = COALESCE(@k, entry_key)
         """,
-        ("@t", titleNorm), ("@d", title), ("@now", DateTime.UtcNow.ToString("o")));
+        ("@t", titleNorm), ("@d", title), ("@now", DateTime.UtcNow.ToString("o")), ("@k", entryKey));
 
     public List<LaunchRow> LaunchHistory(int limit = 200) => Query(
         """
-        SELECT title_norm, title, last_launch_utc, launch_count
+        SELECT title_norm, title, last_launch_utc, launch_count, entry_key
         FROM launch_log ORDER BY last_launch_utc DESC LIMIT @n
         """,
-        r => new LaunchRow(r.GetString(0), r.GetString(1), r.GetString(2), r.GetInt32(3)),
+        r => new LaunchRow(r.GetString(0), r.GetString(1), r.GetString(2), r.GetInt32(3), Str(r, 4)),
         ("@n", limit));
 
+    /// <summary>The store listing the game was last launched through, when Cogas knows.</summary>
+    public string? LaunchEntryKey(string titleNorm) => Query(
+        "SELECT entry_key FROM launch_log WHERE title_norm=@t", r => Str(r, 0), ("@t", titleNorm)).FirstOrDefault();
+
     public void LaunchClear() => Exec("DELETE FROM launch_log");
+
+    // ---- game ids ----
+
+    public (string GameId, DateTime ResolvedUtc)? GameIdGet(string entryKey) => Query(
+        "SELECT game_id, resolved_utc FROM game_ids WHERE entry_key=@k",
+        r => ((string, DateTime)?)(r.GetString(0), Utc(r, 1) ?? DateTime.MinValue), ("@k", entryKey)).FirstOrDefault();
+
+    public void GameIdSet(string entryKey, string gameId, DateTime resolvedUtc) => Exec(
+        """
+        INSERT INTO game_ids(entry_key, game_id, resolved_utc) VALUES(@k, @g, @u)
+        ON CONFLICT(entry_key) DO UPDATE SET game_id = @g, resolved_utc = @u
+        """,
+        ("@k", entryKey), ("@g", gameId), ("@u", resolvedUtc.ToUniversalTime().ToString("o")));
+
+    public void GameIdRemove(string entryKey) => Exec("DELETE FROM game_ids WHERE entry_key=@k", ("@k", entryKey));
 
     // ---- collections ----
 

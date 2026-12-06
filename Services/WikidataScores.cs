@@ -11,82 +11,49 @@ namespace Cogas.Services;
 /// Epic exclusives, console-first releases — so it fills the gap between Steam's
 /// Metacritic block and the optional RAWG key.
 ///
-/// Wikimedia throttles anonymous callers, so lookups are serialised with a pause
-/// between them and every result is cached by <see cref="ReviewService"/>.
+/// Wikimedia throttles anonymous callers, so requests go through the shared
+/// <see cref="WikidataClient"/> and every result is cached by <see cref="ReviewService"/>.
 /// </summary>
 public sealed class WikidataScores
 {
-    const string Api = "https://www.wikidata.org/w/api.php";
-
     // Verified against each entity's English Wikipedia sitelink.
     const string MetacriticQ = "Q150248";
     const string OpenCriticQ = "Q21039459";
 
-    readonly SemaphoreSlim _gate = new(1);
-    DateTime _nextAllowedUtc = DateTime.MinValue;
+    readonly WikidataClient _client;
+
+    /// <param name="client">Shared with everything else that asks Wikidata, so one throttle covers them all.</param>
+    public WikidataScores(WikidataClient client) => _client = client;
 
     public sealed record Score(int Value, string Source, string? Url);
 
     public async Task<Score?> LookupAsync(string title, CancellationToken ct = default)
     {
-        await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            await WaitForSlotAsync(ct).ConfigureAwait(false);
-
             var entityId = await FindGameEntityAsync(title, ct).ConfigureAwait(false);
             if (entityId == null) return null;
 
-            await WaitForSlotAsync(ct).ConfigureAwait(false);
-
-            var json = await GetAsync(
-                $"{Api}?action=wbgetclaims&entity={entityId}&property=P444&format=json", ct).ConfigureAwait(false);
-            if (json == null) return null;
-
-            return ParseScore(json, entityId);
-        }
-        catch (OperationCanceledException)
-        {
-            return null;
+            var json = await _client.GetAsync(
+                $"action=wbgetclaims&entity={entityId}&property=P444&format=json", ct).ConfigureAwait(false);
+            return json == null ? null : ParseScore(json, entityId);
         }
         catch
         {
             return null;
         }
-        finally
-        {
-            _gate.Release();
-        }
-    }
-
-    async Task WaitForSlotAsync(CancellationToken ct)
-    {
-        var wait = _nextAllowedUtc - DateTime.UtcNow;
-        if (wait > TimeSpan.Zero) await Task.Delay(wait, ct).ConfigureAwait(false);
-        _nextAllowedUtc = DateTime.UtcNow.AddMilliseconds(350);
     }
 
     async Task<string?> FindGameEntityAsync(string title, CancellationToken ct)
     {
-        var json = await GetAsync(
-            $"{Api}?action=wbsearchentities&search={Uri.EscapeDataString(title)}" +
+        var json = await _client.GetAsync(
+            $"action=wbsearchentities&search={Uri.EscapeDataString(title)}" +
             "&language=en&type=item&limit=5&format=json", ct).ConfigureAwait(false);
         if (json == null) return null;
 
-        using var doc = JsonDocument.Parse(json);
-        if (!doc.RootElement.TryGetProperty("search", out var hits) || hits.ValueKind != JsonValueKind.Array)
-            return null;
-
-        foreach (var hit in hits.EnumerateArray())
-        {
-            var label = hit.TryGetProperty("label", out var l) && l.ValueKind == JsonValueKind.String
-                ? l.GetString() : null;
-            var id = hit.TryGetProperty("id", out var i) && i.ValueKind == JsonValueKind.String
-                ? i.GetString() : null;
-            if (id == null || label == null) continue;
-            // The same guard the Steam lookup uses, so "Hades" never takes "Hades II".
+        // The same guard the Steam lookup uses, so "Hades" never takes "Hades II".
+        foreach (var (id, label) in WikidataClient.ParseTitleHits(json))
             if (ReviewService.IsSameGame(title, label)) return id;
-        }
         return null;
     }
 
@@ -159,12 +126,4 @@ public sealed class WikidataScores
     }
 
     static int? Clamp(double v) => v is >= 0 and <= 100 ? (int)Math.Round(v) : null;
-
-    static async Task<string?> GetAsync(string url, CancellationToken ct)
-    {
-        using var resp = await Http.Client.GetAsync(url, ct).ConfigureAwait(false);
-        return resp.IsSuccessStatusCode
-            ? await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false)
-            : null;
-    }
 }

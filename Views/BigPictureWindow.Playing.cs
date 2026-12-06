@@ -189,9 +189,9 @@ internal sealed partial class BigPictureWindow
     void HookSessions()
     {
         var sessions = _services.Sessions;
-        Action<string, DateTime> started = (title, since) =>
+        Action<string, string?, DateTime> started = (title, _, since) =>
             Dispatcher.UIThread.Post(() => OnSessionStarted(title, since));
-        Action<string, int> ended = (title, minutes) =>
+        Action<string, string?, int> ended = (title, _, minutes) =>
             Dispatcher.UIThread.Post(() => OnSessionEnded(title, minutes));
         sessions.SessionStarted += started;
         sessions.SessionEnded += ended;

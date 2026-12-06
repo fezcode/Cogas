@@ -868,10 +868,10 @@ public sealed class LibraryViewModel : ViewModelBase
         try
         {
             Launcher.Launch(entry, game.LaunchOptions);
-            _services.PlayHistory.Record(game.Title);
+            _services.PlayHistory.Record(game.Title, entry.Key);
             // Time the session by watching the game's own process; only games with a
             // known install folder can be measured — see SessionTracker.
-            _services.Sessions.Watch(game.Title, game.InstallDirectory);
+            _services.Sessions.Watch(game.Title, game.InstallDirectory, entry.Key);
             // Stamp the game in place as well as the log, so the sidebar reorders and
             // the Last Played sort is right without waiting for a rescan.
             game.LastPlayedUtc = DateTime.UtcNow;

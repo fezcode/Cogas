@@ -1,4 +1,5 @@
 ﻿using Cogas.Providers;
+using Cogas.Services.Guides;
 
 namespace Cogas.Services;
 
@@ -24,6 +25,8 @@ public sealed class AppServices
     public PlayHistoryService PlayHistory { get; }
     public SessionTracker Sessions { get; }
     public LaunchOptionsService LaunchOptions { get; }
+    public WikidataClient Wikidata { get; }
+    public GameIdService GameIds { get; }
     public IReadOnlyList<IGameProvider> Providers { get; }
 
     /// <summary>Folder holding the SQLite database and the cover-art cache.</summary>
@@ -45,7 +48,9 @@ public sealed class AppServices
         Db = StartupTrace.Time("  new Db (open + schema)", () => new Db(Path.Combine(DataDir, "cogas.db")));
         Settings = new SettingsService(Db);
         Covers = new CoverCache(CoverDir, Db.CoverImageGet);
-        Reviews = new ReviewService(Db, Settings, new WikidataScores());
+        Wikidata = new WikidataClient();
+        Reviews = new ReviewService(Db, Settings, new WikidataScores(Wikidata));
+        GameIds = new GameIdService(Db, Wikidata);
         MsStore = new MsStoreCatalog(Db, Settings);
         CoverArt = new CoverArtService(Db, DataDir);
         try { CoverArt.MigrateLegacyFiles(); }

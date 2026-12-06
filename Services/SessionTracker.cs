@@ -35,34 +35,37 @@ public sealed class SessionTracker
 
     public SessionTracker(Db db) => _db = db;
 
-    /// <summary>The game's process has appeared: title, and when (UTC). Raised off the UI thread.</summary>
-    public event Action<string, DateTime>? SessionStarted;
+    /// <summary>
+    /// The game's process has appeared: title, the store listing launched
+    /// (<see cref="GameEntry.Key"/>, when known), and when (UTC). Raised off the UI thread.
+    /// </summary>
+    public event Action<string, string?, DateTime>? SessionStarted;
 
     /// <summary>
-    /// The watch is over: title, and minutes played — or -1 when the game never
-    /// showed up to be watched. Raised off the UI thread.
+    /// The watch is over: title, store listing, and minutes played — or -1 when the
+    /// game never showed up to be watched. Raised off the UI thread.
     /// </summary>
-    public event Action<string, int>? SessionEnded;
+    public event Action<string, string?, int>? SessionEnded;
 
     /// <summary>Whether a launch of a game installed here can be timed at all.</summary>
     public static bool CanWatch(string? installDir) =>
         !string.IsNullOrEmpty(installDir) && Directory.Exists(installDir);
 
     /// <summary>Fire-and-forget: begins watching for the game after a launch.</summary>
-    public void Watch(string title, string? installDir)
+    public void Watch(string title, string? installDir, string? entryKey = null)
     {
         if (!CanWatch(installDir)) return;
-        _ = Task.Run(() => WatchAsync(title, installDir!));
+        _ = Task.Run(() => WatchAsync(title, installDir!, entryKey));
     }
 
-    async Task WatchAsync(string title, string installDir)
+    async Task WatchAsync(string title, string installDir, string? entryKey)
     {
         try
         {
             var names = ExecutableNames(installDir);
             if (names.Count == 0)
             {
-                Raise(() => SessionEnded?.Invoke(title, -1));
+                Raise(() => SessionEnded?.Invoke(title, entryKey, -1));
                 return;
             }
 
@@ -72,7 +75,7 @@ public sealed class SessionTracker
             {
                 if (DateTime.UtcNow > deadline)
                 {
-                    Raise(() => SessionEnded?.Invoke(title, -1));
+                    Raise(() => SessionEnded?.Invoke(title, entryKey, -1));
                     return;
                 }
                 await Task.Delay(StartPoll).ConfigureAwait(false);
@@ -80,14 +83,14 @@ public sealed class SessionTracker
 
             // Phase 2: the session runs until no matching process is left.
             var startedUtc = DateTime.UtcNow;
-            Raise(() => SessionStarted?.Invoke(title, startedUtc));
+            Raise(() => SessionStarted?.Invoke(title, entryKey, startedUtc));
             while (AnyRunning(names))
                 await Task.Delay(RunPoll).ConfigureAwait(false);
 
             var minutes = (int)(DateTime.UtcNow - startedUtc).TotalMinutes;
             if (minutes >= 1)
                 _db.SessionAdd(TitleNormalizer.Normalize(title), startedUtc, minutes);
-            Raise(() => SessionEnded?.Invoke(title, minutes));
+            Raise(() => SessionEnded?.Invoke(title, entryKey, minutes));
         }
         catch
         {
