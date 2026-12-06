@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="using:Cogas.Views.Shell"
         x:Class="Cogas.Views.LaunchOptionsWindow"
         Title="Launch Options"
         Icon="/Assets/icon.png"
@@ -8,7 +9,10 @@
         WindowStartupLocation="CenterOwner"
         TransparencyLevelHint="Mica, AcrylicBlur, Blur"
         Background="{DynamicResource Bg0}">
-  <Grid RowDefinitions="Auto,*,Auto" Margin="24,20">
+  <Panel>
+  <!-- Draws nothing unless the theme puts dialogs on glass. -->
+  <shell:DialogBackdrop/>
+  <Grid Classes="dialogRoot" RowDefinitions="Auto,*,Auto">
 
     <!-- Header -->
     <StackPanel Grid.Row="0" Margin="0,0,0,16" Spacing="2">
@@ -71,4 +75,5 @@
       </StackPanel>
     </Grid>
   </Grid>
+  </Panel>
 </Window>

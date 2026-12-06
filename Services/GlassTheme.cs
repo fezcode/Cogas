@@ -133,6 +133,12 @@ public static class GlassTheme
         })
             Put(key, value);
 
+        // Atelier's rounding for Fluent's own controls and for popups, which are
+        // windows of their own and so cannot be reached by a style on the main one.
+        Put("ControlCornerRadius", new CornerRadius(6));
+        Put("OverlayCornerRadius", new CornerRadius(10));
+        Put("ToolTipBorderThemePadding", new Thickness(10, 6));
+
         // Sliders, check boxes and focus rings come off the Fluent accent. Atelier
         // retints its Fluent palette; Cogas declares none (doing so would recolour
         // those controls in the other dark themes too), so the accent colours the
@@ -190,6 +196,19 @@ public static class GlassTheme
         Changed += Sync;
         window.Closed += (_, _) => Changed -= Sync;
         Sync();
+    }
+
+    /// <summary>
+    /// Puts a dialog window on the glass as Atelier's dialogs are: content runs
+    /// up under the system's title bar. Call once, from the constructor; a dialog
+    /// is modal, so the style cannot change while it is open.
+    /// </summary>
+    public static void AttachDialog(Window window)
+    {
+        if (ChromeHost.Current != ChromeStyle.Glass) return;
+        window.ExtendClientAreaToDecorationsHint = true;
+        window.ExtendClientAreaTitleBarHeightHint = -1;
+        Attach(window);
     }
 
     static IReadOnlyList<WindowTransparencyLevel> Hints(BackdropMaterial m) => m switch

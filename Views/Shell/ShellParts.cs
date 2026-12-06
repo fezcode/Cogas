@@ -125,3 +125,11 @@ public sealed class PageHeader : ContentControl
 public sealed class PageFooter : ContentControl
 {
 }
+
+/// <summary>
+/// What a dialog window paints behind its content. Most styles leave the window's
+/// own background to do that, so this has no template of its own.
+/// </summary>
+public sealed class DialogBackdrop : TemplatedControl
+{
+}

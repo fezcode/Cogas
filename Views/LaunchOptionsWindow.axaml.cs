@@ -27,6 +27,7 @@ public partial class LaunchOptionsWindow : Window
     {
         InitializeComponent();
         Cogas.Services.ChromeHost.Attach(this);
+        Cogas.Services.GlassTheme.AttachDialog(this);
         _entry = entry;
         _needsExe = LaunchPlan.ArgsNeedExecutable(entry);
 

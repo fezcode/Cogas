@@ -40,4 +40,9 @@
       </ControlTemplate>
     </Setter>
   </Style>
+
+  <!-- The space a dialog window keeps around its content. -->
+  <Style Selector="Grid.dialogRoot">
+    <Setter Property="Margin" Value="24,20"/>
+  </Style>
 </Styles>

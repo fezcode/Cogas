@@ -117,6 +117,23 @@
     </Setter>
   </Style>
 
+  <!-- Dialog windows: the same two layers, with the denser dialog backdrop, and
+       Atelier's dialog margins, which leave room for the system's title bar. -->
+  <Style Selector="Window.chrome-glass shell|DialogBackdrop">
+    <Setter Property="IsHitTestVisible" Value="False"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Border Background="{DynamicResource Atelier.DialogBackdropBrush}"/>
+          <Border Background="{DynamicResource Atelier.SheenBrush}"/>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Window.chrome-glass Grid.dialogRoot">
+    <Setter Property="Margin" Value="28,44,28,24"/>
+  </Style>
+
   <!-- Navigation rows, after Atelier's menu items. -->
   <Style Selector="Window.chrome-glass ListBox.nav ListBoxItem">
     <Setter Property="CornerRadius" Value="6"/>
