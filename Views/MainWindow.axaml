@@ -260,7 +260,7 @@
             </Button>
 
             <!-- Spectrum Signature Bar — one stripe per platform, hover to identify -->
-            <Border Background="{DynamicResource SidebarHover}" CornerRadius="6" Padding="8,5"
+            <Border Background="{DynamicResource SidebarHover}" CornerRadius="{DynamicResource RadiusControl}" Padding="8,5"
                     BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="1">
               <ItemsControl ItemsSource="{Binding Spectrum}">
                 <ItemsControl.ItemsPanel>
@@ -310,12 +310,12 @@
       <!-- ========================================================= -->
       <Border Grid.Column="1"
               Margin="0,8,8,8"
-              CornerRadius="16"
+              CornerRadius="{DynamicResource RadiusFrame}"
               ClipToBounds="True"
               Background="{DynamicResource Bg0}"
               BorderBrush="{DynamicResource Line}"
               BorderThickness="1"
-              BoxShadow="0 4 24 #33000000">
+              BoxShadow="{DynamicResource ShadowFrame}">
         <Grid RowDefinitions="48,*">
           
           <!-- Content Top Bar (Draggable) -->
@@ -335,7 +335,7 @@
               <!-- Right: Quick Sync State Indicator + Window Control Buttons -->
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                 <!-- Live Platform & System Sync State Indicator with Tooltip -->
-                <Border Background="{DynamicResource SurfaceHover}" CornerRadius="6" Padding="8,3"
+                <Border Background="{DynamicResource SurfaceHover}" CornerRadius="{DynamicResource RadiusControl}" Padding="8,3"
                         BorderBrush="{DynamicResource Line}" BorderThickness="1"
                         Margin="0,0,14,0"
                         ToolTip.Tip="{Binding SyncTooltip}">
@@ -389,9 +389,9 @@
     <!-- ========================================================= -->
     <Border IsVisible="{Binding ShowUnsavedPrompt}" Background="#80000000"
             HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-      <Border Width="440" Background="{DynamicResource BgElevated}" CornerRadius="12"
+      <Border Width="440" Background="{DynamicResource BgElevated}" CornerRadius="{DynamicResource RadiusCard}"
               BorderBrush="{DynamicResource LineBright}" BorderThickness="1"
-              BoxShadow="0 16 48 #66000000" Padding="24"
+              BoxShadow="{DynamicResource ShadowOverlay}" Padding="24"
               HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel Spacing="18">
           <Grid ColumnDefinitions="Auto,*">
@@ -427,9 +427,9 @@
     <!-- ========================================================= -->
     <Border IsVisible="{Binding Library.ShowRenameCollection}" Background="#A6000000"
             HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-      <Border Width="400" Background="{DynamicResource BgElevated}" CornerRadius="12"
+      <Border Width="400" Background="{DynamicResource BgElevated}" CornerRadius="{DynamicResource RadiusCard}"
               BorderBrush="{DynamicResource LineBright}" BorderThickness="1"
-              BoxShadow="0 16 48 #66000000" Padding="24"
+              BoxShadow="{DynamicResource ShadowOverlay}" Padding="24"
               HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel Spacing="14">
           <StackPanel Spacing="3">
@@ -454,9 +454,9 @@
     <!-- ========================================================= -->
     <Border IsVisible="{Binding Library.ShowDeleteCollection}" Background="#A6000000"
             HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-      <Border Width="440" Background="{DynamicResource BgElevated}" CornerRadius="12"
+      <Border Width="440" Background="{DynamicResource BgElevated}" CornerRadius="{DynamicResource RadiusCard}"
               BorderBrush="{DynamicResource LineBright}" BorderThickness="1"
-              BoxShadow="0 16 48 #66000000" Padding="24"
+              BoxShadow="{DynamicResource ShadowOverlay}" Padding="24"
               HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel Spacing="18">
           <Grid ColumnDefinitions="Auto,*">
@@ -493,9 +493,9 @@
     <Border IsVisible="{Binding ShowAbout}" Background="#A6000000"
             HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
             PointerPressed="OnAboutScrimPressed">
-      <Border Width="580" MaxHeight="660" Background="{DynamicResource BgElevated}" CornerRadius="16"
+      <Border Width="580" MaxHeight="660" Background="{DynamicResource BgElevated}" CornerRadius="{DynamicResource RadiusFrame}"
               BorderBrush="{DynamicResource LineBright}" BorderThickness="1"
-              BoxShadow="0 24 64 #80000000" ClipToBounds="True"
+              BoxShadow="{DynamicResource ShadowOverlayStrong}" ClipToBounds="True"
               HorizontalAlignment="Center" VerticalAlignment="Center">
         <Grid RowDefinitions="Auto,*,Auto">
 
@@ -503,7 +503,7 @@
                clips to its rectangle, not its corner radius, so the bands that
                reach the edge carry matching radii themselves. -->
           <Border Grid.Row="0" Background="{DynamicResource BgSidebar}" Padding="28,24,20,22"
-                  CornerRadius="15,15,0,0">
+                  CornerRadius="{DynamicResource RadiusFrameTop}">
             <Grid ColumnDefinitions="*,Auto">
               <StackPanel Spacing="12">
                 <StackPanel Orientation="Horizontal" Spacing="13" VerticalAlignment="Center">
@@ -611,7 +611,7 @@
           <!-- Footer -->
           <Border Grid.Row="2" Background="{DynamicResource BgTopBar}"
                   BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,1,0,0"
-                  CornerRadius="0,0,15,15" Padding="28,14">
+                  CornerRadius="{DynamicResource RadiusFrameBottom}" Padding="28,14">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Text="MIT licensed · Made by Fezcode" FontSize="11" Classes="dim"
                          VerticalAlignment="Center"/>

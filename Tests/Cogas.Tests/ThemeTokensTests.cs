@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Media;
 using Cogas.Models;
 using Xunit;
@@ -89,4 +90,32 @@ public class ThemeTokensTests
             Assert.True(uses <= allowed, $"{literal} appears {uses} time(s) in {relativePath}");
         }
     }
+
+    [Fact]
+    public void ClassicShapeMatchesTodaysLiterals()
+    {
+        var s = ThemeTokens.Shape(ChromeStyle.Classic);
+
+        Assert.Equal(new CornerRadius(6), s["RadiusControl"]);
+        Assert.Equal(new CornerRadius(8), s["RadiusRow"]);
+        Assert.Equal(new CornerRadius(10), s["RadiusTile"]);
+        Assert.Equal(new CornerRadius(12), s["RadiusCard"]);
+        Assert.Equal(new CornerRadius(14), s["RadiusHero"]);
+        Assert.Equal(new CornerRadius(16), s["RadiusFrame"]);
+        Assert.Equal(new CornerRadius(15, 15, 0, 0), s["RadiusFrameTop"]);
+        Assert.Equal(new CornerRadius(0, 0, 15, 15), s["RadiusFrameBottom"]);
+        Assert.Equal(BoxShadows.Parse("0 4 24 #33000000"), s["ShadowFrame"]);
+        Assert.Equal(BoxShadows.Parse("0 16 48 #66000000"), s["ShadowOverlay"]);
+        Assert.Equal(BoxShadows.Parse("0 24 64 #80000000"), s["ShadowOverlayStrong"]);
+        Assert.Equal(new Thickness(14, 8), s["PadControl"]);
+        Assert.Equal(new Thickness(20), s["PadCard"]);
+    }
+
+    [Theory]
+    [InlineData("RadiusControl")]
+    [InlineData("RadiusFrame")]
+    [InlineData("ShadowFrame")]
+    [InlineData("PadControl")]
+    public void AppDeclaresEachShapeTokenSoTheWindowIsRightBeforeBoot(string key) =>
+        Assert.Contains($"x:Key=\"{key}\"", File.ReadAllText(Path.Combine(RepoRoot(), "App.axaml")));
 }

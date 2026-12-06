@@ -22,6 +22,8 @@ public static class ThemeManager
         foreach (var (key, color) in ThemeTokens.Brushes(theme))
             res[key] = new SolidColorBrush(color);
 
+        ApplyShape(ChromeStyle.Classic);
+
         // Fluent Theme system accent overrides (for ComboBox, focus rings, etc.)
         try
         {
@@ -35,6 +37,15 @@ public static class ThemeManager
             res["SystemControlHighlightListAccentHighBrush"] = new SolidColorBrush(Color.FromArgb(90, cyanColor.R, cyanColor.G, cyanColor.B));
         }
         catch { }
+    }
+
+    /// <summary>Writes a chrome style's radii, paddings and shadows.</summary>
+    public static void ApplyShape(ChromeStyle style)
+    {
+        if (Application.Current == null) return;
+        var res = Application.Current.Resources;
+        foreach (var (key, value) in ThemeTokens.Shape(style))
+            res[key] = value;
     }
 
     public static void ApplyFont(FontDefinition font)

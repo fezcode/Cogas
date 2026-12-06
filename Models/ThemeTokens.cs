@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Media;
 
 namespace Cogas.Models;
@@ -129,4 +130,30 @@ public static class ThemeTokens
 
         return b;
     }
+
+    /// <summary>
+    /// Corner radii, paddings and shadows for a chrome style, by resource key.
+    /// These are the values that differ between styles; a radius that is the same
+    /// in every style stays a literal where it is used.
+    /// </summary>
+    public static IReadOnlyDictionary<string, object> Shape(ChromeStyle style) => style switch
+    {
+        _ => new Dictionary<string, object>(StringComparer.Ordinal)
+        {
+            ["RadiusControl"] = new CornerRadius(6),
+            ["RadiusRow"] = new CornerRadius(8),
+            ["RadiusTile"] = new CornerRadius(10),
+            ["RadiusCard"] = new CornerRadius(12),
+            ["RadiusHero"] = new CornerRadius(14),
+            ["RadiusFrame"] = new CornerRadius(16),
+            // One less than the frame, so a band inside it meets the 1px border cleanly.
+            ["RadiusFrameTop"] = new CornerRadius(15, 15, 0, 0),
+            ["RadiusFrameBottom"] = new CornerRadius(0, 0, 15, 15),
+            ["ShadowFrame"] = BoxShadows.Parse("0 4 24 #33000000"),
+            ["ShadowOverlay"] = BoxShadows.Parse("0 16 48 #66000000"),
+            ["ShadowOverlayStrong"] = BoxShadows.Parse("0 24 64 #80000000"),
+            ["PadControl"] = new Thickness(14, 8),
+            ["PadCard"] = new Thickness(20),
+        },
+    };
 }
