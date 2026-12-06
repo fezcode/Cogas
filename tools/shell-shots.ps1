@@ -5,6 +5,7 @@
 # app through its developer flags (--theme, --page), so it shows the user's own
 # library; pages fed from the web (Store, Deals) differ a little from run to run,
 # which is why the comparison reports where a difference is and not only how big.
+# It moves the mouse pointer to the top-left corner of the screen while it runs.
 #
 #   tools\shell-shots.ps1 -Out C:\shots\before
 #   tools\shell-shots.ps1 -Out C:\shots\after -Compare C:\shots\before
@@ -55,6 +56,11 @@ public static class ShellShots
     }
 
     [DllImport("user32.dll")] static extern IntPtr GetDesktopWindow();
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+
+    // A pointer resting over the window lights up whatever is under it, and that
+    // hover highlight then shows as a difference. Parked in the corner, it cannot.
+    public static void ParkPointer() { SetCursorPos(0, 0); }
 
     public static void Capture(IntPtr hwnd, string path)
     {
@@ -146,6 +152,7 @@ if (-not $CompareOnly) {
                 Start-Sleep -Milliseconds 300
                 $proc.Refresh()
             }
+            [ShellShots]::ParkPointer()
             Start-Sleep -Seconds $WaitSeconds
             $proc.Refresh()
             [ShellShots]::Capture($proc.MainWindowHandle, (Join-Path $Out $s.File))

@@ -3,6 +3,7 @@
         xmlns:vm="using:Cogas.ViewModels"
         xmlns:svc="using:Cogas.Services"
         xmlns:am="using:Avalonia.Media"
+        xmlns:shell="using:Cogas.Views.Shell"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
@@ -22,8 +23,8 @@
         ExtendClientAreaChromeHints="NoChrome">
 
   <Panel>
-    <!-- Dynamic Theme Outer Shell Backdrop -->
-    <Border Background="{DynamicResource BgSidebar}"/>
+    <!-- What the window paints behind everything; the chrome style decides. -->
+    <shell:WindowBackdrop/>
 
     <!-- The sidebar column's width, min and max are all set from MainWindowViewModel
          in code-behind, so the remembered width and the bounds a drag is held to have
@@ -33,7 +34,7 @@
       <!-- ========================================================= -->
       <!-- FULL-HEIGHT THEMED SIDEBAR                                -->
       <!-- ========================================================= -->
-      <Border Grid.Column="0" Background="Transparent">
+      <shell:SidebarFrame Grid.Column="0">
         <Grid RowDefinitions="Auto,*,Auto">
           
           <!-- Sidebar Header / Cog-C Brand Lockup (Draggable Area) -->
@@ -303,27 +304,18 @@
                        Foreground="{DynamicResource SidebarFaint}" HorizontalAlignment="Center"/>
           </StackPanel>
         </Grid>
-      </Border>
+      </shell:SidebarFrame>
 
       <!-- ========================================================= -->
       <!-- RIGHT: NESTED ROUNDED CONTENT CANVAS                      -->
       <!-- ========================================================= -->
-      <Border Grid.Column="1"
-              Margin="0,8,8,8"
-              CornerRadius="{DynamicResource RadiusFrame}"
-              ClipToBounds="True"
-              Background="{DynamicResource Bg0}"
-              BorderBrush="{DynamicResource Line}"
-              BorderThickness="1"
-              BoxShadow="{DynamicResource ShadowFrame}">
-        <Grid RowDefinitions="48,*">
-          
-          <!-- Content Top Bar (Draggable) -->
-          <Border Grid.Row="0" Background="{DynamicResource BgTopBar}"
-                  BorderBrush="{DynamicResource LineSubtle}" BorderThickness="0,0,0,1"
-                  PointerPressed="OnTitleBarPointerPressed">
-            <Grid ColumnDefinitions="*,Auto" Margin="20,0,12,0" VerticalAlignment="Center">
-              
+      <shell:ContentFrame Grid.Column="1">
+        <Grid RowDefinitions="Auto,*">
+
+          <!-- The bar above the page. Its three slots are arranged by the chrome
+               style; a press on the bar itself drags the window. -->
+          <shell:ShellBar Grid.Row="0" PointerPressed="OnTitleBarPointerPressed">
+            <shell:ShellBar.Lead>
               <!-- Breadcrumb Navigation Pill -->
               <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <TextBlock Text="HUB" FontSize="11" Classes="dim" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -331,13 +323,11 @@
                 <TextBlock Text="{Binding SelectedNav.Name, FallbackValue='Library'}" FontSize="12"
                            FontWeight="Bold" Classes="cyan" VerticalAlignment="Center"/>
               </StackPanel>
-
-              <!-- Right: Quick Sync State Indicator + Window Control Buttons -->
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+            </shell:ShellBar.Lead>
+            <shell:ShellBar.Status>
                 <!-- Live Platform & System Sync State Indicator with Tooltip -->
                 <Border Background="{DynamicResource SurfaceHover}" CornerRadius="{DynamicResource RadiusControl}" Padding="8,3"
                         BorderBrush="{DynamicResource Line}" BorderThickness="1"
-                        Margin="0,0,14,0"
                         ToolTip.Tip="{Binding SyncTooltip}">
                   <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <!-- Amber while a scan or a startup phase is running, green when
@@ -349,25 +339,18 @@
                                MaxWidth="180" TextTrimming="CharacterEllipsis"/>
                   </StackPanel>
                 </Border>
-
-                <!-- Custom Window Controls -->
-                <Button Classes="WindowCtrl" Click="OnMinimizeClick" ToolTip.Tip="Minimize">
-                  <PathIcon Data="{StaticResource IconMinimize}" Width="10" Height="2" Foreground="{DynamicResource Muted}"/>
-                </Button>
-                <Button Classes="WindowCtrl" Click="OnMaximizeClick" ToolTip.Tip="Maximize / Restore">
-                  <PathIcon Data="{StaticResource IconMaximize}" Width="9" Height="9" Foreground="{DynamicResource Muted}"/>
-                </Button>
-                <Button Classes="WindowCloseCtrl" Click="OnCloseClick" ToolTip.Tip="Close">
-                  <PathIcon Data="{StaticResource IconClose}" Width="9" Height="9" Foreground="{DynamicResource Muted}"/>
-                </Button>
-              </StackPanel>
-            </Grid>
-          </Border>
+            </shell:ShellBar.Status>
+            <shell:ShellBar.Buttons>
+              <shell:WindowButtons MinimizeRequested="OnMinimizeRequested"
+                                   MaximizeRequested="OnMaximizeRequested"
+                                   CloseRequested="OnCloseRequested"/>
+            </shell:ShellBar.Buttons>
+          </shell:ShellBar>
 
           <!-- Main Content Canvas (fills 100% remaining space) -->
           <ContentControl Grid.Row="1" Content="{Binding Current}"/>
         </Grid>
-      </Border>
+      </shell:ContentFrame>
 
       <!-- Sidebar resize grip. A transparent strip laid over the content canvas's
            left edge rather than a column of its own: the sidebar keeps its flush

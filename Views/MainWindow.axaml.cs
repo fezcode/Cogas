@@ -108,12 +108,12 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnMinimizeClick(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void OnMinimizeRequested(object? sender, EventArgs e) => WindowState = WindowState.Minimized;
 
-    private void OnMaximizeClick(object? sender, RoutedEventArgs e) =>
+    private void OnMaximizeRequested(object? sender, EventArgs e) =>
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
-    private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
+    private void OnCloseRequested(object? sender, EventArgs e) => Close();
 
     /// <summary>A spectrum stripe filters the library to that platform.</summary>
     private void OnSpectrumStripePressed(object? sender, PointerPressedEventArgs e)
