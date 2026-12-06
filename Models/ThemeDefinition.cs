@@ -38,6 +38,18 @@ public sealed record ThemeDefinition(
     // accent would render those invisible, so it can name a contrasting one instead.
     string? SidebarAccent = null)
 {
+    // Ink for text, icons and washes drawn on the sidebar. Null means the shared
+    // defaults in ThemeTokens, which suit a dark sidebar.
+    public string? SidebarStrong { get; init; }
+    public string? SidebarText { get; init; }
+    public string? SidebarSoft { get; init; }
+    public string? SidebarMuted { get; init; }
+    public string? SidebarSubtle { get; init; }
+    public string? SidebarDim { get; init; }
+    public string? SidebarWash { get; init; }
+    public string? SidebarWashStrong { get; init; }
+    public string? SidebarFaint { get; init; }
+
     public IBrush PrimaryBrush => new SolidColorBrush(Color.Parse(BgSidebar));
     public IBrush SecondaryBrush => new SolidColorBrush(Color.Parse(Cyan));
     public IBrush BackgroundBrush => new SolidColorBrush(Color.Parse(Bg0));

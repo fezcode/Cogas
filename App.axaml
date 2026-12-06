@@ -123,6 +123,17 @@
         <SolidColorBrush x:Key="WindowsStoreBrush" Color="#107C10"/>
         <SolidColorBrush x:Key="CustomBrush" Color="#15803D"/>
 
+        <!-- Sidebar ink: text, icons and washes drawn on the sidebar. -->
+        <SolidColorBrush x:Key="SidebarStrong" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="SidebarText" Color="#D0E3DA"/>
+        <SolidColorBrush x:Key="SidebarSoft" Color="#A8BBB1"/>
+        <SolidColorBrush x:Key="SidebarMuted" Color="#7F9489"/>
+        <SolidColorBrush x:Key="SidebarSubtle" Color="#8FA89B"/>
+        <SolidColorBrush x:Key="SidebarDim" Color="#5F7268"/>
+        <SolidColorBrush x:Key="SidebarWash" Color="#1AFFFFFF"/>
+        <SolidColorBrush x:Key="SidebarWashStrong" Color="#26FFFFFF"/>
+        <SolidColorBrush x:Key="SidebarFaint" Color="#80FFFFFF"/>
+
         <!-- Global Font Family Resource (Dynamic - Bundled Inter Variable) -->
         <FontFamily x:Key="AppFontFamily">avares://Avalonia.Fonts.Inter/Assets#Inter, Aptos, Segoe UI Variable Text, Segoe UI, -apple-system, sans-serif</FontFamily>
         
@@ -470,13 +481,13 @@
             <Setter Property="Padding" Value="12,7"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="Foreground" Value="#D0E3DA"/>
+            <Setter Property="Foreground" Value="{DynamicResource SidebarText}"/>
         </Style>
         <Style Selector="Button.Collection:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SidebarHover}"/>
         </Style>
         <Style Selector="Button.Collection TextBlock">
-            <Setter Property="Foreground" Value="#D0E3DA"/>
+            <Setter Property="Foreground" Value="{DynamicResource SidebarText}"/>
         </Style>
 
         <Style Selector="Button.SidebarAbout">
@@ -678,13 +689,13 @@
             <Setter Property="Background" Value="{DynamicResource SidebarSelected}"/>
         </Style>
         <Style Selector="ListBox.nav ListBoxItem TextBlock">
-            <Setter Property="Foreground" Value="#D0E3DA"/>
+            <Setter Property="Foreground" Value="{DynamicResource SidebarText}"/>
         </Style>
         <Style Selector="ListBox.nav ListBoxItem PathIcon">
-            <Setter Property="Foreground" Value="#D0E3DA"/>
+            <Setter Property="Foreground" Value="{DynamicResource SidebarText}"/>
         </Style>
         <Style Selector="ListBox.nav ListBoxItem:selected TextBlock">
-            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="Foreground" Value="{DynamicResource SidebarStrong}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <Style Selector="ListBox.nav ListBoxItem:selected PathIcon">

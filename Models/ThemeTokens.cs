@@ -1,0 +1,132 @@
+using Avalonia.Media;
+
+namespace Cogas.Models;
+
+/// <summary>
+/// Turns a theme into the values the app's resources are filled with.
+///
+/// Kept free of <c>Application</c> so the decisions can be tested without a window:
+/// <see cref="Cogas.Services.ThemeManager"/> only writes what this returns.
+/// </summary>
+public static class ThemeTokens
+{
+    /// <summary>Every brush a theme defines, by resource key.</summary>
+    public static IReadOnlyDictionary<string, Color> Brushes(ThemeDefinition theme)
+    {
+        var b = new Dictionary<string, Color>(StringComparer.Ordinal);
+
+        void Set(string key, string hex)
+        {
+            // A malformed colour leaves the key out, so the built-in default stays.
+            if (Color.TryParse(hex, out var c)) b[key] = c;
+        }
+
+        void SetAlpha(string key, string hex, double alpha)
+        {
+            if (!Color.TryParse(hex, out var c)) return;
+            var a = (byte)(Math.Clamp(alpha, 0.0, 1.0) * 255);
+            b[key] = Color.FromArgb(a, c.R, c.G, c.B);
+        }
+
+        Set("Bg0", theme.Bg0);
+        Set("BgSidebar", theme.BgSidebar);
+        Set("BgTopBar", theme.BgTopBar);
+        Set("BgElevated", theme.BgElevated);
+        Set("Surface", theme.Surface);
+        Set("SurfaceHover", theme.SurfaceHover);
+        Set("SurfaceActive", theme.SurfaceActive);
+
+        Set("Line", theme.Line);
+        Set("LineBright", theme.LineBright);
+        Set("LineSubtle", theme.LineSubtle);
+
+        Set("Text", theme.Text);
+        Set("Muted", theme.Muted);
+        Set("Dim", theme.Dim);
+
+        Set("Accent", theme.Accent);
+        Set("AccentHover", theme.AccentHover);
+        Set("AccentActive", theme.Accent);
+        Set("OnAccent", theme.OnAccent);
+        SetAlpha("AccentMuted", theme.Accent, 0.15);
+
+        // Highlight/Accent color (Cyan / Theme Accent)
+        Set("Cyan", theme.Cyan);
+        Set("SidebarAccent", theme.SidebarAccent ?? theme.Cyan);
+        SetAlpha("CyanHover", theme.Cyan, 0.85);
+        SetAlpha("CyanMuted", theme.Cyan, 0.15);
+
+        Set("Gold", theme.Gold);
+        SetAlpha("GoldMuted", theme.Gold, 0.15);
+
+        Set("Green", theme.Green);
+        SetAlpha("GreenMuted", theme.Green, 0.15);
+
+        Set("Red", theme.Red);
+        SetAlpha("RedMuted", theme.Red, 0.15);
+
+        // Sidebar dynamic states. On a dark palette the sidebar is already near-black,
+        // so the same white overlays read as too faint — they get a little more lift.
+        SetAlpha("SidebarHover", "#FFFFFF", theme.IsDark ? 0.10 : 0.08);
+        SetAlpha("SidebarSelected", "#FFFFFF", theme.IsDark ? 0.18 : 0.15);
+        // A black inner edge disappears against a near-black sidebar, so dark palettes
+        // get a faint light edge instead.
+        if (theme.IsDark) SetAlpha("SidebarBorder", "#FFFFFF", 0.08);
+        else SetAlpha("SidebarBorder", "#000000", 0.25);
+        SetAlpha("SidebarDivider", "#FFFFFF", theme.IsDark ? 0.12 : 0.10);
+
+        // Ink for things drawn on the sidebar. Every palette so far has a dark
+        // sidebar and shares these; a palette with a light one names its own.
+        Set("SidebarStrong", theme.SidebarStrong ?? "#FFFFFF");
+        Set("SidebarText", theme.SidebarText ?? "#D0E3DA");
+        Set("SidebarSoft", theme.SidebarSoft ?? "#A8BBB1");
+        Set("SidebarMuted", theme.SidebarMuted ?? "#7F9489");
+        Set("SidebarSubtle", theme.SidebarSubtle ?? "#8FA89B");
+        Set("SidebarDim", theme.SidebarDim ?? "#5F7268");
+        Set("SidebarWash", theme.SidebarWash ?? "#1AFFFFFF");
+        Set("SidebarWashStrong", theme.SidebarWashStrong ?? "#26FFFFFF");
+        Set("SidebarFaint", theme.SidebarFaint ?? "#80FFFFFF");
+
+        // Fluent resolves input text, placeholders and backgrounds from its own
+        // variant-scoped brushes, not from the setters above — so on a variant switch
+        // a text box could end up with light-variant ink on a light palette, or the
+        // reverse, and the typed text disappeared. Pinning these to the palette makes
+        // the theme authoritative and removes that whole class of bug.
+        foreach (var key in new[]
+                 {
+                     "TextControlForeground", "TextControlForegroundPointerOver",
+                     "TextControlForegroundFocused", "TextControlForegroundDisabled",
+                     "ComboBoxForeground", "ComboBoxForegroundPointerOver",
+                     "ComboBoxForegroundPressed", "ComboBoxForegroundFocused",
+                     "ComboBoxDropDownForeground", "ComboBoxItemForeground",
+                 })
+            Set(key, theme.Text);
+
+        // Placeholders take Muted, not Dim. Dim is tuned for decorative captions and
+        // lands around 2.8:1 on a light canvas — legible enough for a hint you already
+        // know, not for one you are reading for the first time.
+        foreach (var key in new[]
+                 {
+                     "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver",
+                     "TextControlPlaceholderForegroundFocused", "ComboBoxPlaceHolderForeground",
+                 })
+            Set(key, theme.Muted);
+
+        foreach (var key in new[]
+                 {
+                     "TextControlBackground", "TextControlBackgroundPointerOver",
+                     "TextControlBackgroundFocused", "ComboBoxBackground",
+                     "ComboBoxBackgroundPointerOver", "ComboBoxBackgroundPressed",
+                 })
+            Set(key, theme.Surface);
+
+        Set("ComboBoxDropDownBackground", theme.BgElevated);
+        Set("TextControlBorderBrush", theme.Line);
+        Set("TextControlBorderBrushPointerOver", theme.LineBright);
+        Set("TextControlBorderBrushFocused", theme.Cyan);
+        Set("ComboBoxBorderBrush", theme.Line);
+        Set("ComboBoxBorderBrushPointerOver", theme.LineBright);
+
+        return b;
+    }
+}
