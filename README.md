@@ -43,6 +43,15 @@ Cogas.exe --help          # -h: print usage and exit
 Cogas.exe --version       # -v: print the version and exit
 ```
 
+Two more flags exist for development and are not saved anywhere:
+
+```powershell
+Cogas.exe --theme harbor-night   # wear a theme for this run only
+Cogas.exe --page settings        # open on a page instead of Library
+```
+
+`tools\shell-shots.ps1` uses them to capture the window in every theme and compare the result against an earlier capture, which is how a change to the shell is shown to have moved nothing.
+
 `--big-picture` is meant for launchers, shortcuts and couch setups: the library window starts minimised, and as soon as the first scan finishes Big Picture opens over it exactly as **F11** would. Closing Big Picture leaves the normal Cogas window behind. If the scan fails, the library window is shown instead so its error is visible. Cogas has no single-instance handling, so running `Cogas.exe --big-picture` while Cogas is already open starts a second copy rather than switching the running one into Big Picture.
 
 The installer records the install folder in `HKCU\Software\Fezcode\Cogas` (`InstallDir`), so a launcher can find `Cogas.exe` there; the default is `%LOCALAPPDATA%\Programs\Cogas`.
