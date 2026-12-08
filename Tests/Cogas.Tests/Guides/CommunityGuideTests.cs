@@ -25,6 +25,9 @@ public class CommunityGuideTests : IDisposable
         public readonly List<string> Asked = new();
         public readonly Dictionary<Guid, (int Revision, string Title, byte[] Package)> Guides = new();
         public bool Down;
+        public string AuthorId = "u_other0000001";
+        public string? RawItem;
+        public TaskCompletionSource? HoldPackage;
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -35,14 +38,19 @@ public class CommunityGuideTests : IDisposable
             {
                 var items = Guides.Select(g =>
                     $"{{\"id\":\"{g.Key:D}\",\"title\":\"{g.Value.Title}\",\"summary\":\"A summary.\",\"language\":\"en\"," +
-                    $"\"author\":{{\"id\":\"u_other0000001\",\"name\":\"Someone Else\"}},\"played_on\":null,\"revision\":{g.Value.Revision}," +
+                    $"\"author\":{{\"id\":\"{AuthorId}\",\"name\":\"Someone Else\"}},\"played_on\":null,\"revision\":{g.Value.Revision}," +
                     $"\"updated\":\"2026-12-01T08:00:00Z\",\"rating\":{{\"average\":4.5,\"count\":2}},\"url\":\"{Address}/g/{g.Key:D}\"}}");
+                if (RawItem != null) items = items.Prepend(RawItem);
                 return Task.FromResult(Json($"{{\"guides\":[{string.Join(",", items)}],\"next_cursor\":null}}"));
             }
             foreach (var (id, g) in Guides)
             {
                 if (path == $"/api/v1/guides/{id:D}/revisions/{g.Revision}/package")
-                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(g.Package) });
+                {
+                    var package = g.Package;
+                    return (HoldPackage?.Task ?? Task.CompletedTask).ContinueWith(_ =>
+                        new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(package) });
+                }
                 if (path == $"/api/v1/guides/{id:D}")
                     return Task.FromResult(Json($"{{\"revision\":{g.Revision},\"url\":\"{Address}/g/{id:D}\"}}"));
             }
@@ -342,6 +350,95 @@ public class CommunityGuideTests : IDisposable
         Assert.Contains("could not be reached", vm.SiteGuidesMessage);
         Assert.Single(vm.GuideRows);
         Assert.False(vm.HasNotice);
+    }
+
+    void SignInAs(string id)
+    {
+        _services.Settings.SetSecret("guides_site_token|" + Address, "tok123");
+        _services.Settings.Set("guides_site_account|" + Address, id + "\nfez\nFez Code");
+        _services.GuideAccount = new GuideAccount(_services.Settings, new GuideSite(GuideSite.ParseAddress(Address)!, _site));
+    }
+
+    [Fact]
+    public async Task MyOwnGuideFetchedOnAnotherPcComesBackAsMineToEdit()
+    {
+        var vault = Mine();
+        vault.EnsureGame(Hades, "Hades", Array.Empty<StoreListing>());
+        var (id, package) = Theirs();
+        _site.AuthorId = "u_other0000001";
+        _site.Guides[id] = (1, "Their Elysium notes", package);
+        SignInAs("u_other0000001"); // this account wrote it
+        var vm = Page();
+        await vm.SiteGuidesLoad;
+        Assert.Equal("Get", vm.SiteRows[0].Action);
+
+        await vm.GetSiteGuideAsync(vm.SiteRows[0]);
+
+        var mine = Vault.Scan().Guides.Single();
+        Assert.False(mine.IsCommunity);
+        Assert.Equal("guides", Path.GetFileName(Path.GetDirectoryName(mine.Folder)));
+        Assert.Equal(1, mine.Origin!.PublishedRevision);
+        Assert.True(vm.CanEditGuide);
+        Assert.Empty(vm.SiteRows); // now listed above, with my own guides
+    }
+
+    [Fact]
+    public async Task NothingElseStartsWhileAGuideIsDownloading()
+    {
+        var vault = Mine();
+        var game = vault.EnsureGame(Hades, "Hades", Array.Empty<StoreListing>());
+        var own = vault.CreateGuide(game, "My own notes", new PlayedOn());
+        var (id, package) = Theirs();
+        _site.Guides[id] = (1, "Their Elysium notes", package);
+        var vm = Page();
+        await vm.SiteGuidesLoad;
+        vm.Go(new GuideLocation(own.Id));
+        _site.HoldPackage = new TaskCompletionSource();
+
+        var getting = vm.GetSiteGuideAsync(vm.SiteRows[0]);
+        Assert.True(vm.IsGettingSiteGuide);
+        vm.EditCommand.Execute().Subscribe();
+        Assert.False(vm.IsEditing);
+        await vm.PublishAsync();
+        Assert.False(vm.IsPublishing);
+
+        _site.HoldPackage.SetResult();
+        await getting;
+        Assert.Equal(id, vm.Guide!.Id);
+    }
+
+    [Fact]
+    public async Task AListItemWithOddFieldsIsSkippedAndTheRestShown()
+    {
+        var vault = Mine();
+        vault.EnsureGame(Hades, "Hades", Array.Empty<StoreListing>());
+        var (id, package) = Theirs();
+        _site.Guides[id] = (1, "Their Elysium notes", package);
+        _site.RawItem = $"{{\"id\":\"{Guid.NewGuid():D}\",\"title\":\"Odd\",\"revision\":\"3\",\"rating\":{{\"average\":null,\"count\":null}},\"author\":\"nobody\"}}";
+
+        var vm = Page();
+        await vm.SiteGuidesLoad;
+
+        Assert.Equal("Their Elysium notes", Assert.Single(vm.SiteRows).Title);
+    }
+
+    [Fact]
+    public async Task ADownloadedGuideIsUpdatedFromItsRowNotOfferedTheAuthorsBanner()
+    {
+        var vault = Mine();
+        var game = vault.EnsureGame(Hades, "Hades", Array.Empty<StoreListing>());
+        var (id, first) = Theirs();
+        vault.AddCommunityGuide(game, first, Origin(id, 1), id);
+        var (_, second) = Theirs(revision: 2, id: id);
+        _site.Guides[id] = (2, "Their Elysium notes", second);
+
+        var vm = Page();
+        await vm.SiteGuidesLoad;
+        vm.Go(new GuideLocation(id));
+        await vm.SiteCheck;
+
+        Assert.False(vm.HasNewerRevision);
+        Assert.Equal("Update", vm.SiteRows[0].Action);
     }
 
     [Fact]

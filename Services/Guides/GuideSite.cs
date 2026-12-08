@@ -38,7 +38,10 @@ public sealed record SiteGuide(int Revision, string Url);
 
 /// <summary>One guide in a game's list on the site.</summary>
 public sealed record SiteGuideSummary(Guid Id, string Title, string? Summary, string Language, string Author,
-    int Revision, DateTime Updated, double RatingAverage, int RatingCount, string Url);
+    int Revision, DateTime Updated, double RatingAverage, int RatingCount, string Url)
+{
+    public string? AuthorId { get; init; }
+}
 
 public sealed record SiteGuideList(List<SiteGuideSummary> Guides, string? Next);
 
@@ -62,7 +65,9 @@ public sealed class GuideSite
     public GuideSite(Uri address, HttpMessageHandler? handler = null)
     {
         Address = address;
-        _http = handler != null ? new HttpClient(handler) : new HttpClient();
+        // Redirects are never followed: the site answers each call itself, and a token or a
+        // package must not be carried to an address nobody chose.
+        _http = handler != null ? new HttpClient(handler) : new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
         _http.Timeout = Timeout.InfiniteTimeSpan; // each call sets its own limit
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("Cogas/0.4 (+https://github.com/fezcode/Cogas)");
     }
@@ -190,17 +195,18 @@ public sealed class GuideSite
             foreach (var g in guides.EnumerateArray())
             {
                 if (!Guid.TryParse(Text(g, "id"), out var id) || Text(g, "title") is not { } title) continue;
-                if (!g.TryGetProperty("revision", out var r) || !r.TryGetInt32(out var revision)) continue;
+                if (!g.TryGetProperty("revision", out var r) || r.ValueKind != JsonValueKind.Number || !r.TryGetInt32(out var revision)) continue;
                 var author = g.TryGetProperty("author", out var a) ? Text(a, "name") : null;
+                var authorId = g.TryGetProperty("author", out var ai) ? Text(ai, "id") : null;
                 double average = 0;
                 var count = 0;
                 if (g.TryGetProperty("rating", out var rating) && rating.ValueKind == JsonValueKind.Object)
                 {
                     if (rating.TryGetProperty("average", out var av) && av.ValueKind == JsonValueKind.Number) average = av.GetDouble();
-                    if (rating.TryGetProperty("count", out var c) && c.TryGetInt32(out var n)) count = n;
+                    if (rating.TryGetProperty("count", out var c) && c.ValueKind == JsonValueKind.Number && c.TryGetInt32(out var n)) count = n;
                 }
                 list.Add(new SiteGuideSummary(id, title, Text(g, "summary"), Text(g, "language") ?? "en", author ?? "",
-                    revision, Date(Text(g, "updated")), average, count, Text(g, "url") ?? ""));
+                    revision, Date(Text(g, "updated")), average, count, Text(g, "url") ?? "") { AuthorId = authorId });
             }
         }
         return new SiteGuideList(list, Text(doc.RootElement, "next_cursor"));

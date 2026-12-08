@@ -165,7 +165,7 @@ public partial class GuidesViewModel
     /// copy that does not know it was published (the answer to an upload never arrived, say).
     /// </summary>
     public bool HasNewerRevision =>
-        Guide != null && (Origin == null || OriginIsThisSite) &&
+        Guide is { IsCommunity: false } && (Origin == null || OriginIsThisSite) &&
         _siteRevision.TryGetValue(Guide.Id, out var n) && n > (Origin?.PublishedRevision ?? 0);
 
     public string NewerRevisionText => !HasNewerRevision ? ""
@@ -243,7 +243,8 @@ public partial class GuidesViewModel
         else if (IsPublishOpen) RefreshPublishChecks();
         RaisePublish();
 
-        if (Guide is not { } guide || !OriginIsThisSite || Origin!.Unpublished || !_lookedUp.Add(guide.Id)) return;
+        // Someone else's guide is updated from its row in "From other players".
+        if (Guide is not { IsCommunity: false } guide || !OriginIsThisSite || Origin!.Unpublished || !_lookedUp.Add(guide.Id)) return;
         SiteCheck = LookForNewerAsync(guide.Id);
     }
 
@@ -298,7 +299,7 @@ public partial class GuidesViewModel
 
     public async Task PublishAsync()
     {
-        if (Guide is not { IsCommunity: false } guide || _vault is not { } vault || IsPublishing || IsEditing) return;
+        if (Guide is not { IsCommunity: false } guide || _vault is not { } vault || IsPublishing || IsEditing || IsGettingSiteGuide) return;
         IsPublishOpen = true;
         PublishMessage = null;
         RefreshPublishChecks();
@@ -382,7 +383,7 @@ public partial class GuidesViewModel
 
     async Task SetUnpublishedAsync(bool unpublished)
     {
-        if (Guide is not { IsCommunity: false } guide || _vault is not { } vault || !IsPublished || IsPublishing) return;
+        if (Guide is not { IsCommunity: false } guide || _vault is not { } vault || !IsPublished || IsPublishing || IsGettingSiteGuide) return;
         if (_account.Token is not { } token)
         {
             PublishMessage = $"Sign in to {SiteHost} first.";
@@ -421,7 +422,7 @@ public partial class GuidesViewModel
     /// </summary>
     public async Task GetSiteRevisionAsync()
     {
-        if (Guide is not { } guide || _vault is not { } vault || IsPublishing || IsEditing) return;
+        if (Guide is not { } guide || _vault is not { } vault || IsPublishing || IsEditing || IsGettingSiteGuide) return;
         IsPublishing = true;
         PublishMessage = null;
         try

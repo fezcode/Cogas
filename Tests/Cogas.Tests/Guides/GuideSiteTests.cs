@@ -302,6 +302,34 @@ public class GuideSiteTests
         Assert.Equal("bad_answer", ex.Code);
     }
 
+    [Fact]
+    public async Task TheTokenNeverFollowsARedirectToAnotherAddress()
+    {
+        // A real listener on this PC that redirects to a second one, which records what reaches it.
+        using var elsewhere = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        elsewhere.Start();
+        var otherPort = ((IPEndPoint)elsewhere.LocalEndpoint).Port;
+        var reached = elsewhere.AcceptTcpClientAsync();
+        using var redirector = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        redirector.Start();
+        var port = ((IPEndPoint)redirector.LocalEndpoint).Port;
+        _ = Task.Run(async () =>
+        {
+            using var c = await redirector.AcceptTcpClientAsync();
+            var s = c.GetStream();
+            var buf = new byte[4096];
+            await s.ReadAsync(buf);
+            var answer = Encoding.ASCII.GetBytes($"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:{otherPort}/api/v1/me\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            await s.WriteAsync(answer);
+        });
+
+        var site = new GuideSite(GuideSite.ParseAddress($"http://127.0.0.1:{port}")!);
+        var ex = await Assert.ThrowsAsync<SiteException>(() => site.MeAsync("secret-token"));
+
+        Assert.Equal(302, ex.Status);
+        Assert.False(reached.Wait(300), "the request was followed to the other address");
+    }
+
     // ---- sign-in pieces ----
 
     [Fact]

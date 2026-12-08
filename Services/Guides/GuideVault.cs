@@ -831,7 +831,8 @@ public sealed partial class GuideVault
             throw;
         }
 
-        fresh = ReadGuide(folder);
+        try { fresh = ReadGuide(folder); }
+        catch (BadFile ex) { throw new IOException("The site's revision was put in place but could not be read back: " + ex.Message); }
         fresh.Game = guide.Game;
         fresh.IsCommunity = guide.IsCommunity;
         fresh.Origin = origin;
@@ -849,7 +850,8 @@ public sealed partial class GuideVault
     /// folder (format 6). A revision already there is replaced and goes to the Recycle Bin.
     /// The package must be the guide that was asked for, and never one of the author's own.
     /// </summary>
-    public VaultGuide AddCommunityGuide(VaultGame game, byte[] package, GuideOrigin origin, Guid expected)
+    /// <param name="asOwn">The signed-in account wrote it: it goes under guides/ as the author's own, to edit.</param>
+    public VaultGuide AddCommunityGuide(VaultGame game, byte[] package, GuideOrigin origin, Guid expected, bool asOwn = false)
     {
         var incoming = Path.Combine(game.Folder, ".incoming-" + Guid.NewGuid().ToString("N")[..8]);
         string target;
@@ -880,7 +882,7 @@ public sealed partial class GuideVault
                         existing = dir;
             }
 
-            var community = Path.Combine(game.Folder, "community");
+            var community = Path.Combine(game.Folder, asOwn ? "guides" : "community");
             Directory.CreateDirectory(community);
             if (existing != null)
             {
@@ -900,9 +902,11 @@ public sealed partial class GuideVault
             throw;
         }
 
-        var guide = ReadGuide(target);
+        VaultGuide guide;
+        try { guide = ReadGuide(target); }
+        catch (BadFile ex) { throw new IOException("The guide was stored but could not be read back: " + ex.Message); }
         guide.Game = game;
-        guide.IsCommunity = true;
+        guide.IsCommunity = !asOwn;
         guide.Origin = origin;
         SaveGuide(guide, touch: false);
         return guide;

@@ -237,7 +237,7 @@ public sealed partial class GuidesViewModel
 
     public void StartEditing()
     {
-        if (IsPublishing) return; // what is being sent is what is on disk now; it must not move under the upload
+        if (IsPublishing || IsGettingSiteGuide) return; // what is being sent is what is on disk now; it must not move under the upload
         if (_vault == null || Guide == null || IsEditing || Guide.IsCommunity) return;
         _editGuide = Guide;
         WholeGuide = false;

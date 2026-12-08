@@ -148,7 +148,7 @@ public partial class GuidesViewModel
             var game = selected.Game ?? vault.EnsureGame(gameId, selected.Title,
                 selected.Item != null ? PlayedOnPicker.Listings(selected.Item) : Array.Empty<StoreListing>());
             var origin = new GuideOrigin(_account.Site.AddressText, s.Url, s.Revision, DateTime.UtcNow);
-            vault.AddCommunityGuide(game, package, origin, s.Id);
+            vault.AddCommunityGuide(game, package, origin, s.Id, asOwn: IsMine(s));
 
             _siteRevision[s.Id] = s.Revision;
             _lookedUp.Add(s.Id);
@@ -175,6 +175,10 @@ public partial class GuidesViewModel
             IsGettingSiteGuide = false;
         }
     }
+
+    /// <summary>Written by the signed-in account: fetched back as the author's own, not as someone else's.</summary>
+    bool IsMine(SiteGuideSummary g) =>
+        _account.Account is { } me && !string.IsNullOrEmpty(g.AuthorId) && g.AuthorId == me.Id;
 
     void RemoveCommunityGuide()
     {

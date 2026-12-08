@@ -66,9 +66,15 @@ public sealed class SettingsService
                 Encoding.UTF8.GetBytes(value), null, DataProtectionScope.CurrentUser);
             Set(key, "enc:" + Convert.ToBase64String(enc));
         }
+        catch when (!OperatingSystem.IsWindows())
+        {
+            Set(key, value); // no DPAPI off Windows
+        }
         catch
         {
-            Set(key, value); // non-Windows fallback
+            // On Windows a secret is never written in the clear: without DPAPI it is not kept,
+            // and the next start asks for it again.
+            Set(key, null);
         }
     }
 
