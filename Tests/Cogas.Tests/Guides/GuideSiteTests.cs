@@ -159,6 +159,45 @@ public class GuideSiteTests
     }
 
     [Fact]
+    public async Task ABriefBusyAnswerToAnUploadIsRetriedByItself()
+    {
+        var (site, http) = New();
+        site.Wait = (_, _) => Task.CompletedTask;
+        var busy = 2;
+        http.Answer = _ =>
+        {
+            if (busy-- > 0)
+            {
+                var r = Json(HttpStatusCode.TooManyRequests, "{\"error\":{\"code\":\"rate_limited\",\"message\":\"Busy.\"}}");
+                r.Headers.TryAddWithoutValidation("Retry-After", "5");
+                return r;
+            }
+            return Json(HttpStatusCode.Created, "{\"id\":\"x\",\"revision\":1,\"url\":\"https://cogas.fezcode.studio/g/x\",\"published\":\"2026-12-20T10:00:00Z\"}");
+        };
+
+        var result = await site.PublishAsync("tok123", new byte[] { 1, 2, 3 });
+
+        Assert.Equal(1, result.Revision);
+        Assert.Equal(3, http.Asked.Count);
+        Assert.All(http.Asked, a => Assert.Equal(new byte[] { 1, 2, 3 }, a.Body));
+    }
+
+    [Fact]
+    public async Task ABusySiteThatStaysBusyIsReportedAfterAFewTries()
+    {
+        var (site, http) = New();
+        site.Wait = (_, _) => Task.CompletedTask;
+        http.Answer = _ =>
+        {
+            var r = Json(HttpStatusCode.TooManyRequests, "{\"error\":{\"code\":\"rate_limited\",\"message\":\"Busy.\"}}");
+            r.Headers.TryAddWithoutValidation("Retry-After", "5");
+            return r;
+        };
+        await Assert.ThrowsAsync<SiteException>(() => site.PublishAsync("tok123", new byte[] { 1 }));
+        Assert.Equal(4, http.Asked.Count);
+    }
+
+    [Fact]
     public async Task AnAnswerThatIsNotTheSitesJsonStillBecomesAPlainError()
     {
         var (site, http) = New();

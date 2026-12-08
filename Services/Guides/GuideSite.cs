@@ -121,11 +121,29 @@ public sealed class GuideSite
         return new SiteAccount(id, username, Text(doc.RootElement, "name") ?? username);
     }
 
+    /// <summary>How a retry waits; a test makes it instant.</summary>
+    public Func<TimeSpan, CancellationToken, Task> Wait { get; set; } = Task.Delay;
+
     public async Task<PublishResult> PublishAsync(string token, byte[] package, CancellationToken ct = default)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, Api("guides")) { Content = new ByteArrayContent(package) };
-        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/zip");
-        using var doc = await JsonAsync(request, token, Long, ct).ConfigureAwait(false);
+        // The site answers 429 with a short Retry-After while it is busy with another upload or
+        // parse; that is not charged to the day's uploads, so a few patient tries are free.
+        JsonDocument doc;
+        for (var attempt = 0; ; attempt++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, Api("guides")) { Content = new ByteArrayContent(package) };
+            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/zip");
+            try
+            {
+                doc = await JsonAsync(request, token, Long, ct).ConfigureAwait(false);
+                break;
+            }
+            catch (SiteException ex) when (ex.Status == 429 && attempt < 3 && ex.RetryAfter is { } wait && wait <= TimeSpan.FromSeconds(15))
+            {
+                await Wait(wait, ct).ConfigureAwait(false);
+            }
+        }
+        using var _ = doc;
         var root = doc.RootElement;
         if (Text(root, "id") is not { } id || Text(root, "url") is not { } url ||
             !root.TryGetProperty("revision", out var revision) || !revision.TryGetInt32(out var number))
