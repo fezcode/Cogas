@@ -231,7 +231,7 @@ public partial class GuidesViewModel
         foreach (var name in new[]
                  {
                      nameof(IsPublished), nameof(IsUnpublished), nameof(SiteUrl), nameof(CanUnpublish), nameof(CanPublishAgain),
-                     nameof(PublishButtonText), nameof(PublishedText), nameof(HasNewerRevision), nameof(NewerRevisionText), nameof(CanPublish),
+                     nameof(PublishButtonText), nameof(PublishedText), nameof(IsCommunityGuide), nameof(CanEditGuide), nameof(CommunityText), nameof(HasNewerRevision), nameof(NewerRevisionText), nameof(CanPublish),
                  })
             this.RaisePropertyChanged(name);
     }
@@ -239,7 +239,7 @@ public partial class GuidesViewModel
     /// <summary>Called whenever another guide (or a fresh read of the same one) is on screen.</summary>
     void GuideChangedForSite()
     {
-        if (Guide == null) IsPublishOpen = false;
+        if (Guide == null || Guide.IsCommunity) IsPublishOpen = false;
         else if (IsPublishOpen) RefreshPublishChecks();
         RaisePublish();
 
@@ -266,7 +266,7 @@ public partial class GuidesViewModel
 
     void OpenPublish()
     {
-        if (Guide == null || IsEditing) return;
+        if (Guide == null || IsEditing || Guide.IsCommunity) return;
         PublishMessage = null;
         RefreshPublishChecks();
         IsPublishOpen = true;
@@ -298,7 +298,7 @@ public partial class GuidesViewModel
 
     public async Task PublishAsync()
     {
-        if (Guide is not { } guide || _vault is not { } vault || IsPublishing || IsEditing) return;
+        if (Guide is not { IsCommunity: false } guide || _vault is not { } vault || IsPublishing || IsEditing) return;
         IsPublishOpen = true;
         PublishMessage = null;
         RefreshPublishChecks();
@@ -382,7 +382,7 @@ public partial class GuidesViewModel
 
     async Task SetUnpublishedAsync(bool unpublished)
     {
-        if (Guide is not { } guide || _vault is not { } vault || !IsPublished || IsPublishing) return;
+        if (Guide is not { IsCommunity: false } guide || _vault is not { } vault || !IsPublished || IsPublishing) return;
         if (_account.Token is not { } token)
         {
             PublishMessage = $"Sign in to {SiteHost} first.";

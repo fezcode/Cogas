@@ -36,6 +36,19 @@ public sealed record PublishResult(string Id, int Revision, string Url, DateTime
 
 public sealed record SiteGuide(int Revision, string Url);
 
+/// <summary>One guide in a game's list on the site.</summary>
+public sealed record SiteGuideSummary(Guid Id, string Title, string? Summary, string Language, string Author,
+    int Revision, DateTime Updated, double RatingAverage, int RatingCount, string Url);
+
+public sealed record SiteGuideList(List<SiteGuideSummary> Guides, string? Next);
+
+/// <summary>Answers every request as an unreachable site would, without touching the network.</summary>
+public sealed class NoSite : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+        throw new HttpRequestException("No site is configured.");
+}
+
 /// <summary>cogas.fezcode.studio's API (the site's design, sections 14, 17 and 23).</summary>
 public sealed class GuideSite
 {
@@ -144,6 +157,35 @@ public sealed class GuideSite
         {
             return null;
         }
+    }
+
+    /// <summary>A game's published guides, most recently updated first; <paramref name="cursor"/> continues a list.</summary>
+    public async Task<SiteGuideList> GameGuidesAsync(Models.Guides.GameId game, string? cursor = null, CancellationToken ct = default)
+    {
+        var address = Api($"games/{Uri.EscapeDataString(game.Value).Replace("%3A", ":")}/guides?sort=updated&limit=50" +
+                          (cursor != null ? "&cursor=" + Uri.EscapeDataString(cursor) : ""));
+        using var request = new HttpRequestMessage(HttpMethod.Get, address);
+        using var doc = await JsonAsync(request, null, Short, ct).ConfigureAwait(false);
+        var list = new List<SiteGuideSummary>();
+        if (doc.RootElement.TryGetProperty("guides", out var guides) && guides.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var g in guides.EnumerateArray())
+            {
+                if (!Guid.TryParse(Text(g, "id"), out var id) || Text(g, "title") is not { } title) continue;
+                if (!g.TryGetProperty("revision", out var r) || !r.TryGetInt32(out var revision)) continue;
+                var author = g.TryGetProperty("author", out var a) ? Text(a, "name") : null;
+                double average = 0;
+                var count = 0;
+                if (g.TryGetProperty("rating", out var rating) && rating.ValueKind == JsonValueKind.Object)
+                {
+                    if (rating.TryGetProperty("average", out var av) && av.ValueKind == JsonValueKind.Number) average = av.GetDouble();
+                    if (rating.TryGetProperty("count", out var c) && c.TryGetInt32(out var n)) count = n;
+                }
+                list.Add(new SiteGuideSummary(id, title, Text(g, "summary"), Text(g, "language") ?? "en", author ?? "",
+                    revision, Date(Text(g, "updated")), average, count, Text(g, "url") ?? ""));
+            }
+        }
+        return new SiteGuideList(list, Text(doc.RootElement, "next_cursor"));
     }
 
     public async Task<byte[]> PackageAsync(Guid guide, int revision, long maxBytes = GuidePackage.MaxUploadBytes, CancellationToken ct = default)

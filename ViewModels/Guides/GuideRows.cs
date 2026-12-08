@@ -44,6 +44,8 @@ public sealed class GuideRow
                     ? $"Cannot be read. {Damaged.File}, line {line}: {Damaged.Message}"
                     : $"Cannot be read. {Damaged.File}: {Damaged.Message}";
             var count = Guide!.AllEntries.Count();
+            if (Guide.IsCommunity)
+                return $"by {(Guide.Author.Name.Length > 0 ? Guide.Author.Name : "someone else")}, from the site, {count} {(count == 1 ? "entry" : "entries")}";
             return $"{count} {(count == 1 ? "entry" : "entries")}, edited {GuideText.Day(Guide.Updated)}";
         }
     }
@@ -148,4 +150,36 @@ public static class GuideText
 {
     public static string Day(DateTime utc) =>
         utc == DateTime.MinValue ? "at an unknown time" : utc.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+}
+
+/// <summary>A guide the site has for the selected game, and what can be done with it here.</summary>
+public sealed class SiteGuideRow
+{
+    public SiteGuideRow(Cogas.Services.Guides.SiteGuideSummary guide, string action)
+    {
+        Guide = guide;
+        Action = action;
+    }
+
+    public Cogas.Services.Guides.SiteGuideSummary Guide { get; }
+
+    /// <summary>Get, Update or Open.</summary>
+    public string Action { get; }
+
+    public string Title => Guide.Title;
+    public string? Summary => Guide.Summary;
+    public bool HasSummary => !string.IsNullOrWhiteSpace(Summary);
+
+    public string Detail
+    {
+        get
+        {
+            var by = Guide.Author.Length > 0 ? "by " + Guide.Author : "";
+            var rating = Guide.RatingCount > 0
+                ? $"{Guide.RatingAverage.ToString("0.#", CultureInfo.InvariantCulture)} of 5 from {Guide.RatingCount} {(Guide.RatingCount == 1 ? "review" : "reviews")}"
+                : "";
+            var updated = "updated " + GuideText.Day(Guide.Updated);
+            return string.Join(", ", new[] { by, rating, updated }.Where(p => p.Length > 0));
+        }
+    }
 }

@@ -368,6 +368,38 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
+                <!-- What other people published for this game -->
+                <StackPanel Margin="0,22,0,0" Spacing="4" IsVisible="{Binding ShowSiteSection}">
+                  <Border Height="1" Background="{DynamicResource Line}" Margin="10,0,8,8"/>
+                  <Grid ColumnDefinitions="*,Auto" Margin="10,0,4,2">
+                    <TextBlock Text="From other players" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" Classes="Icon" Command="{Binding RefreshSiteGuidesCommand}" ToolTip.Tip="Ask the site again">
+                      <PathIcon Data="{StaticResource IconRefresh}" Width="11" Height="11"/>
+                    </Button>
+                  </Grid>
+                  <TextBlock Classes="rowNote" Margin="10,0,8,4" TextWrapping="Wrap" Text="{Binding SiteGuidesMessage}"
+                             IsVisible="{Binding HasSiteGuidesMessage}"/>
+                  <ItemsControl ItemsSource="{Binding SiteRows}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="g:SiteGuideRow">
+                        <Button Classes="rowBtn" CommandParameter="{Binding}"
+                                Command="{Binding $parent[UserControl].((vm:GuidesViewModel)DataContext).GetSiteGuideCommand}">
+                          <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="3">
+                              <TextBlock Classes="rowTitle" Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                              <TextBlock Classes="rowNote" Text="{Binding Summary}" IsVisible="{Binding HasSummary}" MaxLines="2"/>
+                              <TextBlock Classes="rowNote" Text="{Binding Detail}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding Action}" FontSize="12" FontWeight="SemiBold" Margin="10,1,0,0"
+                                       Foreground="{DynamicResource Cyan}" VerticalAlignment="Top"/>
+                          </Grid>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsGettingSiteGuide}" Height="3" Margin="10,4,8,0"/>
+                </StackPanel>
+
                 <!-- Which game this is, and a way to correct it -->
                 <StackPanel Margin="10,22,8,0" Spacing="6" IsVisible="{Binding CanFixGame}">
                   <Border Height="1" Background="{DynamicResource Line}" Margin="0,0,0,8"/>
@@ -493,8 +525,27 @@
               </StackPanel>
               <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
                 <Button Classes="Ghost" Command="{Binding OpenPublishCommand}" Content="{Binding PublishButtonText}"
+                        IsVisible="{Binding CanEditGuide}"
                         ToolTip.Tip="Put this guide on the guides site, or see how it stands there"/>
-                <Button Classes="Modern" Command="{Binding EditCommand}" ToolTip.Tip="Edit this guide">
+                <Button Classes="Ghost" Command="{Binding OpenOnSiteCommand}" IsVisible="{Binding IsCommunityGuide}"
+                        ToolTip.Tip="Its page on the site, where it can be reviewed and corrected">
+                  <StackPanel Orientation="Horizontal" Spacing="5">
+                    <TextBlock Text="Open on the site"/>
+                    <PathIcon Data="{StaticResource IconExternalLink}" Width="10" Height="10"/>
+                  </StackPanel>
+                </Button>
+                <Button x:Name="RemoveCommunityButton" Classes="Ghost" Content="Remove…" IsVisible="{Binding IsCommunityGuide}">
+                  <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="themed">
+                      <StackPanel Width="280" Spacing="10">
+                        <TextBlock TextWrapping="Wrap" FontSize="12.5" LineHeight="19"
+                                   Text="This removes the downloaded copy from your vault (it goes to the Recycle Bin). The guide stays on the site."/>
+                        <Button Classes="Danger" Content="Remove from my vault" HorizontalAlignment="Left" Click="OnRemoveCommunityGuide"/>
+                      </StackPanel>
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
+                <Button Classes="Modern" Command="{Binding EditCommand}" ToolTip.Tip="Edit this guide" IsVisible="{Binding CanEditGuide}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <PathIcon Data="{StaticResource IconPencil}" Width="11" Height="11"/>
                     <TextBlock Text="Edit"/>
@@ -502,6 +553,10 @@
                 </Button>
               </StackPanel>
             </Grid>
+
+            <!-- Someone else's guide -->
+            <TextBlock Grid.Row="1" IsVisible="{Binding IsCommunityGuide}" Text="{Binding CommunityText}" Classes="muted"
+                       FontSize="12.5" TextWrapping="Wrap" Margin="82,0,20,6" VerticalAlignment="Top"/>
 
             <!-- The site holds a newer revision than this PC -->
             <Border Grid.Row="1" IsVisible="{Binding HasNewerRevision}" Margin="20,2,20,8" Padding="14,10"

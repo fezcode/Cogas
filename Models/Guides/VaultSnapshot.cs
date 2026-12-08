@@ -42,6 +42,9 @@ public sealed class VaultGuide
     public List<GuideEntry> Entries { get; set; } = new();
     public List<MediaItem> Media { get; set; } = new();
 
+    /// <summary>Someone else's guide, downloaded from the site into community/. Read, never written.</summary>
+    public bool IsCommunity { get; set; }
+
     /// <summary>Null until the guide has been published.</summary>
     public GuideOrigin? Origin { get; set; }
 

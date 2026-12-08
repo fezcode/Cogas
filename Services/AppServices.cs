@@ -56,7 +56,10 @@ public sealed class AppServices
         Wikidata = new WikidataClient();
         Reviews = new ReviewService(Db, Settings, new WikidataScores(Wikidata));
         GameIds = new GameIdService(Db, Wikidata);
-        GuideAccount = new Guides.GuideAccount(Settings, new Guides.GuideSite(new Uri(Guides.GuideSite.DefaultAddress + "/")));
+        // A data directory of its own means a test or a tool, and those never reach the real site
+        // by themselves: they put a site of their own here when they want one.
+        GuideAccount = new Guides.GuideAccount(Settings, new Guides.GuideSite(
+            new Uri(Guides.GuideSite.DefaultAddress + "/"), dataDir != null ? new Guides.NoSite() : null));
         MsStore = new MsStoreCatalog(Db, Settings);
         CoverArt = new CoverArtService(Db, DataDir);
         try { CoverArt.MigrateLegacyFiles(); }

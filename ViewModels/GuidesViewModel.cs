@@ -99,6 +99,7 @@ public sealed partial class GuidesViewModel : ViewModelBase
 
         InitEditor();
         InitPublish();
+        InitCommunity();
 
         services.Running.Changed += () => _post(RefreshGames);
         LoadVault();
@@ -350,6 +351,7 @@ public sealed partial class GuidesViewModel : ViewModelBase
             this.RaisePropertyChanged(nameof(CanFixGame));
             this.RaisePropertyChanged(nameof(GameWikidataUrl));
             RefreshGuideRows();
+            GameChangedForSite();
             if (value != null && Guide != null && Guide.Game?.Id.Value != value.Game?.Id.Value) CloseGuide();
             if (value?.Game != null) _ = RetryLocalAsync(value);
         }
@@ -558,6 +560,7 @@ public sealed partial class GuidesViewModel : ViewModelBase
                 GuideRows.Add(new GuideRow { Damaged = damaged });
         }
         this.RaisePropertyChanged(nameof(HasNoGuides));
+        RefreshSiteRows();
     }
 
     bool _isBusy;

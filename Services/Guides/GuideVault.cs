@@ -141,12 +141,16 @@ public sealed partial class GuideVault
                 continue;
             }
 
-            foreach (var guideDir in Folders(Path.Combine(dir, "guides")))
+            // The author's own guides first, so that of two folders with one id theirs is the guide.
+            var folders = Folders(Path.Combine(dir, "guides")).Select(d => (Dir: d, Community: false))
+                .Concat(Folders(Path.Combine(dir, "community")).Select(d => (Dir: d, Community: true)));
+            foreach (var (guideDir, community) in folders)
             {
                 if (!File.Exists(Path.Combine(guideDir, "guide.piml"))) continue;
                 try
                 {
                     var guide = ReadGuide(guideDir);
+                    guide.IsCommunity = community;
                     if (!ids.TryAdd(guide.Id, guide.Title))
                     {
                         // Explorer copies and sync conflicts make these. Two folders with one id
@@ -355,7 +359,7 @@ public sealed partial class GuideVault
             foreach (var game in Folders(GamesDir))
             {
                 Add(Path.Combine(game, "game.piml"));
-                foreach (var guide in Folders(Path.Combine(game, "guides")))
+                foreach (var guide in Folders(Path.Combine(game, "guides")).Concat(Folders(Path.Combine(game, "community"))))
                 {
                     Add(Path.Combine(guide, "guide.piml"));
                     var entries = Path.Combine(guide, "entries");
@@ -525,6 +529,7 @@ public sealed partial class GuideVault
     public void SaveGuide(VaultGuide guide, bool touch = true)
     {
         RequireFolder(guide);
+        if (touch && guide.IsCommunity) throw new InvalidOperationException("A guide from the site is not edited here.");
         if (touch)
         {
             guide.Updated = Now();
@@ -710,6 +715,7 @@ public sealed partial class GuideVault
     /// </summary>
     public void WriteEntry(VaultGuide guide, GuideEntry entry, string markdown)
     {
+        if (guide.IsCommunity) throw new InvalidOperationException("A guide from the site is not edited here.");
         RequireFolder(guide);
         var path = EntryPath(guide, entry);
         if (path == null)
@@ -827,6 +833,7 @@ public sealed partial class GuideVault
 
         fresh = ReadGuide(folder);
         fresh.Game = guide.Game;
+        fresh.IsCommunity = guide.IsCommunity;
         fresh.Origin = origin;
         SaveGuide(fresh, touch: false);
         if (guide.Game != null)
@@ -835,6 +842,76 @@ public sealed partial class GuideVault
             if (at >= 0) guide.Game.Guides[at] = fresh;
         }
         return fresh;
+    }
+
+    /// <summary>
+    /// Stores someone else's guide, downloaded from the site, under the game's community
+    /// folder (format 6). A revision already there is replaced and goes to the Recycle Bin.
+    /// The package must be the guide that was asked for, and never one of the author's own.
+    /// </summary>
+    public VaultGuide AddCommunityGuide(VaultGame game, byte[] package, GuideOrigin origin, Guid expected)
+    {
+        var incoming = Path.Combine(game.Folder, ".incoming-" + Guid.NewGuid().ToString("N")[..8]);
+        string target;
+        var binned = false;
+        try
+        {
+            GuidePackage.Unpack(package, incoming);
+            VaultGuide read;
+            try
+            {
+                read = ReadGuide(incoming);
+            }
+            catch (BadFile ex)
+            {
+                throw new InvalidDataException("The site's package could not be read: " + ex.Message);
+            }
+            if (read.Id != expected) throw new InvalidDataException("The site sent a different guide than the one asked for.");
+            File.Delete(Path.Combine(incoming, "game.piml"));
+
+            string? existing = null;
+            foreach (var gameDir in Folders(GamesDir))
+            {
+                foreach (var dir in Folders(Path.Combine(gameDir, "guides")))
+                    if (IdOf(dir) == expected)
+                        throw new InvalidDataException("This guide is already in the vault as one of your own.");
+                foreach (var dir in Folders(Path.Combine(gameDir, "community")))
+                    if (IdOf(dir) == expected)
+                        existing = dir;
+            }
+
+            var community = Path.Combine(game.Folder, "community");
+            Directory.CreateDirectory(community);
+            if (existing != null)
+            {
+                _recycle(existing);
+                if (Directory.Exists(existing)) throw new IOException("The older copy could not be moved to the Recycle Bin.");
+                binned = true;
+            }
+            target = GuideFiles.UniqueChild(community, GuideSlug.GuideFolder(read.Title, read.Id));
+            MoveWithPatience(incoming, target);
+        }
+        catch (Exception ex)
+        {
+            if (binned)
+                throw new IOException($"The guide was unpacked to {incoming} but could not be moved into place ({ex.Message}). " +
+                                      "Download it again, or restore the older copy from the Recycle Bin.");
+            try { if (Directory.Exists(incoming)) Directory.Delete(incoming, true); } catch { }
+            throw;
+        }
+
+        var guide = ReadGuide(target);
+        guide.Game = game;
+        guide.IsCommunity = true;
+        guide.Origin = origin;
+        SaveGuide(guide, touch: false);
+        return guide;
+
+        static Guid? IdOf(string dir)
+        {
+            try { return File.Exists(Path.Combine(dir, "guide.piml")) ? ReadGuide(dir).Id : null; }
+            catch (BadFile) { return null; }
+        }
     }
 
     /// <summary>A scanner or indexer may hold a fresh folder for a moment; a few tries get past it.</summary>
@@ -900,10 +977,14 @@ public sealed partial class GuideVault
         if (target != null && !string.Equals(target, game.Folder, StringComparison.OrdinalIgnoreCase))
         {
             var other = ReadGame(target);
-            var into = Path.Combine(other.Folder, "guides");
-            Directory.CreateDirectory(into);
-            foreach (var dir in Folders(Path.Combine(game.Folder, "guides")))
-                Directory.Move(dir, GuideFiles.UniqueChild(into, Path.GetFileName(dir)));
+            foreach (var kind in new[] { "guides", "community" })
+            {
+                var into = Path.Combine(other.Folder, kind);
+                var from = Folders(Path.Combine(game.Folder, kind)).ToList();
+                if (from.Count > 0 || kind == "guides") Directory.CreateDirectory(into);
+                foreach (var dir in from)
+                    Directory.Move(dir, GuideFiles.UniqueChild(into, Path.GetFileName(dir)));
+            }
 
             foreach (var s in ReadGame(game.Folder).Stores)
                 if (other.Stores.All(known => known.Key != s.Key))

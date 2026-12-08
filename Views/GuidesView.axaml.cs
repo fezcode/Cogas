@@ -256,6 +256,12 @@ public partial class GuidesView : UserControl
 
     void InsertPicture(string markdown) => Apply((t, s, x) => MarkdownEdit.Insert(t, s, x, markdown, ownLine: true));
 
+    void OnRemoveCommunityGuide(object? sender, RoutedEventArgs e)
+    {
+        RemoveCommunityButton.Flyout?.Hide();
+        Vm?.RemoveCommunityGuideCommand.Execute().Subscribe();
+    }
+
     void OnGetSiteRevision(object? sender, RoutedEventArgs e)
     {
         GetRevisionButton.Flyout?.Hide();
