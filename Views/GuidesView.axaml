@@ -241,7 +241,7 @@
       <!-- ============ GAMES ============ -->
       <!-- With a guide open the games step aside: the outline needs the room more. -->
       <Border Grid.Column="0" Classes="pane" Width="224" IsVisible="{Binding ShowGuideList}">
-        <Grid RowDefinitions="Auto,*">
+        <Grid RowDefinitions="Auto,*,Auto">
           <StackPanel Margin="14,18,14,10" Spacing="12">
             <TextBlock Text="Guides" Classes="h1"/>
             <TextBox Text="{Binding GameFilter}" Watermark="Find a game"/>
@@ -267,6 +267,20 @@
           <TextBlock Grid.Row="1" IsVisible="{Binding HasNoGames}" Classes="muted" FontSize="13" LineHeight="20"
                      TextWrapping="Wrap" Margin="24,8,20,0" VerticalAlignment="Top"
                      Text="No guides yet. Pick a game in your library and choose Write a guide, or start a game and it will show up here."/>
+
+          <!-- The guides site account: where publishing and other players' guides come from -->
+          <Border Grid.Row="2" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="14,10,14,14">
+            <StackPanel Spacing="6">
+              <TextBlock Text="{Binding SignedInText}" FontSize="12" Classes="muted" TextWrapping="Wrap"/>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button Classes="Modern" Content="Sign in" Command="{Binding SignInCommand}" IsVisible="{Binding CanSignIn}"
+                        ToolTip.Tip="Opens the guides site in your browser"/>
+                <Button Classes="Ghost" Content="Cancel" Command="{Binding CancelSignInCommand}" IsVisible="{Binding IsSigningIn}"/>
+                <Button Classes="Ghost" Content="Sign out" Command="{Binding SignOutCommand}" IsVisible="{Binding IsSignedIn}"/>
+              </StackPanel>
+              <TextBlock Text="{Binding SignInMessage}" IsVisible="{Binding HasSignInMessage}" FontSize="11.5" Classes="muted" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
         </Grid>
       </Border>
 

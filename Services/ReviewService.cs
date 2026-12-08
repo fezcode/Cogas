@@ -36,20 +36,26 @@ public sealed class ReviewService
         _wikidata = wikidata;
     }
 
-    public async Task<GameReviewData?> GetReviewAsync(LibraryItem item, CancellationToken ct = default)
+    /// <summary>How a page is fetched; a test answers here instead of the network.</summary>
+    public Func<string, CancellationToken, Task<string?>> Fetch { get; set; } = GetStringAsync;
+
+    /// <summary>
+    /// Whether this game has never been looked up. The store-meta row is the "we have
+    /// looked" marker, written even when nothing was found, so a game is fetched once and
+    /// then only when someone asks for a sync.
+    /// </summary>
+    public bool NeedsFetch(LibraryItem item) => _db.StoreMetaGet(TitleNormalizer.Normalize(item.Title)) == null;
+
+    /// <param name="force">A sync: fetch again even though the game was looked up before.</param>
+    public async Task<GameReviewData?> GetReviewAsync(LibraryItem item, bool force = false, CancellationToken ct = default)
     {
         var normTitle = TitleNormalizer.Normalize(item.Title);
-
-        // The store-meta row doubles as a "we have looked" marker. Without checking it
-        // here, anyone whose review cache was already warm would keep the scores they
-        // had and never once fetch price or genres, because the appdetails call below
-        // would never run.
-        if (Read(normTitle) is { } hit && _db.StoreMetaGet(normTitle) != null) return hit;
+        if (!force && _db.StoreMetaGet(normTitle) != null) return Read(normTitle);
 
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (Read(normTitle) is { } afterWait && _db.StoreMetaGet(normTitle) != null) return afterWait;
+            if (!force && _db.StoreMetaGet(normTitle) != null) return Read(normTitle);
 
             var steamAppId = item.Entries.FirstOrDefault(e => e.Source == GameSource.Steam)?.SourceId;
             steamAppId ??= await FindSteamAppIdAsync(item.Title, ct).ConfigureAwait(false);
@@ -100,11 +106,14 @@ public sealed class ReviewService
             }
 
             // Written even when empty, and even when the review lookup found nothing:
-            // the row is what stops this game being re-fetched on every scan.
-            _db.StoreMetaSet(normTitle, storeMeta ?? new StoreMetaRow(
-                null, null, 0, false, Array.Empty<string>(), null));
+            // the row is what stops this game being re-fetched on every scan. A sync that
+            // reached nothing keeps what an earlier lookup stored.
+            var old = _db.StoreMetaGet(normTitle);
+            if (storeMeta != null || old == null)
+                _db.StoreMetaSet(normTitle, storeMeta ?? new StoreMetaRow(
+                    null, null, 0, false, Array.Empty<string>(), null));
 
-            if (critic == null && positivePercent == null && reviewDesc == null) return null;
+            if (critic == null && positivePercent == null && reviewDesc == null) return Read(normTitle);
 
             var row = new ReviewRow(critic, criticSource, criticUrl, positivePercent, reviewDesc, storeUrl, null);
             _db.ReviewSet(row, normTitle);
@@ -112,11 +121,15 @@ public sealed class ReviewService
         }
         catch (OperationCanceledException)
         {
-            return null;
+            return Read(normTitle);
         }
         catch
         {
-            return null;
+            // Offline or throttled: whatever an earlier lookup found still stands, and the
+            // marker is set so the next start does not try again by itself.
+            if (_db.StoreMetaGet(normTitle) == null)
+                _db.StoreMetaSet(normTitle, new StoreMetaRow(null, null, 0, false, Array.Empty<string>(), null));
+            return Read(normTitle);
         }
         finally
         {
@@ -131,26 +144,8 @@ public sealed class ReviewService
     public StoreMetaRow? StoreMetaFor(LibraryItem item) =>
         _db.StoreMetaGet(TitleNormalizer.Normalize(item.Title));
 
-    /// <summary>
-    /// A cached row with a critic score is final. One without may simply mean a source
-    /// was throttled or offline that day, so it is retried after a week rather than
-    /// leaving the game permanently blank.
-    /// </summary>
-    static readonly TimeSpan RetryMissingAfter = TimeSpan.FromDays(7);
-
-    GameReviewData? Read(string normTitle)
-    {
-        var row = _db.ReviewGet(normTitle);
-        if (row == null) return null;
-
-        if (row.CriticScore == null &&
-            DateTime.TryParse(row.UpdatedUtc, CultureInfo.InvariantCulture,
-                DateTimeStyles.RoundtripKind, out var stamped) &&
-            DateTime.UtcNow - stamped.ToUniversalTime() > RetryMissingAfter)
-            return null;
-
-        return ToData(row);
-    }
+    /// <summary>What an earlier lookup stored. A gap is filled by a sync, never by a timer.</summary>
+    GameReviewData? Read(string normTitle) => _db.ReviewGet(normTitle) is { } row ? ToData(row) : null;
 
     static GameReviewData ToData(ReviewRow r) =>
         new(r.CriticScore, r.CriticSource, r.CriticUrl, r.PositivePercent, r.ScoreDesc, r.Url);
@@ -160,7 +155,7 @@ public sealed class ReviewService
     async Task<string?> FindSteamAppIdAsync(string title, CancellationToken ct)
     {
         var url = $"https://store.steampowered.com/api/storesearch/?term={Uri.EscapeDataString(title)}&l=english&cc=US";
-        var json = await GetStringAsync(url, ct).ConfigureAwait(false);
+        var json = await Fetch(url, ct).ConfigureAwait(false);
         if (json == null) return null;
 
         using var doc = JsonDocument.Parse(json);
@@ -180,14 +175,14 @@ public sealed class ReviewService
 
     async Task<SteamAppDetails> SteamAppDetailsAsync(string appId, CancellationToken ct)
     {
-        var json = await GetStringAsync(
+        var json = await Fetch(
             $"https://store.steampowered.com/api/appdetails?appids={appId}&l=english", ct).ConfigureAwait(false);
         return json == null ? SteamAppDetails.Empty : SteamAppDetails.Parse(json, appId);
     }
 
     async Task<(int? Percent, string? Desc)> SteamUserReviewsAsync(string appId, CancellationToken ct)
     {
-        var json = await GetStringAsync(
+        var json = await Fetch(
             $"https://store.steampowered.com/appreviews/{appId}?json=1&language=all&purchase_type=all", ct)
             .ConfigureAwait(false);
         if (json == null) return (null, null);
@@ -210,7 +205,7 @@ public sealed class ReviewService
     {
         var url = $"https://api.rawg.io/api/games?key={Uri.EscapeDataString(key)}" +
                   $"&search={Uri.EscapeDataString(title)}&page_size=5";
-        var json = await GetStringAsync(url, ct).ConfigureAwait(false);
+        var json = await Fetch(url, ct).ConfigureAwait(false);
         if (json == null) return null;
 
         using var doc = JsonDocument.Parse(json);

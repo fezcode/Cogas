@@ -88,6 +88,13 @@
                 <TextBlock Text="Big Picture" VerticalAlignment="Center"/>
               </StackPanel>
             </Button>
+            <Button Classes="Modern" Command="{Binding SyncLibraryCommand}" IsEnabled="{Binding !IsSyncing}"
+                    ToolTip.Tip="Look up every game's scores, price and genres again">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource IconRefresh}" Width="12" Height="12" VerticalAlignment="Center"/>
+                <TextBlock Text="Sync library" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
             <Button Classes="Modern" Command="{Binding RescanCommand}" ToolTip.Tip="Rescan all store libraries">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <PathIcon Data="{StaticResource IconRefresh}" Width="12" Height="12" VerticalAlignment="Center"/>
@@ -262,6 +269,12 @@
                       </MenuItem.Icon>
                     </MenuItem>
                     <Separator/>
+                    <MenuItem Header="Sync scores and price" CommandParameter="{Binding}"
+                              Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).SyncGameCommand}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconRefresh}" Width="12" Height="12"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
                     <MenuItem Header="Write a guide" CommandParameter="{Binding}"
                               Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).WriteGuideCommand}">
                       <MenuItem.Icon>
@@ -555,6 +568,12 @@
                       </MenuItem.Icon>
                     </MenuItem>
                     <Separator/>
+                    <MenuItem Header="Sync scores and price" CommandParameter="{Binding}"
+                              Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).SyncGameCommand}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconRefresh}" Width="12" Height="12"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
                     <MenuItem Header="Write a guide" CommandParameter="{Binding}"
                               Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).WriteGuideCommand}">
                       <MenuItem.Icon>
@@ -800,7 +819,13 @@
                     </MenuItem.Icon>
                   </MenuItem>
                   <Separator/>
-                  <MenuItem Header="Write a guide" CommandParameter="{Binding}"
+                  <MenuItem Header="Sync scores and price" CommandParameter="{Binding}"
+                              Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).SyncGameCommand}">
+                      <MenuItem.Icon>
+                        <PathIcon Data="{StaticResource IconRefresh}" Width="12" Height="12"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="Write a guide" CommandParameter="{Binding}"
                             Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).WriteGuideCommand}">
                     <MenuItem.Icon>
                       <PathIcon Data="{StaticResource IconGuides}" Width="12" Height="12" Foreground="{DynamicResource Muted}"/>
@@ -945,9 +970,13 @@
         <StackPanel Margin="24,20" Spacing="16">
           
           <!-- Header with Dismiss Button -->
-          <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+          <Grid ColumnDefinitions="*,Auto,Auto" VerticalAlignment="Center">
             <TextBlock Text="GAME DETAILS" Classes="eyebrow" VerticalAlignment="Center"/>
-            <Button Grid.Column="1" Classes="Icon" Command="{Binding CloseDetailsCommand}"
+            <Button Grid.Column="1" Classes="Icon" Command="{Binding SyncGameCommand}" CommandParameter="{Binding Selected}"
+                    IsEnabled="{Binding !IsSyncing}" ToolTip.Tip="Sync this game's scores, price and genres" Margin="0,0,4,0">
+              <PathIcon Data="{StaticResource IconRefresh}" Width="11" Height="11"/>
+            </Button>
+            <Button Grid.Column="2" Classes="Icon" Command="{Binding CloseDetailsCommand}"
                     ToolTip.Tip="Close details">
               <PathIcon Data="{StaticResource IconClose}" Width="10" Height="10"/>
             </Button>

@@ -834,10 +834,15 @@ public ReactiveCommand<Unit, Unit> OpenSteamDbCommand { get; }
             await Dispatcher.UIThread.InvokeAsync(() => SteamTags = tags);
     }
 
-    public async Task LoadReviewAsync(ReviewService reviews)
+    public Task LoadReviewAsync(ReviewService reviews) => LoadReviewAsync(reviews, force: false);
+
+    /// <summary>Fetches the scores, price and genres again, even though they were looked up before.</summary>
+    public Task SyncAsync(ReviewService reviews) => LoadReviewAsync(reviews, force: true);
+
+    async Task LoadReviewAsync(ReviewService reviews, bool force)
     {
-        if (_reviewData != null) return;
-        var data = await reviews.GetReviewAsync(Item).ConfigureAwait(false);
+        if (_reviewData != null && !force) return;
+        var data = await reviews.GetReviewAsync(Item, force).ConfigureAwait(false);
         // The review lookup fills the store-meta cache as a side effect of the one
         // appdetails request, so read it back afterwards rather than fetching again.
         var meta = reviews.StoreMetaFor(Item);

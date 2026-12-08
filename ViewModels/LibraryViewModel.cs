@@ -385,6 +385,15 @@ public sealed class LibraryViewModel : ViewModelBase
 
     /// <summary>Asks for a new guide about a game; the Guides page answers.</summary>
     public ReactiveCommand<GameItemViewModel?, Unit> WriteGuideCommand { get; }
+
+    /// <summary>Looks one game's scores, price and genres up again.</summary>
+    public ReactiveCommand<GameItemViewModel?, Unit> SyncGameCommand { get; }
+
+    /// <summary>Looks every game's scores, price and genres up again.</summary>
+    public ReactiveCommand<Unit, Unit> SyncLibraryCommand { get; }
+
+    bool _isSyncing;
+    public bool IsSyncing { get => _isSyncing; private set => this.RaiseAndSetIfChanged(ref _isSyncing, value); }
     public event Action<GameItemViewModel>? GuideRequested;
     public ReactiveCommand<Unit, Unit> OpenBigPictureCommand { get; }
     public ReactiveCommand<Unit, Unit> RemoveCustomCommand { get; }
@@ -450,6 +459,8 @@ public sealed class LibraryViewModel : ViewModelBase
         {
             if (game != null) GuideRequested?.Invoke(game);
         });
+        SyncGameCommand = ReactiveCommand.CreateFromTask<GameItemViewModel?>(SyncGameAsync);
+        SyncLibraryCommand = ReactiveCommand.CreateFromTask(SyncLibraryAsync);
         OpenBigPictureCommand = ReactiveCommand.Create(OpenBigPicture);
         RemoveCustomCommand = ReactiveCommand.CreateFromTask(RemoveCustomAsync);
         CloseDetailsCommand = ReactiveCommand.Create(() => { Selected = null; });
@@ -686,11 +697,57 @@ public sealed class LibraryViewModel : ViewModelBase
         _ => code + " ",
     };
 
+    async Task SyncGameAsync(GameItemViewModel? game)
+    {
+        if (game == null || IsSyncing) return;
+        IsSyncing = true;
+        _startup.BeginSteps("Syncing " + game.Title, 1, "to fetch");
+        try
+        {
+            await Task.Run(() => game.SyncAsync(_services.Reviews));
+            RefreshBacklogValue();
+            RefreshGenreOptions();
+        }
+        finally
+        {
+            _startup.Finish();
+            IsSyncing = false;
+        }
+    }
+
+    async Task SyncLibraryAsync()
+    {
+        if (IsSyncing) return;
+        IsSyncing = true;
+        var games = _all.ToList();
+        _startup.BeginSteps("Syncing scores and prices", games.Count, "to fetch");
+        try
+        {
+            await Task.Run(() => Task.WhenAll(games.Select(async g =>
+            {
+                try { await g.SyncAsync(_services.Reviews); }
+                catch { }
+                finally { _startup.Step(g.Title); }
+            })));
+            _services.Settings.LastScoreSyncUtc = DateTime.UtcNow;
+            RefreshBacklogValue();
+            RefreshGenreOptions();
+            MetadataCompleted?.Invoke();
+        }
+        finally
+        {
+            _startup.Finish();
+            IsSyncing = false;
+        }
+    }
+
     async Task LoadMetadataAsync(List<GameItemViewModel> items)
     {
         var withCovers = items.Where(i => i.EffectiveCoverUrl != null).ToList();
-        _startup.BeginSteps(
-            "Loading artwork and scores", withCovers.Count + items.Count, "to fetch");
+        // Only games never looked up go to the network; the rest are read from the cache
+        // and are not counted, so the bar shows what is actually being fetched.
+        var toFetch = items.Where(i => _services.Reviews.NeedsFetch(i.Item)).Select(i => i.Item).ToHashSet();
+        _startup.BeginSteps("Loading artwork and scores", toFetch.Count, "to fetch");
 
         // Started on a worker thread on purpose. Both loaders marshal their own UI
         // updates through the dispatcher, so they are safe anywhere — but each one
@@ -706,14 +763,13 @@ public sealed class LibraryViewModel : ViewModelBase
             {
                 try { await i.LoadCoverAsync(_services.Covers); }
                 catch { }
-                finally { _startup.Step(i.Title); }
             });
 
             var reviewTasks = items.Select(async i =>
             {
                 try { await i.LoadReviewAsync(_services.Reviews); }
                 catch { }
-                finally { _startup.Step(i.Title); }
+                finally { if (toFetch.Contains(i.Item)) _startup.Step(i.Title); }
             });
 
             await Task.WhenAll(coverTasks.Concat(reviewTasks));
