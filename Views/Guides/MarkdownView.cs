@@ -83,10 +83,27 @@ public sealed class MarkdownView : StackPanel
     }
 
     /// <summary>The character under a point of a block, or -1 when the point is on no character.</summary>
-    static int PositionAt(TextBlock block, Point point)
+    /// <remarks>
+    /// The line is found here rather than with TextLayout.HitTestPoint: that says a point on
+    /// any line after the first is outside the text, and it answers with the caret position,
+    /// so the right half of a letter counts as the next one.
+    /// </remarks>
+    public static int PositionAt(TextBlock block, Point point)
     {
-        var hit = block.TextLayout.HitTestPoint(new Point(point.X - block.Padding.Left, point.Y - block.Padding.Top));
-        return hit.IsInside ? hit.TextPosition : -1;
+        var x = point.X - block.Padding.Left;
+        var y = point.Y - block.Padding.Top;
+        if (y < 0) return -1;
+        foreach (var line in block.TextLayout.TextLines)
+        {
+            if (y >= line.Height)
+            {
+                y -= line.Height;
+                continue;
+            }
+            if (x < line.Start || x >= line.Start + line.Width) return -1;
+            return line.GetCharacterHitFromDistance(x).FirstCharacterIndex;
+        }
+        return -1;
     }
 
     void WatchPointer(TextBlock block)
